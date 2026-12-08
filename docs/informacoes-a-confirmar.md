@@ -63,3 +63,13 @@ Estas perguntas **não aparecem na interface do operador**. Servem para a próxi
 21. A peça é tombada no eixo X (a cavidade de cima do desenho continua em cima) ou no eixo Y? A peça é simétrica a 180°, então nem o desenho nem os TAPs decidem; o 3D e o destaque no desenho usam o eixo X.
 
 22. Fotos das ferramentas (17/10): vieram 12 fotos para 14 ferramentas. As fotos 9 (IMG_9484, fresa de topo fina revestida), 10 (IMG_9485, cabeçote com pastilhas) e 11 (IMG_9486, ferramenta pequena em pinça) são de quais ferramentas? Faltam T11 broca de centro, T22 broca Ø13,5, T14 escareador 45° Ø56, T13 macho 5/8-11 e T2 girassol Ø63; a ordem dos programas não fecha com o que aparece nas fotos.
+
+## Simulador CNC (08/12/2026)
+
+Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo REMOTE, CIMNET, CONT.TOOL; ~90 % das peças zeradas X/Y no centro e Z no topo; peças chegam do laser com cavidades abertas. Pendentes (o simulador mostra "não verificado" enquanto faltarem):
+
+23. Cursos X/Y/Z, mesa, cone, velocidade de rápido e distância do nariz do fuso à mesa em `G53 Z0` da Mini Portal.
+24. Valores reais de D para os programas com G41 (O005, O007, O0017, O0019, O0021), ou confirmação de que o CAM já gera o centro da ferramenta.
+25. O que M32 faz na Mini Portal (O001).
+26. Arquivo do O003 de 07/12/2026 (27.014 blocos) para entrar como regressão.
+

@@ -31,6 +31,10 @@ scripts/project_contract.py rejeita ferramentas desconhecidas, programas diverge
 
 app/journey/journey_domain.js (regras puras: objetivos candidatos, sobremetal, progresso, estados dos nós, próxima etapa, passaporte) e app/journey/journey_ui.js (cabeçalho da OS, mapa, recebimento, controles, roteiro de 8 seções, 3D contextual, passaporte, pendências) entram depois do operator layer pelo token __JOURNEY_LAYER__. Envolvem renderOperational, renderOperationNavigation, renderJobTiming e init3d sem alterar seus contratos. Estilos: design/tokens.json → scripts/design_tokens.py → __DS_TOKENS_CSS__; app/design/components.css; app/journey/journey.css (último). Registros novos: state.journey e startedAt/completedAt aditivos em state.operator.
 
+## Simulador CNC (página independente)
+
+`simulador.html` é gerado por `scripts/build_simulador.py` a partir de `app/simulador/` e não compartilha estado com a jornada (`index.html` não muda). O interpretador FANUC (`fanuc_interpreter.js`, `fanuc_macro.js`) e a reconstrução geométrica/remoção de material (`geometry_inference.js`) são puros e rodam num Web Worker criado a partir do próprio HTML; o easy_gcode_plot continua no build da jornada e passa a ser oráculo de regressão do simulador (`scripts/oracle_simulador.py`). Detalhes, cobertura e limitações: [simulador/README.md](simulador/README.md).
+
 ## Fronteiras mantidas
 
 Parser → derivados é uma mudança de engenharia, separada da apresentação. Para regenerar: python scripts/cnc_adapter.py, python scripts/build_strategy_data.py, python scripts/build_cavity_data.py (passagens por cavidade de todos os programas e registro das cavidades no desenho pág. 1), depois validar parser/linhas/hash e build. Execute da raiz. Relatórios históricos em data/derived/cnc são evidência; não são cadastro editável.
