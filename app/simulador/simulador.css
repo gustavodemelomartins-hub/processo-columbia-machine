@@ -1,135 +1,146 @@
-[hidden]{display:none!important}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{font-family:var(--font-sans);color:var(--ink);background:var(--surface-page);display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr);min-height:100vh;font-size:15px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
-.btn:hover{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
-.btn:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.code:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:2px}
-.btn-primary{background:var(--columbia-blue);border-color:var(--columbia-blue);color:var(--ink-inverse)}
-.btn-primary:hover{background:var(--columbia-blue-strong);border-color:var(--columbia-blue-strong)}
-.btn-ghost{background:transparent;border-color:transparent;color:inherit}
-.btn-icon{min-width:40px;padding:0 8px}
-.btn-big{min-height:56px;padding:0 32px;font-size:18px}
-.btn-play{min-width:120px;background:var(--status-done);border-color:var(--status-done);color:#fff;font-size:16px}
-.btn-play:hover{background:#155c39;border-color:#155c39}
-.btn-play[aria-pressed=true]{background:var(--status-confirm);border-color:var(--status-confirm)}
-select,input[type=number]{min-height:40px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:0 8px;font:inherit;background:var(--surface-panel);color:var(--ink)}
-input[type=number]{width:100%}
+/* Simulador CNC dentro do site do Processo: tudo escopado em .cnc-sim para não tocar na jornada. */
+.cnc-sim[hidden],.cnc-sim [hidden]{display:none!important}
+.cnc-sim{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--sim-top,72px));min-height:560px;font-family:var(--font-sans);color:var(--ink);background:var(--surface-page);font-size:15px}
+.cnc-sim *{box-sizing:border-box}
+.cnc-sim .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.cnc-sim .btn:hover{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
+.cnc-sim .btn:focus-visible,.cnc-sim select:focus-visible,.cnc-sim input:focus-visible,.cnc-sim summary:focus-visible,.cnc-sim .code:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:2px}
+.cnc-sim .btn-primary{background:var(--columbia-blue);border-color:var(--columbia-blue);color:var(--ink-inverse)}
+.cnc-sim .btn-primary:hover{background:var(--columbia-blue-strong);border-color:var(--columbia-blue-strong)}
+.cnc-sim .btn-ghost{background:transparent;border-color:transparent;color:inherit}
+.cnc-sim .btn-icon{min-width:40px;padding:0 8px}
+.cnc-sim .btn-big{min-height:56px;padding:0 32px;font-size:18px}
+.cnc-sim .btn-play{min-width:120px;background:var(--status-done);border-color:var(--status-done);color:#fff;font-size:16px}
+.cnc-sim .btn-play:hover{background:#155c39;border-color:#155c39}
+.cnc-sim .btn-play[aria-pressed=true]{background:var(--status-confirm);border-color:var(--status-confirm)}
+.cnc-sim select,.cnc-sim input[type=number]{min-height:40px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:0 8px;font:inherit;background:var(--surface-panel);color:var(--ink)}
+.cnc-sim input[type=number]{width:100%}
+.cnc-sim h2,.cnc-sim h3,.cnc-sim p{margin:0}
+.cnc-sim .sim-toolbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--surface-panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cnc-sim .sim-title{min-width:0;flex:1}
+.cnc-sim .sim-title h2{font-size:17px;line-height:22px;color:var(--columbia-heading)}
+.cnc-sim .sim-sub{font-size:13px;color:var(--ink-muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnc-sim .sim-toolbar select{max-width:260px}
+.cnc-sim .sim-toolbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cnc-sim .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.cnc-sim .btn:hover{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
+.cnc-sim .btn:focus-visible,.cnc-sim select:focus-visible,.cnc-sim input:focus-visible,.cnc-sim summary:focus-visible,.cnc-sim .code:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:2px}
+.cnc-sim .btn-primary{background:var(--columbia-blue);border-color:var(--columbia-blue);color:var(--ink-inverse)}
+.cnc-sim .btn-primary:hover{background:var(--columbia-blue-strong);border-color:var(--columbia-blue-strong)}
+.cnc-sim .btn-ghost{background:transparent;border-color:transparent;color:inherit}
+.cnc-sim .btn-icon{min-width:40px;padding:0 8px}
+.cnc-sim .btn-big{min-height:56px;padding:0 32px;font-size:18px}
+.cnc-sim .btn-play{min-width:120px;background:var(--status-done);border-color:var(--status-done);color:#fff;font-size:16px}
+.cnc-sim .btn-play:hover{background:#155c39;border-color:#155c39}
+.cnc-sim .btn-play[aria-pressed=true]{background:var(--status-confirm);border-color:var(--status-confirm)}
+.cnc-sim select,.cnc-sim input[type=number]{min-height:40px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:0 8px;font:inherit;background:var(--surface-panel);color:var(--ink)}
+.cnc-sim input[type=number]{width:100%}
 
-.sim-top{display:flex;align-items:center;gap:18px;padding:8px 18px;background:var(--columbia-blue);border-bottom:3px solid var(--columbia-cyan);color:#fff;flex-wrap:wrap}
-.sim-logo{width:112px;height:46px;object-fit:contain}
-.sim-title{padding-left:18px;border-left:1px solid #ffffff59;min-width:0;flex:1}
-.sim-title h1{margin:0;font-size:19px;line-height:24px}
-.sim-sub{font-size:14px;opacity:.92;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sim-top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.sim-top .btn-primary{background:#fff;color:var(--columbia-blue);border-color:#fff}
-.sim-top .btn-primary:hover{background:var(--columbia-blue-tint)}
-.sim-top .btn-ghost{color:#fff}
-.sim-top .btn-ghost:hover{background:#ffffff1f}
-.sim-top select{max-width:260px}
 
-.sim-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);min-height:0}
-.sim-main.no-side{grid-template-columns:minmax(0,1fr)}
-.sim-stage{position:relative;min-height:420px;background:#e6edf2;overflow:hidden}
-.sim-stage canvas{display:block;width:100%;height:100%;touch-action:none}
-.sim-stage canvas:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:-3px}
-.btn,.tabs button{touch-action:manipulation}
-.sim-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:2}
-.sim-empty h2{margin:0;font-size:26px;color:var(--columbia-navy)}
-.sim-empty p{margin:0;color:var(--ink-muted);max-width:560px}
-.sim-hint{font-size:14px}
-.sim-quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-.sim-quick .btn{min-height:36px;font-weight:500}
-.sim-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#e6edf2cc;z-index:5;font-size:17px;font-weight:600}
-.spinner{width:28px;height:28px;border:4px solid var(--line);border-top-color:var(--columbia-blue);border-radius:50%;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+.cnc-sim .sim-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);min-height:0}
+.cnc-sim .sim-main.no-side{grid-template-columns:minmax(0,1fr)}
+.cnc-sim .sim-stage{position:relative;min-height:420px;background:#e6edf2;overflow:hidden}
+.cnc-sim .sim-stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.cnc-sim .sim-stage canvas:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:-3px}
+.cnc-sim .btn,.cnc-sim .sim-tabs button{touch-action:manipulation}
+.cnc-sim .sim-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:2}
+.cnc-sim .sim-empty h2{margin:0;font-size:26px;color:var(--columbia-navy)}
+.cnc-sim .sim-empty p{margin:0;color:var(--ink-muted);max-width:560px}
+.cnc-sim .sim-hint{font-size:14px}
+.cnc-sim .sim-quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.cnc-sim .sim-quick .btn{min-height:36px;font-weight:500}
+.cnc-sim .sim-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#e6edf2cc;z-index:5;font-size:17px;font-weight:600}
+.cnc-sim .spinner{width:28px;height:28px;border:4px solid var(--line);border-top-color:var(--columbia-blue);border-radius:50%;animation:sim-spin 1s linear infinite}
+@keyframes sim-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cnc-sim .spinner{animation:none}}
 
-.sim-hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:3;pointer-events:none;max-width:calc(100% - 80px)}
-.hud-coords{background:#0a3250e6;color:#fff;border-radius:var(--radius-md);padding:8px 12px;display:grid;gap:2px;min-width:190px;font-variant-numeric:tabular-nums}
-.hud-coords div{display:flex;justify-content:space-between;gap:16px;font-size:20px;font-weight:600}
-.hud-coords output{font-variant-numeric:tabular-nums}
-.hud-coords small{font-size:12px;opacity:.8}
-.ax{font-weight:700}.ax-x{color:#ff8a7a}.ax-y{color:#7fe0a8}.ax-z{color:#8fb8ff}
-.hud-tool{background:#ffffffeb;border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 10px;display:flex;gap:12px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
-.hud-modal{display:flex;gap:4px;flex-wrap:wrap}
-.chip{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:#ffffffeb;border:1px solid var(--line);font-size:13px;font-family:var(--font-code)}
-.chip.on{background:var(--columbia-blue-tint);border-color:var(--columbia-blue)}
-.chip.warn{background:var(--status-confirm-tint);border-color:var(--status-confirm-line);color:var(--status-confirm)}
+.cnc-sim .sim-hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:3;pointer-events:none;max-width:calc(100% - 80px)}
+.cnc-sim .hud-coords{background:#0a3250e6;color:#fff;border-radius:var(--radius-md);padding:8px 12px;display:grid;gap:2px;min-width:190px;font-variant-numeric:tabular-nums}
+.cnc-sim .hud-coords div{display:flex;justify-content:space-between;gap:16px;font-size:20px;font-weight:600}
+.cnc-sim .hud-coords output{font-variant-numeric:tabular-nums}
+.cnc-sim .hud-coords small{font-size:12px;opacity:.8}
+.cnc-sim .ax{font-weight:700}.cnc-sim .ax-x{color:#ff8a7a}.cnc-sim .ax-y{color:#7fe0a8}.cnc-sim .ax-z{color:#8fb8ff}
+.cnc-sim .hud-tool{background:#ffffffeb;border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 10px;display:flex;gap:12px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
+.cnc-sim .hud-modal{display:flex;gap:4px;flex-wrap:wrap}
+.cnc-sim .chip{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:#ffffffeb;border:1px solid var(--line);font-size:13px;font-family:var(--font-code)}
+.cnc-sim .chip.on{background:var(--columbia-blue-tint);border-color:var(--columbia-blue)}
+.cnc-sim .chip.warn{background:var(--status-confirm-tint);border-color:var(--status-confirm-line);color:var(--status-confirm)}
 
-.sim-modes{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;gap:4px;align-items:flex-end;max-width:min(360px,60%)}
-.mode{font-size:13px;line-height:18px;padding:4px 9px;border-radius:var(--radius-md);background:#ffffffeb;border:1px solid var(--line);color:var(--ink-muted)}
-.mode b{color:var(--ink)}
-.mode.ok{border-left:4px solid var(--status-done)}
-.mode.limit{border-left:4px solid var(--status-waiting)}
-.mode.warn{border-left:4px solid var(--status-confirm-line)}
-.sim-zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:3}
-.sim-layers{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;gap:12px;flex-wrap:wrap;background:#ffffffeb;border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 10px;font-size:14px}
-.sim-layers label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.cnc-sim .sim-modes{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;gap:4px;align-items:flex-end;max-width:min(360px,60%)}
+.cnc-sim .mode{font-size:13px;line-height:18px;padding:4px 9px;border-radius:var(--radius-md);background:#ffffffeb;border:1px solid var(--line);color:var(--ink-muted)}
+.cnc-sim .mode b{color:var(--ink)}
+.cnc-sim .mode.ok{border-left:4px solid var(--status-done)}
+.cnc-sim .mode.limit{border-left:4px solid var(--status-waiting)}
+.cnc-sim .mode.warn{border-left:4px solid var(--status-confirm-line)}
+.cnc-sim .sim-measure{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;background:#0a3250e6;color:#fff;border-radius:var(--radius-md);padding:4px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.cnc-sim .sim-zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:3}
+.cnc-sim .sim-layers{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;gap:12px;flex-wrap:wrap;background:#ffffffeb;border:1px solid var(--line);border-radius:var(--radius-md);padding:6px 10px;font-size:14px}
+.cnc-sim .sim-layers label{display:flex;gap:5px;align-items:center;cursor:pointer}
 
-.sim-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--surface-panel)}
-.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
-.tabs button{flex:1;min-height:44px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;font-weight:600;color:var(--ink-muted);cursor:pointer}
-.tabs button[aria-selected=true]{color:var(--columbia-blue);border-bottom-color:var(--columbia-blue);background:var(--surface-panel)}
-.count{display:inline-block;min-width:20px;padding:0 5px;border-radius:var(--radius-pill);background:var(--status-confirm-tint);color:var(--status-confirm);font-size:12px}
-.count:empty{display:none}
-.tab-panel{flex:1;min-height:0;display:flex;flex-direction:column}
-.tab-panel[hidden]{display:none}
-.panel-body{padding:12px 14px;overflow:auto;flex:1}
-.code{position:relative;flex:1;overflow:auto;font-family:var(--font-code);font-size:13px;min-height:200px}
-.code-spacer{width:1px}
-.code-row{position:absolute;left:0;right:0;height:22px;line-height:22px;display:flex;gap:10px;padding:0 10px;white-space:pre;cursor:pointer}
-.code-row:hover{background:var(--surface-sunken)}
-.code-row .ln{color:var(--ink-subtle);min-width:52px;text-align:right;user-select:none}
-.code-row.cur{background:var(--columbia-blue-tint);box-shadow:inset 4px 0 0 var(--columbia-blue)}
-.code-row.bad{background:var(--status-confirm-tint);box-shadow:inset 4px 0 0 var(--status-confirm-line)}
-.code-row.cur.bad{background:#fde6b8}
-.code-row.cmt{color:#5f7b8f}
-.code-row.sel{background:#e3f6fd}
+.cnc-sim .sim-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--surface-panel)}
+.cnc-sim .sim-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
+.cnc-sim .sim-tabs button{flex:1;min-height:44px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;font-weight:600;color:var(--ink-muted);cursor:pointer}
+.cnc-sim .sim-tabs button[aria-selected=true]{color:var(--columbia-blue);border-bottom-color:var(--columbia-blue);background:var(--surface-panel)}
+.cnc-sim .count{display:inline-block;min-width:20px;padding:0 5px;border-radius:var(--radius-pill);background:var(--status-confirm-tint);color:var(--status-confirm);font-size:12px}
+.cnc-sim .count:empty{display:none}
+.cnc-sim .sim-tab-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.cnc-sim .sim-tab-panel[hidden]{display:none}
+.cnc-sim .panel-body{padding:12px 14px;overflow:auto;flex:1}
+.cnc-sim .code{position:relative;flex:1;overflow:auto;font-family:var(--font-code);font-size:13px;min-height:200px}
+.cnc-sim .code-spacer{width:1px}
+.cnc-sim .code-row{position:absolute;left:0;right:0;height:22px;line-height:22px;display:flex;gap:10px;padding:0 10px;white-space:pre;cursor:pointer}
+.cnc-sim .code-row:hover{background:var(--surface-sunken)}
+.cnc-sim .code-row .ln{color:var(--ink-subtle);min-width:52px;text-align:right;user-select:none}
+.cnc-sim .code-row.cur{background:var(--columbia-blue-tint);box-shadow:inset 4px 0 0 var(--columbia-blue)}
+.cnc-sim .code-row.bad{background:var(--status-confirm-tint);box-shadow:inset 4px 0 0 var(--status-confirm-line)}
+.cnc-sim .code-row.cur.bad{background:#fde6b8}
+.cnc-sim .code-row.cmt{color:#5f7b8f}
+.cnc-sim .code-row.sel{background:#e3f6fd}
 
-.settings{border-top:1px solid var(--line);background:var(--surface-sunken)}
-.settings summary{padding:12px 14px;cursor:pointer;font-weight:600;color:var(--columbia-heading)}
-.settings[open] .panel-body{max-height:46vh}
-.field-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
-.field-grid label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-muted)}
-.src{font-size:12px;color:var(--ink-subtle);margin:0 0 6px}
-h3.sec{font-size:15px;margin:14px 0 6px;color:var(--columbia-heading)}
-h3.sec:first-child{margin-top:0}
-table.mini{width:100%;border-collapse:collapse;font-size:13px}
-table.mini th,table.mini td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-table.mini th{color:var(--ink-muted);font-weight:600}
-table.mini input{min-height:32px;width:80px}
-.feat{border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 10px;margin-bottom:6px;cursor:pointer;background:var(--surface-panel)}
-.feat:hover,.diag:hover{border-color:var(--columbia-blue)}
-.feat:focus-visible,.diag:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:1px}
-.feat.sel{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
-.feat .k{font-weight:600}
-.feat .v{font-size:13px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
-.note{font-size:13px;color:var(--ink-muted);background:var(--surface-sunken);border-left:3px solid var(--line-strong);padding:6px 9px;margin:8px 0}
-.diag{border-left:4px solid var(--line-strong);padding:6px 9px;margin-bottom:6px;background:var(--surface-sunken);font-size:13px;cursor:pointer}
-.diag.erro{border-left-color:var(--status-confirm-line);background:var(--status-confirm-tint)}
-.diag.info{border-left-color:var(--columbia-cyan)}
-.diag code{font-family:var(--font-code);font-size:12px;display:block;margin-top:3px;color:var(--ink)}
+.cnc-sim .settings{border-top:1px solid var(--line);background:var(--surface-sunken)}
+.cnc-sim .settings summary{padding:12px 14px;cursor:pointer;font-weight:600;color:var(--columbia-heading)}
+.cnc-sim .settings[open] .panel-body{max-height:46vh}
+.cnc-sim .field-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
+.cnc-sim .field-grid label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-muted)}
+.cnc-sim .src{font-size:12px;color:var(--ink-subtle);margin:0 0 6px}
+.cnc-sim h3.sec{font-size:15px;margin:14px 0 6px;color:var(--columbia-heading)}
+.cnc-sim h3.sec:first-child{margin-top:0}
+.cnc-sim table.mini{width:100%;border-collapse:collapse;font-size:13px}
+.cnc-sim table.mini th,.cnc-sim table.mini td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.cnc-sim table.mini th{color:var(--ink-muted);font-weight:600}
+.cnc-sim table.mini input{min-height:32px;width:80px}
+.cnc-sim .feat{border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 10px;margin-bottom:6px;cursor:pointer;background:var(--surface-panel)}
+.cnc-sim .feat:hover,.cnc-sim .diag:hover{border-color:var(--columbia-blue)}
+.cnc-sim .feat:focus-visible,.cnc-sim .diag:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:1px}
+.cnc-sim .feat.sel{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
+.cnc-sim .feat .k{font-weight:600}
+.cnc-sim .feat .v{font-size:13px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.cnc-sim .note{font-size:13px;color:var(--ink-muted);background:var(--surface-sunken);border-left:3px solid var(--line-strong);padding:6px 9px;margin:8px 0}
+.cnc-sim .diag{border-left:4px solid var(--line-strong);padding:6px 9px;margin-bottom:6px;background:var(--surface-sunken);font-size:13px;cursor:pointer}
+.cnc-sim .diag.erro{border-left-color:var(--status-confirm-line);background:var(--status-confirm-tint)}
+.cnc-sim .diag.info{border-left-color:var(--columbia-cyan)}
+.cnc-sim .diag code{font-family:var(--font-code);font-size:12px;display:block;margin-top:3px;color:var(--ink)}
 
-.sim-player{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--surface-panel);flex-wrap:wrap}
-.sim-player input[type=range]{flex:1;min-width:160px;accent-color:var(--columbia-blue);height:32px}
-.speed{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink-muted)}
-.time{font-variant-numeric:tabular-nums;font-size:14px;min-width:120px;text-align:right}
-.drop-overlay{position:fixed;inset:0;background:#0066b3cc;color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;z-index:50}
-.drop-overlay div{border:3px dashed #fff;border-radius:12px;padding:40px 60px}
+.cnc-sim .sim-player{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--surface-panel);flex-wrap:wrap}
+.cnc-sim .sim-player input[type=range]{flex:1;min-width:160px;accent-color:var(--columbia-blue);height:32px}
+.cnc-sim .speed{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink-muted)}
+.cnc-sim .time{font-variant-numeric:tabular-nums;font-size:14px;min-width:120px;text-align:right}
+.cnc-sim .eff{font-size:12px;color:var(--status-confirm,#835815);font-variant-numeric:tabular-nums;min-width:0}.cnc-sim .eff:empty{display:none}
+.cnc-sim .drop-overlay{position:fixed;inset:0;background:#0066b3cc;color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;z-index:50}
+.cnc-sim .drop-overlay div{border:3px dashed #fff;border-radius:12px;padding:40px 60px}
 
 @media(max-width:900px){
- .sim-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(360px,58vh) auto}
- .sim-side{border-left:0;border-top:1px solid var(--line);max-height:none}
- .code{max-height:40vh}
- .tab-panel{min-height:45vh}
- .hud-coords div{font-size:16px}
- .sim-modes{display:none}
+ .cnc-sim .sim-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(360px,58vh) auto}
+ .cnc-sim .sim-side{border-left:0;border-top:1px solid var(--line);max-height:none}
+ .cnc-sim .code{max-height:40vh}
+ .cnc-sim .sim-tab-panel{min-height:45vh}
+ .cnc-sim .hud-coords div{font-size:16px}
+ .cnc-sim .sim-modes{display:none}
 }
-@media(max-width:1280px){.sim-hud{max-width:270px}.sim-modes{max-width:300px}.hud-coords div{font-size:17px}}
+@media(max-width:1280px){.cnc-sim .sim-hud{max-width:270px}.cnc-sim .sim-modes{max-width:300px}.cnc-sim .hud-coords div{font-size:17px}}
 @media(max-width:560px){
- .sim-top{gap:8px;padding:8px 10px}.sim-logo{width:84px;height:36px}.sim-title{padding-left:10px}.sim-top-actions{width:100%}.sim-top-actions select{flex:1;min-width:0}
- .sim-player{gap:6px}.sim-player input[type=range]{order:10;flex-basis:100%}.time{min-width:0}.speed{font-size:0}.speed select{font-size:15px}
- .sim-hud{max-width:200px}.hud-modal{display:none}.sim-layers{font-size:13px;gap:8px;right:12px;bottom:60px}
- .tabs button{font-size:14px}
+ .cnc-sim .sim-toolbar{gap:8px;padding:8px 10px}.cnc-sim .sim-title{flex-basis:100%}.cnc-sim .sim-toolbar-actions{width:100%}.cnc-sim .sim-toolbar-actions select{flex:1;min-width:0}
+ .cnc-sim .sim-player{gap:6px}.cnc-sim .sim-player input[type=range]{order:10;flex-basis:100%}.cnc-sim .time{min-width:0}.cnc-sim .speed{font-size:0}.cnc-sim .speed select{font-size:15px}
+ .cnc-sim .sim-hud{max-width:200px}.cnc-sim .hud-modal{display:none}.cnc-sim .sim-layers{font-size:13px;gap:8px;right:12px;bottom:60px}
+ .cnc-sim .sim-tabs button{font-size:14px}
 }

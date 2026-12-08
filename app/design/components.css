@@ -185,3 +185,12 @@
 .ds-btn,.ds-field,.ds-status,.ds-tbc,.ds-alert,.ds-panel,.ds-value,.ds-titleblock,.ds-stepper,.ds-origin,.ds-stock,.ds-toolcard,.ds-time,.ds-table,.ds-segmented{font-family:var(--font-sans)}
 .ds-toolcard-pair{align-self:start}
 @media(max-width:760px){.ds-btn{white-space:normal;padding-top:var(--space-2);padding-bottom:var(--space-2);max-width:100%}}
+/* Navegação do site (Processo | Simulador CNC) na barra azul: mesma identidade para as duas vistas. */
+.ds-sitenav{display:flex;align-self:stretch;align-items:stretch;gap:2px;margin:0 auto 0 var(--space-6)}
+.ds-sitenav a{display:flex;align-items:center;padding:0 var(--space-4);color:#ffffffd9;text-decoration:none;font:600 15px/1 var(--font-sans);border-bottom:3px solid transparent;margin-bottom:-3px;white-space:nowrap}
+.ds-sitenav a:hover{color:#fff;background:#ffffff14}
+.ds-sitenav a[aria-current=page]{color:#fff;border-bottom-color:#fff}
+.ds-sitenav a:focus-visible{outline:var(--focus-ring) solid #fff;outline-offset:-4px}
+@media(max-width:900px){.topbar{flex-wrap:wrap}.ds-sitenav{order:3;flex-basis:100%;margin:4px 0 0;min-height:40px}}
+/* Vista Simulador: a jornada continua no documento (estado intacto), só fica oculta. */
+body.sim-mode>:not(.topbar):not(.cnc-sim):not(dialog):not(script):not(style){display:none!important}

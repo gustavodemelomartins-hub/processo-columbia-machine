@@ -11,15 +11,15 @@ HTML/CSS/JavaScript sem framework (Three.js e gviewer em `vendor/`), Python 3.11
 - Lint: `npm run lint` (ESLint; legado medido avisa, erro novo falha).
 - Verificar base: `npm run check` (lint, contrato, hash dos originais, parser, garras internas, domínios). Roda em segundos.
 - Testes completos: `npm test` (domínios, oráculo do simulador + 8 suítes de navegador, ~11 min). Na nuvem, use `COLUMBIA_CHROMIUM_PATH=/opt/pw-browsers/chromium npm test`.
-- Build: `npm run build` (gera `index.html` e `simulador.html`; a CI confere que estão atualizados).
+- Build: `npm run build` (gera `index.html`, que inclui o Simulador CNC na vista `#simulador`; a CI confere que está atualizado).
 - Tipos: indisponível (JavaScript sem TypeScript). O que cada check prova: [docs/quality.md](docs/quality.md).
 
 ## Mapa
 
 - `data/process.json`: cadastro, fonte única do processo. `data/cnc/originals/`: TAPs imutáveis (hash conferido). `data/derived/`: extraído dos TAPs.
 - `app/`: interface e domínios (regras puras em `*_domain.js`). `design/tokens.json`: fonte única do visual.
-- `scripts/`: build, parser, contrato e checks. `tests/unit`, `tests/browser`: testes. `index.html` e `simulador.html`: gerados, nunca editar.
-- `app/simulador/`: Simulador CNC independente (abrir TAP → geometria → play), [docs/simulador/README.md](docs/simulador/README.md). Código desconhecido é sinalizado e não gera movimento; geometria reconhecida é sempre estimativa.
+- `scripts/`: build, parser, contrato e checks. `tests/unit`, `tests/browser`: testes. `index.html`: gerado, nunca editar. `simulador.html`: só redireciona para `index.html#simulador` (endereço publicado mantido).
+- `app/simulador/`: Simulador CNC (abrir TAP → geometria → play), vista `#simulador` do mesmo site, com navegação Processo | Simulador CNC e botão "Simular" na etapa; [docs/simulador/README.md](docs/simulador/README.md). Código desconhecido é sinalizado e não gera movimento; geometria reconhecida é sempre estimativa. Ids do simulador têm prefixo `sim-` e o CSS fica sob `.cnc-sim` (não tocar na jornada). Material: cada segmento varrido uma vez, igual em qualquer velocidade (teste por impressão digital).
 - Estrutura e fronteiras: [docs/arquitetura.md](docs/arquitetura.md). Modelo do processo: [docs/modelo-processo.md](docs/modelo-processo.md). Visual: [docs/design-system.md](docs/design-system.md). Programas recebidos: [docs/rastreabilidade/MATRIZ_PROGRAMAS.md](docs/rastreabilidade/MATRIZ_PROGRAMAS.md). Decisões e perguntas: [docs/informacoes-a-confirmar.md](docs/informacoes-a-confirmar.md). Setup das ferramentas de IA: [docs/setup.md](docs/setup.md).
 
 ## Regras do domínio (não mudar sem decisão do Gustavo)

@@ -1,0 +1,72 @@
+<!-- Simulador CNC: vista do mesmo site do Processo (index.html#simulador). Ids com prefixo sim-. -->
+<section class="cnc-sim" id="cncSim" aria-label="Simulador CNC" hidden>
+<div class="sim-toolbar">
+ <div class="sim-title"><h2>Simulador CNC</h2><span id="sim-programTitle" class="sim-sub">Nenhum programa aberto</span></div>
+ <div class="sim-toolbar-actions">
+  <label class="btn btn-primary" for="sim-fileInput">Abrir TAP</label>
+  <input id="sim-fileInput" type="file" accept=".tap,.TAP,.nc,.NC,.cnc,.CNC,.txt,.ngc,.iso" multiple hidden>
+  <select id="sim-programSelect" aria-label="Programa aberto" hidden></select>
+  <select id="sim-exampleSelect" aria-label="Programas da OS 10-713"><option value="">Programas da OS 10-713…</option></select>
+ </div>
+</div>
+<div class="sim-main no-side" id="sim-main">
+ <section class="sim-stage" id="sim-stage" aria-label="Ambiente 3D">
+  <div class="sim-empty" id="sim-emptyState">
+   <h2>Abra um programa CNC para simular</h2>
+   <p>TAP, NC ou CNC. O programa é lido aqui no computador: nada é enviado à máquina nem à internet.</p>
+   <label class="btn btn-primary btn-big" for="sim-fileInput">Abrir TAP</label>
+   <p class="sim-hint">ou arraste o arquivo para esta área</p>
+   <div class="sim-quick" id="sim-quickExamples"></div>
+  </div>
+  <div class="sim-busy" id="sim-busy" hidden><div class="spinner" aria-hidden="true"></div><span id="sim-busyText" aria-live="polite">Interpretando…</span></div>
+  <div class="sim-hud" id="sim-hud" hidden>
+   <div class="hud-coords" aria-live="off">
+    <div><span class="ax ax-x">X</span><output id="sim-hudX">—</output></div>
+    <div><span class="ax ax-y">Y</span><output id="sim-hudY">—</output></div>
+    <div><span class="ax ax-z">Z</span><output id="sim-hudZ">—</output></div>
+    <small>coordenadas do programa (zero peça)</small>
+   </div>
+   <div class="hud-tool"><strong id="sim-hudTool">—</strong><span id="sim-hudFeed">F —</span><span id="sim-hudRpm">S —</span><span id="sim-hudLine">Linha —</span></div>
+   <div class="hud-modal" id="sim-hudModal"></div>
+  </div>
+  <div class="sim-modes" id="sim-modes" hidden></div>
+  <div class="sim-zoom" id="sim-zoomBar" hidden><button id="sim-zoom3DIn" class="btn btn-icon" aria-label="Aproximar" title="Aproximar">+</button><button id="sim-zoom3DOut" class="btn btn-icon" aria-label="Afastar" title="Afastar">−</button><button id="sim-viewReset" class="btn btn-icon" aria-label="Enquadrar" title="Enquadrar">⌂</button></div>
+  <div class="sim-layers" id="sim-layers" hidden>
+   <label><input type="checkbox" id="sim-layerPath" checked> Percurso</label>
+   <label><input type="checkbox" id="sim-layerMaterial" checked> Material</label>
+   <label><input type="checkbox" id="sim-layerFeatures" checked> Geometria reconhecida</label>
+   <label><input type="checkbox" id="sim-layerMachine" checked> Mesa</label>
+  </div>
+ </section>
+
+ <aside class="sim-side" id="sim-side" hidden>
+  <div class="sim-tabs" role="tablist">
+   <button role="tab" aria-selected="true" data-sim-tab="code">Código</button>
+   <button role="tab" aria-selected="false" data-sim-tab="geom">Geometria</button>
+   <button role="tab" aria-selected="false" data-sim-tab="tools">Ferramentas</button>
+   <button role="tab" aria-selected="false" data-sim-tab="diag">Avisos <span id="sim-diagCount" class="count"></span></button>
+  </div>
+  <div class="sim-tab-panel" data-sim-panel="code"><div class="code" id="sim-code" tabindex="0" translate="no" aria-label="Linhas do programa: setas sobem e descem um bloco"><div class="code-spacer" id="sim-codeSpacer"></div></div></div>
+  <div class="sim-tab-panel" data-sim-panel="geom" hidden><div id="sim-geomPanel" class="panel-body"></div></div>
+  <div class="sim-tab-panel" data-sim-panel="tools" hidden><div id="sim-toolsPanel" class="panel-body"></div></div>
+  <div class="sim-tab-panel" data-sim-panel="diag" hidden><div id="sim-diagPanel" class="panel-body"></div></div>
+  <details class="settings" id="sim-settings">
+   <summary>Ajustes: bruto, zero peça, ferramentas</summary>
+   <div class="panel-body" id="sim-settingsBody"></div><p class="src" id="sim-settingsMsg" role="status" aria-live="polite"></p>
+  </details>
+ </aside>
+</div>
+
+<footer class="sim-player" id="sim-player" hidden>
+ <button class="btn btn-icon" id="sim-toStart" aria-label="Voltar ao início" title="Início">⏮</button>
+ <button class="btn btn-icon" id="sim-stepBack" aria-label="Bloco anterior" title="Bloco anterior">◀︎|</button>
+ <button class="btn btn-play" id="sim-play" aria-label="Play">▶ Play</button>
+ <button class="btn btn-icon" id="sim-stepFwd" aria-label="Próximo bloco" title="Próximo bloco">|▶︎</button>
+ <label class="speed">Velocidade <select id="sim-speed"><option value="1">1×</option><option value="10">10×</option><option value="50" selected>50×</option><option value="100">100×</option><option value="500">500×</option><option value="1000">1000×</option></select></label><output id="sim-effSpeed" class="eff" aria-live="off"></output>
+ <input type="range" id="sim-timeline" min="0" max="1000" value="0" step="1" aria-label="Linha do tempo">
+ <output id="sim-timeText" class="time">0:00 / 0:00</output>
+ <button class="btn btn-ghost" id="sim-exportGeom" title="Exportar a geometria reconhecida (estimativa)">Exportar geometria</button>
+</footer>
+
+<div class="drop-overlay" id="sim-dropOverlay" hidden><div>Solte o programa para abrir</div></div>
+</section>

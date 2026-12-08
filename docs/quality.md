@@ -6,14 +6,14 @@ O que cada check prova e quando rodar. Execute tudo da raiz do repositório.
 
 | Comando | O que prova | Tempo | Quando |
 |---|---|---|---|
-| `npm run build` | `data/process.json`, derivados, assets e `app/` geram um `index.html` válido (o contrato interrompe o build antes de gravar); gera também `simulador.html` (Simulador CNC, conferindo o SHA-256 dos exemplos) | ~2 s | Depois de editar cadastro, app ou design |
+| `npm run build` | `data/process.json`, derivados, assets e `app/` geram um `index.html` válido (o contrato interrompe o build antes de gravar); inclui o Simulador CNC (vista `#simulador`) | ~2 s | Depois de editar cadastro, app ou design |
 | `npm run lint` | ESLint no JavaScript de `app/`, `scripts/` e `tests/`: erros de sintaxe e de lógica comuns (chave duplicada, variável inexistente nos domínios, código inalcançável) | ~1 s | Junto do check |
-| `npm run check` | Lint, contrato do cadastro (`scripts/test_project.py`), SHA-256 dos 21 TAPs, PDF e 7 fotos, parser, garras internas fora dos percursos, 7 suítes de domínio/armazenamento e o interpretador/geometria do Simulador CNC | ~8 s | Antes de qualquer commit |
+| `npm run check` | Lint, contrato do cadastro (`scripts/test_project.py`), SHA-256 dos 21 TAPs, PDF e 7 fotos, parser, garras internas fora dos percursos, 7 suítes de domínio/armazenamento e o interpretador/geometria/material do Simulador CNC (material igual em um passo, em fatias e voltando) | ~8 s | Antes de qualquer commit |
 | `npm test` | As mesmas suítes de domínio, o oráculo do Simulador CNC e 8 suítes de navegador (jornada completa em 5 larguras, faceamento, status, fluxo simples, in-process, estudo de progresso, ferramentas, simulador) com capturas em `artifacts/` | ~11 min |
 | `npm run test:oracle` | Os 21 TAPs no interpretador do simulador × easy_gcode_plot: posições finais iguais (0,001 mm), divergências esperadas escritas no teste (GG53, G53) | ~35 s | Depois de mexer em `app/simulador/fanuc_*.js` | Antes de publicar e depois de mudança de interface |
 | `node tests/browser/verify_http.cjs` | Site servido: URLs relativas, PDF, WebGL e larguras 320–1920 (precisa de `COLUMBIA_LIVE_URL` e do servidor iniciado) | não medido | Antes e depois de publicar |
 
-A CI (`.github/workflows/quality.yml`) roda `npm run build`, `npm run check` e confere que `index.html` e `simulador.html` versionados são os mesmos do build. As suítes de navegador não rodam na CI; continuam obrigatórias localmente antes do push em `main`.
+A CI (`.github/workflows/quality.yml`) roda `npm run build`, `npm run check` e confere que `index.html` e `simulador.html` versionados são os mesmos do build (`simulador.html` é o redirecionamento fixo). As suítes de navegador não rodam na CI; continuam obrigatórias localmente antes do push em `main`.
 
 Não há verificação de tipos (o projeto é JavaScript sem TypeScript) nem lint de Python.
 

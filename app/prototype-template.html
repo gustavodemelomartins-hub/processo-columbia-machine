@@ -37,9 +37,11 @@ __TOOLING_CSS__
 __DS_TOKENS_CSS__
 __DS_COMPONENTS_CSS__
 __JOURNEY_CSS__
+__SIM_CSS__
 </style><link rel="icon" type="image/png" href="__COLUMBIA_FAVICON__">
 </head><body class="industrial">
-<header class="topbar"><div class="brand"><div class="brand-identity"><img class="brand-logo" src="__COLUMBIA_LOGO__" alt="Columbia Machine Brasil"><strong id="workOrder">OS 10-713</strong></div><div class="brand-title"><h1>Processo Columbia Machine</h1></div></div><div class="tooling-entry"><strong id="jobMachineName">MINI PORTAL</strong><button id="openFerramental">Ferramentas</button></div></header>
+<header class="topbar"><div class="brand"><div class="brand-identity"><img class="brand-logo" src="__COLUMBIA_LOGO__" alt="Columbia Machine Brasil"><strong id="workOrder">OS 10-713</strong></div><div class="brand-title"><h1>Processo Columbia Machine</h1></div></div><nav class="ds-sitenav" aria-label="Seções do site"><a href="#processo" data-site-view="processo" aria-current="page">Processo</a><a href="#simulador" data-site-view="simulador">Simulador CNC</a></nav><div class="tooling-entry"><strong id="jobMachineName">MINI PORTAL</strong><button id="openFerramental">Ferramentas</button></div></header>
+__SIM_VIEW__
 <div id="osBar" class="ds-osbar" role="region" aria-label="Resumo da OS" aria-live="polite"></div>
 <section class="process" aria-label="Operação atual">
  <section class="job-timing" id="jobTiming" aria-label="Previsão de usinagem da peça"></section>
@@ -63,7 +65,7 @@ __JOURNEY_CSS__
 </section>
 <main class="main">
  <section class="viewer" aria-label="Referência visual">
-  <div class="viewer-top"><h3>Referência visual</h3><div class="visual-tabs" role="tablist" aria-label="Referência visual"><button id="view3D" role="tab" aria-controls="view3DPanel" aria-selected="true">3D</button><button id="viewDrawing" role="tab" aria-controls="drawingPanel" aria-selected="false">Desenho</button></div><button id="animateCut">Play percurso</button></div>
+  <div class="viewer-top"><h3>Referência visual</h3><div class="visual-tabs" role="tablist" aria-label="Referência visual"><button id="view3D" role="tab" aria-controls="view3DPanel" aria-selected="true">3D</button><button id="viewDrawing" role="tab" aria-controls="drawingPanel" aria-selected="false">Desenho</button></div><button id="animateCut">Play percurso</button><button id="simulateProgram" type="button" disabled title="Abrir o programa desta etapa no Simulador CNC">Simular programa</button></div>
   <div id="view3DPanel" role="tabpanel"><div class="stage" id="stage"><div class="pending-view" id="pendingView" hidden><h3>A confirmar</h3><p>Programas e montagem desta operação ainda não foram recebidos.</p></div><p id="viewerContext" class="viewer-context" aria-live="polite" hidden></p><div class="stage-key"><span><i class="dot"></i>Azul = corte</span><span><i class="dot amber"></i>Laranja = rápido</span><span><i class="dot gray"></i>Cinza = fixação ilustrativa</span></div></div><div class="view-foot"><span><span class="desktop-gesture">Arraste para girar · roda para aproximar</span><span class="viewer-disclaimer"> · Visualização orientativa; não certifica colisões</span><span class="mobile-gesture">Um dedo gira · dois dedos dão zoom</span></span><div class="view-actions"><div class="zoom3d"><button id="zoom3DOut" aria-label="Afastar vista 3D">−</button><button id="zoom3DIn" aria-label="Aproximar vista 3D">+</button></div><span id="playbackPreview" class="small" hidden></span></div></div><p id="toolHeightNotice" class="small operational-notice" aria-live="polite"></p><p id="pathNotice" class="small operational-notice" hidden></p></div>
   <div id="drawingPanel" role="tabpanel" hidden><div id="drawingHost"></div></div>
   <div class="drawing-reference" hidden><span id="drawingReference"></span><small id="drawingLink"></small></div>
@@ -341,12 +343,16 @@ function cncDetails(){const d=cncData?.[cncFile];if(!d)return;const m=d.meta;
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("cncInfo").onclick=cncDetails;
+// "Simular programa": abre o TAP desta etapa (ou o próximo, na montagem) no Simulador CNC do mesmo site.
+function syncSimulateButton(){const b=$("simulateProgram");if(!b)return;b.disabled=!cncFile;b.textContent=cncFile?"Simular "+cncFile.replace(/\.TAP$/i,""):"Simular programa"}
+$("simulateProgram").onclick=()=>{if(cncFile&&window.CNCSim)CNCSim.openFromProcess(cncFile)};
 function loadCNC(){
  if(!scene||!cncData)return;
- if(state.operation===PENDING_OPERATION){if(cncToolpath){CNCGViewer.disposePrecomputedToolpath(scene,cncToolpath);cncToolpath=null}cncRows=[];cncFile=null;$("playbackPreview").hidden=false;$("playbackPreview").textContent="Programa a confirmar";$("cncInfo").disabled=true;$("animateCut").disabled=true;$("cncStatus").textContent="3ª operação · aguardando programas";return}
+ if(state.operation===PENDING_OPERATION){if(cncToolpath){CNCGViewer.disposePrecomputedToolpath(scene,cncToolpath);cncToolpath=null}cncRows=[];cncFile=null;$("playbackPreview").hidden=false;$("playbackPreview").textContent="Programa a confirmar";$("cncInfo").disabled=true;$("animateCut").disabled=true;syncSimulateButton();$("cncStatus").textContent="3ª operação · aguardando programas";return}
  if(cncToolpath){CNCGViewer.disposePrecomputedToolpath(scene,cncToolpath);cncToolpath=null}
  cncRows=[];const current=phases[state.phase],phase=current.program!==null?current:phases.find((p,i)=>i>state.phase&&selectedOperation().phases.includes(i)&&p.program!==null);cncFile=phase?.program!==null&&phase?.program!==undefined?DATA.programs[phase.program].file:null;$("playbackPreview").hidden=current.kind!=="setup";$("playbackPreview").textContent=cncFile?"Prévia: "+cncFile:"Sem programa para prévia";
  const d=cncData[cncFile];$("cncInfo").disabled=!d;
+ syncSimulateButton();
  if(!d){$("cncStatus").textContent="Montagem · dados de processo / validação humana";$("animateCut").disabled=true;return}
  cncRows=d.segments.filter(r=>phase.tools.includes(r[7]));
  const groups=[{rapid:false,hexColor:"#0b7bb6",opacity:1},{rapid:true,hexColor:"#e79d35",opacity:.7}].map(g=>{
@@ -419,4 +425,8 @@ if(state.operation===PENDING_OPERATION)selectOperation(PENDING_OPERATION);else s
 window.columbiaDemo={cncReady,getCNC:()=>({file:cncFile,rows:cncRows,toolpath:cncToolpath}),processOperations,selectedOperation,selectOperation,state,phases,DATA,selectPhase,view,facePlan,faceAccepted,reachTarget,getRenderer:()=>renderer,getAssembly:()=>({clamps,supports,strapClamps,innerClamps,alignmentMarks,part,zeroMarker,tool,plateBottom}),placeTool,toolDimensions,refreshToolVisual,operatorReady,operatorStatus,operatorRecord,requiredTools,toolConfirmed,drawingViewer,operatorConfig:OPERATOR_CONFIG,mountingRule,displayedProgramFile,lengthEvidenceCache,tooling,toolingUI,openToolPreparation,cavitySelection,selectCavity,cavityEntry,insertUsage,getCavityView:()=>({camera,meshes:cavityMeshes}),jobTiming,ToolRepresentationRule,JobTimingDomain,InsertUsageDomain,ToolWorkDomain,toolWorkStatus,offsetSuggestion,toolPhoto};
 cncReady.then(()=>{renderTools();renderOperational()});
 applyVisualMode();renderOperational();
-</script></body></html>
+</script>
+<script id="sim-coreSource">__SIM_CORE__</script>
+<script>const SIM_SOURCES={names:DATA.programs.map(p=>p.file),async load(name){const d=(await cncReady)[name];return d?{lines:d.source_lines,sha256:d.meta.sha256}:null}};</script>
+<script>__SIM_UI__</script>
+</body></html>

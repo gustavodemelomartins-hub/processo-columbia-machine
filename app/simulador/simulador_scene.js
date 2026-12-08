@@ -8,19 +8,46 @@ function mat(color,metal=.2,rough=.6,extra={}){return new THREE.MeshStandardMate
 function init3d(){
  scene=new THREE.Scene();scene.background=new THREE.Color('#e6edf2');
  camera=new THREE.PerspectiveCamera(38,1,1,20000);
- renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
  $('stage').prepend(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xf8fcff,0x849cad,2.4));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(700,1900,1100);scene.add(key);
  const fill=new THREE.DirectionalLight(0xffffff,.7);fill.position.set(-900,600,-700);scene.add(fill);
  root3d=new THREE.Group();scene.add(root3d);
  view={radius:1600,yaw:.75,pitch:.62,target:new THREE.Vector3(0,-40,0)};
- installThreeInteraction(renderer.domElement,view,draw);
+ installThreeInteraction(renderer.domElement,view,draw,{zoomIn:'sim-zoom3DIn',zoomOut:'sim-zoom3DOut'});
  $('viewReset').onclick=()=>{frame();draw()};
  new ResizeObserver(resize).observe($('stage'));resize();
 }
 function resize(){if(!renderer)return;const s=$('stage');const w=s.clientWidth,h=s.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();draw()}
-let drawQueued=false;
-function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;render()})}
+// Um único laço de quadros: relógio, material e desenho no mesmo requestAnimationFrame.
+// A câmera (installThreeInteraction) só pede um quadro; nunca abre outro laço.
+let frameQueued=false;
+function requestRender(){if(frameQueued)return;frameQueued=true;requestAnimationFrame(frameLoop)}
+const draw=requestRender;
+// Resolução adaptativa (só visual): durante o play, se o quadro passar de ~33 ms, reduz a densidade
+// de pixels; parado, volta à nitidez total. Nada muda na geometria nem no material.
+const PR_MAX=Math.min(devicePixelRatio||1,2),PR_MIN=Math.min(PR_MAX,.6);let pr=PR_MAX,frameEma=16,lastFrameTs=0,sharpTimer=0;
+function setPixelRatio(v){v=Math.max(PR_MIN,Math.min(PR_MAX,v));if(Math.abs(v-pr)<.01)return;pr=v;renderer.setPixelRatio(pr);const s=$('stage');renderer.setSize(s.clientWidth,s.clientHeight,false)}
+function frameLoop(ts){
+ frameQueued=false;
+ const dtMs=lastFrameTs?ts-lastFrameTs:16;lastFrameTs=ts;
+ if(playing){
+  frameEma=frameEma*.85+Math.min(dtMs,250)*.15;
+  if(frameEma>33){if(pr>PR_MIN)setPixelRatio(pr*.8);else setLod(true);frameEma=24}else if(frameEma<18&&pr<PR_MAX)setPixelRatio(pr*1.1);
+  advanceClock(ts);
+ }else if(pr<PR_MAX||lodOn){clearTimeout(sharpTimer);sharpTimer=setTimeout(()=>{setPixelRatio(PR_MAX);setLod(false);requestRender()},250)}
+ flushTiles();render();
+ if(MEASURE)measure(ts,dtMs);
+ if(playing)requestRender();else lastFrameTs=0;
+}
+// Medição no próprio computador (index.html?medir#simulador): quadros por segundo e tempo de quadro.
+const MEASURE=/[?&]medir\b/.test(location.search);let measureBox=null,measureFrames=[],measureAt=0;
+function measure(ts,dtMs){
+ if(!playing)return;measureFrames.push(dtMs);if(ts-measureAt<1000)return;measureAt=ts;
+ const f=measureFrames.splice(0).sort((a,b)=>a-b);if(f.length<2)return;const avg=f.reduce((a,b)=>a+b,0)/f.length;
+ if(!measureBox){measureBox=document.createElement('output');measureBox.className='sim-measure';$('stage').append(measureBox)}
+ measureBox.textContent=Math.round(1000/avg)+' quadros/s · quadro p95 '+Math.round(f[Math.floor(f.length*.95)])+' ms · resolução '+Math.round(pr*100)+'%'+(lodOn?' · detalhe leve':'');
+}
 function render(){
  const {radius,yaw,pitch,target}=view;
  camera.position.set(target.x+radius*Math.cos(pitch)*Math.sin(yaw),target.y+radius*Math.sin(pitch),target.z+radius*Math.cos(pitch)*Math.cos(yaw));
@@ -41,65 +68,105 @@ function buildMachine(){
  box(tw,85,td,0,top-42.5,0,metal);box(tw*.9,130,td*.87,0,top-85-65,0,dark);
  for(let z=-td/2+100;z<=td/2-100;z+=108)box(tw,2,10,0,top+1,z,steel);
  const back=-td/2-120;box(180,1130,230,-tw/2-40,top+380,back,caseMat);box(180,1130,230,tw/2+40,top+380,back,caseMat);box(tw+260,210,230,0,top+880,back,caseMat);
- machineGroup.visible=$('layerMachine').checked;root3d.add(machineGroup);
+ // 1 mm abaixo do fundo do bruto: evita cintilação onde o corte atravessa a peça (fundo = mesa).
+ machineGroup.position.y=-1;machineGroup.visible=$('layerMachine').checked;root3d.add(machineGroup);
 }
 
 // ---------- material (dexel) ----------
-let dex=null,dexDone=0,matGeo=null,matColors=null;
+// O dexel vive no Worker (material_engine.js); aqui fica só o espelho para desenhar.
+// A malha é dividida em blocos de TILE×TILE células: cada atualização recalcula posição, normal
+// e cor só nos blocos alterados e envia à GPU só esses blocos.
+const TILE=64;
+const M={gen:0,ready:false,done:0,want:0,inflight:false,tiles:[],dirtyTiles:new Set(),walls:null,removed:0,hits:[]};
 const C_RAW=new THREE.Color('#8e9ba5'),C_CUT=new THREE.Color('#c9d6df'),C_THRU=new THREE.Color('#3c4a55');
+let matMaterial=null;
 function buildMaterial(){
  disposeObj(materialMesh);disposeObj(stockEdges);
  const s=settings.stock;const span=Math.max(s.w,s.h);const cell=Math.max(1,span/600);
  const nx=Math.max(2,Math.ceil(s.w/cell)),ny=Math.max(2,Math.ceil(s.h/cell));
  const x0=s.cx-nx*cell/2,y0=s.cy-ny*cell/2; // células quadradas; a grade cobre o bruto (sobra < 1 célula)
- dex=new CNCGeometry.Dexel(x0,y0,cell,nx,ny,settings.zero.topZ,settings.zero.topZ-s.t);
- const nv=nx*ny;const pos=new Float32Array((nv+4*(nx+ny))*3*2);
- // superfície do topo
- const idx=[];for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;idx.push(a,c,b,b,c,d)}
- // paredes: anel de vértices do contorno (topo e fundo)
+ Object.assign(M,{gen:M.gen+1,ready:false,done:0,want:0,inflight:false,x0,y0,cell,nx,ny,removed:0,hits:[],
+  top:new Float32Array(nx*ny).fill(settings.zero.topZ),bottom:new Float32Array(nx*ny).fill(settings.zero.topZ-s.t),touch:new Uint8Array(nx*ny)});
+ carveLaser();
+ materialMesh=new THREE.Group();materialMesh.name='material-estimado';
+ matMaterial=mat(0xffffff,.35,.45,{vertexColors:true,side:THREE.DoubleSide});
+ M.tiles=[];M.dirtyTiles.clear();lodOn=false;
+ const tx=Math.ceil((nx-1)/TILE),ty=Math.ceil((ny-1)/TILE);M.tx=tx;M.ty=ty;
+ for(let b=0;b<ty;b++)for(let a=0;a<tx;a++){
+  const i0=a*TILE,j0=b*TILE,i1=Math.min(nx-1,i0+TILE),j1=Math.min(ny-1,j0+TILE);const w=i1-i0+1,h=j1-j0+1;
+  const g=new THREE.BufferGeometry();const pos=new Float32Array(w*h*3);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const v=(j*w+i)*3;pos[v]=x0+(i0+i+.5)*cell;pos[v+2]=-(y0+(j0+j+.5)*cell)}
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(w*h*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(w*h*3),3));
+  const idx=new (w*h>65535?Uint32Array:Uint16Array)((w-1)*(h-1)*6);let q=0;
+  for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const p0=j*w+i,p1=p0+1,p2=p0+w,p3=p2+1;idx[q++]=p0;idx[q++]=p2;idx[q++]=p1;idx[q++]=p1;idx[q++]=p2;idx[q++]=p3}
+  const full=new THREE.BufferAttribute(idx,1);g.setIndex(full);
+  // nível de detalhe só visual (play pesado): uma célula a cada duas, bordas do bloco mantidas
+  const cols=[],rows=[];for(let i=0;i<w;i+=2)cols.push(i);if(cols[cols.length-1]!==w-1)cols.push(w-1);for(let j=0;j<h;j+=2)rows.push(j);if(rows[rows.length-1]!==h-1)rows.push(h-1);
+  const li=new (w*h>65535?Uint32Array:Uint16Array)((cols.length-1)*(rows.length-1)*6);q=0;
+  for(let b2=0;b2<rows.length-1;b2++)for(let a2=0;a2<cols.length-1;a2++){const p0=rows[b2]*w+cols[a2],p1=rows[b2]*w+cols[a2+1],p2=rows[b2+1]*w+cols[a2],p3=rows[b2+1]*w+cols[a2+1];li[q++]=p0;li[q++]=p2;li[q++]=p1;li[q++]=p1;li[q++]=p2;li[q++]=p3}
+  const m=new THREE.Mesh(g,matMaterial);m.userData={i0,j0,w,h,full,lod:new THREE.BufferAttribute(li,1)};materialMesh.add(m);M.tiles.push(m);M.dirtyTiles.add(M.tiles.length-1);
+ }
+ // paredes laterais: anel do contorno (topo e fundo)
  const ring=[];for(let i=0;i<nx;i++)ring.push(i);for(let j=1;j<ny;j++)ring.push(j*nx+nx-1);for(let i=nx-2;i>=0;i--)ring.push((ny-1)*nx+i);for(let j=ny-2;j>0;j--)ring.push(j*nx);
- const wallBase=nv;for(let k=0;k<ring.length;k++){const a=wallBase+2*k,b=wallBase+2*((k+1)%ring.length);idx.push(a,a+1,b,b,a+1,b+1)}
- matGeo=new THREE.BufferGeometry();
- const positions=new Float32Array((nv+2*ring.length)*3);matColors=new Float32Array((nv+2*ring.length)*3);
- matGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));matGeo.setAttribute('color',new THREE.BufferAttribute(matColors,3));matGeo.setIndex(idx);
- matGeo.userData={nx,ny,ring,wallBase};
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;W(x0+(i+.5)*dex.cell,y0+(j+.5)*dex.cell,dex.top[k],tmp);positions.set([tmp.x,tmp.y,tmp.z],k*3);C_RAW.toArray(matColors,k*3)}
- ring.forEach((k,r)=>{const i=k%nx,j=(k-i)/nx;W(x0+(i+.5)*dex.cell,y0+(j+.5)*dex.cell,dex.top[k],tmp);positions.set([tmp.x,tmp.y,tmp.z],(wallBase+2*r)*3);W(x0+(i+.5)*dex.cell,y0+(j+.5)*dex.cell,dex.bottom[k],tmp);positions.set([tmp.x,tmp.y,tmp.z],(wallBase+2*r+1)*3);C_RAW.toArray(matColors,(wallBase+2*r)*3);C_RAW.toArray(matColors,(wallBase+2*r+1)*3)});
- matGeo.computeVertexNormals();
- materialMesh=new THREE.Mesh(matGeo,mat(0xffffff,.35,.45,{vertexColors:true,side:THREE.DoubleSide,flatShading:false}));materialMesh.name='material-estimado';
+ const wg=new THREE.BufferGeometry();const wp=new Float32Array(ring.length*6),wc=new Float32Array(ring.length*6);
+ ring.forEach((k,r)=>{const i=k%nx,j=(k-i)/nx;const x=x0+(i+.5)*cell,z=-(y0+(j+.5)*cell);wp.set([x,M.top[k],z,x,M.bottom[k],z],r*6);C_RAW.toArray(wc,r*6);C_RAW.toArray(wc,r*6+3)});
+ const wi=[];for(let r=0;r<ring.length;r++){const a=2*r,b=2*((r+1)%ring.length);wi.push(a,a+1,b,b,a+1,b+1)}
+ wg.setAttribute('position',new THREE.BufferAttribute(wp,3));wg.setAttribute('color',new THREE.BufferAttribute(wc,3));wg.setIndex(wi);wg.computeVertexNormals();
+ M.walls=new THREE.Mesh(wg,matMaterial);M.walls.userData={ring,dirty:false};materialMesh.add(M.walls);
  materialMesh.visible=$('layerMaterial').checked;root3d.add(materialMesh);
  const eg=new THREE.BoxGeometry(s.w,s.t,s.h);stockEdges=new THREE.LineSegments(new THREE.EdgesGeometry(eg),new THREE.LineBasicMaterial({color:0x526571}));eg.dispose();
- stockEdges.position.set(s.cx,settings.zero.topZ-s.t/2,-s.cy);root3d.add(stockEdges);
- carveLaser();dex.dirty=[0,nx-1,0,ny-1];updateMaterialMesh();
- dexDone=0;P.removed=0;
+ stockEdges.position.set(s.cx,settings.zero.topZ-s.t/2,-s.cy);stockEdges.visible=$('layerMaterial').checked;root3d.add(stockEdges);
+ flushTiles();
+ post({type:'mat-init',gen:M.gen,grid:{x0,y0,cell,nx,ny},top:M.top.slice(),bottom:M.bottom.slice(),tools:settings.tools});
 }
-function sweepSeg(i){
- const p=P.res.points;const ax=p.x[i-1],ay=p.y[i-1],az=p.z[i-1],bx=p.x[i],by=p.y[i],bz=p.z[i];
- if(!(Number.isFinite(ax)&&Number.isFinite(ay)&&Number.isFinite(az)&&Number.isFinite(bx)&&Number.isFinite(by)&&Number.isFinite(bz)))return;
- const g=CNCGeometry.toolGeom(settings.tools,p.tool[i]);
- const k=p.kind[i];
- const removed=dex.sweep(ax,ay,az,bx,by,bz,g.known?g.R:0.5,g.known?g.r:0);
- if(removed>0){P.removed+=removed;if((k===0||k===3)&&removed>1){if(P.rapidHits.length<50)P.rapidHits.push(p.block[i]+1)}}
-}
-function stampTo(target){
- if(!dex)return;
- if(target<dexDone){buildMaterialFresh();}
- for(let i=Math.max(1,dexDone+1);i<=target;i++)sweepSeg(i);
- dexDone=Math.max(dexDone,target);
- updateMaterialMesh();
-}
-function buildMaterialFresh(){const d=dex;d.top.fill(settings.zero.topZ);d.bottom.fill(settings.zero.topZ-settings.stock.t);d.touch.fill(0);carveLaser();d.dirty=[0,d.nx-1,0,d.ny-1];dexDone=0;P.removed=0;P.rapidHits=[]}
 // Vazio interno das cavidades em contorno: tratado como já aberto no laser (processo usual informado), editável.
 function carveLaser(){
- const g=P.geom;if(!settings.laserOpen||!g||!g.islandOwner||!dex)return;const G=g.grid;const ids=new Set(g.features.filter(f=>f.type==='Cavidade (contorno)').map(f=>f.id));if(!ids.size)return;
- for(let j=0;j<dex.ny;j++)for(let i=0;i<dex.nx;i++){const x=dex.x0+(i+.5)*dex.cell,y=dex.y0+(j+.5)*dex.cell;const gi=Math.floor((x-G.x0)/G.cell),gj=Math.floor((y-G.y0)/G.cell);if(gi<0||gj<0||gi>=G.nx||gj>=G.ny)continue;const o=g.islandOwner[gj*G.nx+gi];if(o&&ids.has(o)){const k=j*dex.nx+i;dex.top[k]=dex.bottom[k]}}
+ const g=P.geom;if(!settings.laserOpen||!g||!g.islandOwner)return;const G=g.grid;const ids=new Set(g.features.filter(f=>f.type==='Cavidade (contorno)').map(f=>f.id));if(!ids.size)return;
+ for(let j=0;j<M.ny;j++)for(let i=0;i<M.nx;i++){const x=M.x0+(i+.5)*M.cell,y=M.y0+(j+.5)*M.cell;const gi=Math.floor((x-G.x0)/G.cell),gj=Math.floor((y-G.y0)/G.cell);if(gi<0||gj<0||gi>=G.nx||gj>=G.ny)continue;const o=g.islandOwner[gj*G.nx+gi];if(o&&ids.has(o)){const k=j*M.nx+i;M.top[k]=M.bottom[k]}}
 }
-function updateMaterialMesh(){
- if(!dex||!dex.dirty||!matGeo)return;
- const [i0,i1,j0,j1]=dex.dirty;dex.dirty=null;const pos=matGeo.attributes.position.array,col=matColors;const {nx,ring,wallBase}=matGeo.userData;
- for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*nx+i;const z=dex.top[k];pos[k*3+1]=z;const thru=z<=dex.bottom[k]+0.01;(thru?C_THRU:dex.touch[k]?C_CUT:C_RAW).toArray(col,k*3)}
- ring.forEach((k,r)=>{pos[(wallBase+2*r)*3+1]=dex.top[k]});
- matGeo.attributes.position.needsUpdate=true;matGeo.attributes.color.needsUpdate=true;matGeo.computeVertexNormals();
+// Pede ao Worker o material até o ponto `target`. Só um pedido em voo; o mais recente vence.
+function requestMaterial(target,budget){
+ M.want=target;M.budget=budget||0;if(M.inflight||!M.ready)return;if(M.want!==M.done)sendMaterial();
+}
+function sendMaterial(){M.inflight=true;post({type:'mat-to',gen:M.gen,target:M.want,budget:M.budget})}
+function onMaterial(m){
+ if(m.gen!==M.gen)return;
+ if(m.type==='mat-ready'){M.ready=true;if(M.want!==M.done)sendMaterial();else resolveIdle();return}
+ M.inflight=false;M.done=m.done;M.removed=m.removed;M.hits=m.hits;M.swept=m.swept;
+ if(m.region)applyRegion(m.region);
+ if(M.done!==M.want)sendMaterial();else resolveIdle();
+ requestRender();
+}
+let lodOn=false;
+// No nível leve também some o percurso futuro (tênue); o executado e o material continuam.
+function setLod(on){if(on===lodOn)return;lodOn=on;for(const m of M.tiles)m.geometry.setIndex(on?m.userData.lod:m.userData.full);if(pathAll)pathAll.visible=!on&&$('layerPath').checked}
+function materialIdle(){return M.ready&&!M.inflight&&M.done===M.want}
+function resolveIdle(){if(materialIdle()&&M.idle){const f=M.idle;M.idle=null;f.forEach(x=>x())}}
+function whenMaterialIdle(){return new Promise(r=>{if(materialIdle())r();else(M.idle=M.idle||[]).push(r)})}
+function applyRegion(r){
+ const {i0,i1,j0,j1}=r;const w=i1-i0+1;
+ for(let j=j0;j<=j1;j++){const s=j*M.nx+i0;M.top.set(r.top.subarray((j-j0)*w,(j-j0+1)*w),s);M.touch.set(r.touch.subarray((j-j0)*w,(j-j0+1)*w),s)}
+ // vizinhos entram porque a normal usa as células ao lado
+ const a0=Math.max(0,Math.floor((i0-1)/TILE)),a1=Math.min(M.tx-1,Math.floor((i1+1)/TILE)),b0=Math.max(0,Math.floor((j0-1)/TILE)),b1=Math.min(M.ty-1,Math.floor((j1+1)/TILE));
+ for(let b=b0;b<=b1;b++)for(let a=a0;a<=a1;a++)M.dirtyTiles.add(b*M.tx+a);
+ if(i0===0||j0===0||i1===M.nx-1||j1===M.ny-1)M.walls.userData.dirty=true;
+}
+// Atualiza só os blocos alterados: altura, normal analítica (diferenças centrais) e cor.
+function flushTiles(){
+ if(!M.dirtyTiles.size&&!(M.walls&&M.walls.userData.dirty))return;
+ const {nx,ny,cell,top,bottom,touch}=M;
+ for(const t of M.dirtyTiles){
+  const m=M.tiles[t];const {i0,j0,w,h}=m.userData;const g=m.geometry;const pos=g.attributes.position.array,nor=g.attributes.normal.array,col=g.attributes.color.array;
+  for(let j=0;j<h;j++){const gj=j0+j;const jd=gj>0?gj-1:gj,ju=gj<ny-1?gj+1:gj;
+   for(let i=0;i<w;i++){const gi=i0+i;const k=gj*nx+gi;const v=(j*w+i)*3;const z=top[k];pos[v+1]=z;
+    const il=gi>0?gi-1:gi,ir=gi<nx-1?gi+1:gi;
+    const hx=(top[gj*nx+ir]-top[gj*nx+il])/((ir-il)*cell||1),hy=(top[ju*nx+gi]-top[jd*nx+gi])/((ju-jd)*cell||1);
+    const L=1/Math.sqrt(hx*hx+hy*hy+1);nor[v]=-hx*L;nor[v+1]=L;nor[v+2]=hy*L;
+    const c=z<=bottom[k]+0.01?C_THRU:touch[k]?C_CUT:C_RAW;col[v]=c.r;col[v+1]=c.g;col[v+2]=c.b}}
+  g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=g.attributes.color.needsUpdate=true;g.computeBoundingSphere();
+ }
+ M.dirtyTiles.clear();
+ const W_=M.walls;if(W_&&W_.userData.dirty){W_.userData.dirty=false;const wp=W_.geometry.attributes.position.array;W_.userData.ring.forEach((k,r)=>{wp[r*6+1]=top[k]});W_.geometry.attributes.position.needsUpdate=true;W_.geometry.computeVertexNormals()}
 }
 
 // ---------- percurso ----------
@@ -114,7 +181,9 @@ function buildPath(){
   const k=p.kind[i];const c=k===0||k===3?cRapid:k===2?cArc:cCut;col.push(c.r,c.g,c.b,c.r,c.g,c.b);s++;
   P.segOfPoint[i]=s;
  }
- const mk=(opacity)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:opacity<1,opacity,depthWrite:opacity>=1}));l.frustumCulled=false;return l};
+ // Executado e futuro usam o mesmo buffer: cada segmento é desenhado uma única vez (faixas complementares).
+ const posA=new THREE.Float32BufferAttribute(pos,3),colA=new THREE.Float32BufferAttribute(col,3);P.pathVerts=pos.length/3;
+ const mk=(opacity)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',posA);g.setAttribute('color',colA);const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:opacity<1,opacity,depthWrite:opacity>=1}));l.frustumCulled=false;return l};
  pathAll=mk(.18);pathDone=mk(.85);pathDone.renderOrder=2;pathDone.geometry.setDrawRange(0,0);
  pathAll.visible=pathDone.visible=$('layerPath').checked;root3d.add(pathAll,pathDone);
 }

@@ -1,12 +1,12 @@
 # Simulador CNC
 
-Página independente (`simulador.html`) para abrir um programa TAP/NC/CNC e ver, sem cadastro, o que ele faz: **abrir TAP → gerar geometria → dar play**. Não substitui nem altera a jornada da OS (`index.html`). Funciona offline, aberta direto do disco ou pelo Pages.
+Vista **Simulador CNC** do site do Processo (`index.html#simulador`, mesma barra e identidade) para abrir um programa TAP/NC/CNC e ver, sem cadastro, o que ele faz: **abrir TAP → gerar geometria → dar play**. Trocar entre Processo e Simulador não recarrega nada nem mexe no estado da jornada. Funciona offline, aberta direto do disco ou pelo Pages. O endereço antigo `simulador.html` redireciona para cá.
 
 Auditoria e decisões iniciais: [auditoria-2026-12-08.md](auditoria-2026-12-08.md). Decisões do Gustavo de 08/12/2026 (prioridade de produto, processo real, dados da máquina): [plano.md](plano.md).
 
 ## Como usar
 
-1. Abrir `simulador.html` (ou o link "Simulador CNC" quando publicado).
+1. Clicar em **Simulador CNC** na barra azul, ou em **Simular O00x** ao lado de "Play percurso" numa etapa da jornada (abre o TAP daquela etapa).
 2. **Abrir TAP** (ou arrastar o arquivo). Vários arquivos podem ser abertos; cada um é identificado por nome + SHA-256, então dois arquivos com o mesmo nome e conteúdo diferente não se confundem.
 3. A página interpreta o programa, reconhece a geometria e mostra o 3D. **Play**, pausa, velocidade (1× a 1000×), bloco a bloco (botões ou teclas `,` e `.`), linha do tempo e clique numa linha do código.
 4. Painel **Ajustes** (recolhido): bruto real, centro do bruto e topo em Z, diâmetro e raio de ponta por ferramenta, salto de bloco `/`.
@@ -19,12 +19,23 @@ Auditoria e decisões iniciais: [auditoria-2026-12-08.md](auditoria-2026-12-08.m
 | `app/simulador/fanuc_interpreter.js` | Interpretador FANUC (fresamento, 3 eixos), puro, roda no Worker e no Node |
 | `app/simulador/fanuc_macro.js` | Expressões Macro B |
 | `app/simulador/geometry_inference.js` | Reconstrução geométrica (elementos, furos, padrões) e remoção de material (`Dexel`) |
+| `app/simulador/material_engine.js` | Remoção de material no Worker: varredura sequencial, pontos de retomada, região alterada, impressão digital |
 | `app/simulador/simulador_ui.js`, `simulador_scene.js` | Interface e cena Three.js (fragmentos de um mesmo escopo) |
-| `app/simulador/simulador-template.html`, `simulador.css` | Página e estilo (tokens de `design/tokens.json`) |
-| `scripts/build_simulador.py` | Gera `simulador.html` (Three.js, código e exemplos de `data/derived/simulador_exemplos.json`, conferidos contra o SHA-256 dos originais; `--exemplos` regenera) |
+| `app/simulador/simulador-view.html`, `simulador.css` | Vista e estilo, injetados no `index.html` por `scripts/build.py` (ids `sim-`, CSS sob `.cnc-sim`, tokens de `design/tokens.json`) |
 | `scripts/oracle_simulador.py` | Executa os TAPs no easy_gcode_plot para comparação |
 
-O código de interpretação roda num **Web Worker** criado a partir do próprio HTML (sem arquivos externos), então programas grandes não travam a página. O Worker devolve arrays binários de pontos (X, Y, Z, linha, tipo de movimento, ferramenta, F efetivo, S, compensação) e o estado modal de cada linha.
+O código de interpretação e o material rodam num **Web Worker** criado a partir do próprio HTML (sem arquivos externos, criado só no primeiro uso), então programas grandes não travam a página. O Worker devolve arrays binários de pontos (X, Y, Z, linha, tipo de movimento, ferramenta, F efetivo, S, compensação) e o estado modal de cada linha.
+
+## Reprodução fluida e precisa
+
+- Um único laço de quadros (`requestAnimationFrame`) move relógio, ferramenta (interpolada no segmento) e desenho; a câmera só pede quadro, nunca abre outro laço.
+- O material fica no Worker. A cada quadro a página pede "até o ponto N"; o Worker varre os segmentos que faltam, em ordem, numa fatia de tempo, e devolve só a região alterada (transferida, sem cópia). Pontos de retomada (~1/24 do programa) tornam a volta na linha do tempo rápida.
+- Se o material não alcança o ponto mostrado, o relógio espera: nenhum segmento é pulado, e a barra mostra **"efetiva N×"** ao lado da velocidade escolhida.
+- Malha do material em blocos de 64 × 64 células: só os blocos alterados recalculam altura, normal (analítica) e cor e vão à GPU.
+- HUD, lista de código e modos atualizam no máximo 10 vezes por segundo durante o play; a lista reaproveita as mesmas linhas.
+- Só visual, quando o quadro passa de ~33 ms durante o play: reduz a resolução (até 60 %) e depois usa uma célula a cada duas e esconde o percurso futuro tênue. Parado, volta à nitidez total.
+- Prova (`tests/unit/test_fanuc_interpreter.cjs` e `tests/browser/verify_simulador.cjs`): a impressão digital do material ao fim do O003 é a mesma indo direto, voltando e avançando e tocando a 1000×; os 128.068 segmentos são varridos uma vez.
+- Medir no próprio computador: abrir `index.html?medir#simulador` e dar play; aparece quadros/s, tempo de quadro p95 e a resolução em uso.
 
 ## Os quatro modos, sempre separados
 

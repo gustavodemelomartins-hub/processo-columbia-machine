@@ -19,7 +19,7 @@ Software industrial simples e natural: superfícies claras, filetes finos, pouco
 
 ## Componentes
 
-Button · Field · StatusBadge · ToConfirm · Alert · TechValue · TitleBlock · Segments · Stepper · JourneyMap · OSHeader · StockSection · ReferenceOrigin · ToolCard · TimeBlock · Table. Guias e prévias no artefato; a implementação é a mesma folha `components.css` + `journey.css`.
+Button · Field · StatusBadge · ToConfirm · Alert · TechValue · TitleBlock · Segments · Stepper · JourneyMap · OSHeader · StockSection · ReferenceOrigin · ToolCard · TimeBlock · Table · SiteNav (`.ds-sitenav`: Processo | Simulador CNC na barra azul; atual com sublinhado branco). Guias e prévias no artefato; a implementação é a mesma folha `components.css` + `journey.css`.
 
 ## Revisão visual (16/10/2026)
 

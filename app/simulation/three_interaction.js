@@ -1,5 +1,5 @@
 // Pointer events support desktop controls and genuine two-finger touch gestures.
-function installThreeInteraction(canvas,view,draw){
+function installThreeInteraction(canvas,view,draw,ids={zoomIn:'zoom3DIn',zoomOut:'zoom3DOut'}){
  const points=new Map();const clampRadius=r=>Math.min(5000,Math.max(350,r));
  const zoomBy=factor=>{view.radius=clampRadius(view.radius*factor);draw()};
  const pairDistance=()=>{const [a,b]=[...points.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
@@ -22,5 +22,5 @@ function installThreeInteraction(canvas,view,draw){
   if(e.key==='ArrowLeft')view.yaw-=.08;if(e.key==='ArrowRight')view.yaw+=.08;if(e.key==='ArrowUp')view.pitch=Math.min(1.48,view.pitch+.08);if(e.key==='ArrowDown')view.pitch=Math.max(.17,view.pitch-.08);
   if(['+','='].includes(e.key))view.radius=clampRadius(view.radius*.9);if(e.key==='-')view.radius=clampRadius(view.radius*1.1);draw();
  });
- document.getElementById('zoom3DIn').onclick=()=>zoomBy(.8);document.getElementById('zoom3DOut').onclick=()=>zoomBy(1.25);
+ document.getElementById(ids.zoomIn).onclick=()=>zoomBy(.8);document.getElementById(ids.zoomOut).onclick=()=>zoomBy(1.25);
 }

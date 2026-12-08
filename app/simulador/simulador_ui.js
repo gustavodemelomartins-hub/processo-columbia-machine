@@ -1,9 +1,11 @@
 /* Simulador CNC · interface: abrir TAP → gerar geometria → play.
  * Toda interpretação roda num Web Worker criado a partir do próprio código da página (funciona offline).
  * Nada é enviado à máquina, à rede ou gravado sobre arquivos originais.
- * Fragmento: o build (scripts/build_simulador.py) junta este arquivo e simulador_scene.js num único escopo.
+ * Fragmento: o build (scripts/build.py) junta este arquivo e simulador_scene.js num único escopo,
+ * dentro do index.html (vista #simulador). Programas da OS vêm de SIM_SOURCES, definido pela página.
  */
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById('sim-'+id); // ids do simulador têm prefixo sim- (mesma página da jornada)
+const SIM=document.getElementById('cncSim');
 const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
 const fmtN=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('pt-BR',{maximumFractionDigits:d}):'—';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,23 +36,35 @@ self.onmessage=async e=>{
    const out=Object.assign({},g);delete out.depth;delete out.touch;
    self.postMessage({type:'geom',geom:out},out.islandOwner?[out.islandOwner.buffer]:[]);
   }
+  // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
+  if(m.type==='mat-init'){
+   self._matGen=m.gen;self._mat=CNCMaterial.create(Object.assign({},m.grid,{top:m.top,bottom:m.bottom,points:self._last.points,tools:m.tools}));
+   self.postMessage({type:'mat-ready',gen:m.gen});
+  }
+  if(m.type==='mat-to'&&m.gen===self._matGen){
+   const e=self._mat;e.advanceTo(m.target,m.budget);const r=e.takeDirty();
+   self.postMessage({type:'mat',gen:m.gen,done:e.done,removed:e.removed,hits:e.hits.slice(),swept:e.swept,region:r},r?[r.top.buffer,r.touch.buffer]:[]);
+  }
+  if(m.type==='mat-hash'&&m.gen===self._matGen)self.postMessage({type:'mat-hash',gen:m.gen,hash:self._mat.hash(),done:self._mat.done,swept:self._mat.swept,removed:self._mat.removed});
  }catch(err){self.postMessage({type:'error',message:String(err&&err.message||err)})}
 };`;
-let worker=null;
-try{worker=new Worker(URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'})))}catch(e){worker=null}
+// Worker criado só no primeiro uso, para não pesar a abertura da jornada.
+let worker=undefined;
+function ensureWorker(){if(worker!==undefined)return;try{worker=new Worker(URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'})));worker.onmessage=e=>onWorker(e)}catch(e){worker=null}}
 // Sem Worker (navegador restrito): executa na própria página.
 let pageWorker=null;
 function post(msg){
+ ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
  if(!pageWorker){pageWorker={self:{postMessage:d=>onWorker({data:d})}};new Function('self',workerSource.slice(coreSource.length))(pageWorker.self)}
  setTimeout(()=>pageWorker.self.onmessage({data:msg}),0);
 }
-if(worker)worker.onmessage=e=>onWorker(e);
 
 // ---------- estado ----------
 const programs=[]; // {name, sha, bytes, size}
 let cur=null; // programa ativo
 const P={}; // dados de reprodução
+const hashWaiters=[];
 const settings={stock:null,zero:{dx:0,dy:0,topZ:0},tools:{},blockSkip:false,userStock:false,laserOpen:true};
 
 // ---------- carregar programa ----------
@@ -85,6 +99,8 @@ function onWorker(e){
   post({type:'infer',tools:settings.tools});
  }
  else if(m.type==='geom'){busy(null);P.geom=m.geom;ready()}
+ else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
+ else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
 
@@ -106,7 +122,7 @@ function ready(){
   let dt=0.002;if(ok){const len=Math.hypot(p.x[i]-p.x[i-1],p.y[i]-p.y[i-1],p.z[i]-p.z[i-1]);const k=p.kind[i];const rate=k===0||k===3?ANIM_RAPID_MM_MIN:(Number.isFinite(p.feed[i])&&p.feed[i]>0?p.feed[i]:ANIM_NOFEED_MM_MIN);dt=len/rate}
   t[i]=t[i-1]+dt;
  }
- P.t=t;P.total=t[n-1];P.time=0;P.idx=0;P.rapidHits=[];
+ P.t=t;P.total=t[n-1];P.time=0;P.idx=0;
  // primeiro/último ponto de cada linha
  const L=r.lines.length;P.first=new Int32Array(L).fill(-1);P.last=new Int32Array(L).fill(-1);
  for(let i=1;i<n;i++){const b=p.block[i];if(b<0)continue;if(P.first[b]<0)P.first[b]=i;P.last[b]=i}
@@ -115,41 +131,62 @@ function ready(){
  buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programTitle').textContent=cur.name+' · '+(cur.sha?'SHA-256 '+cur.sha.slice(0,12):'')+' · '+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
- document.title=cur.name+' · Simulador CNC';
 }
 
 // ---------- reprodução ----------
-let playing=false,lastTs=0;
-function play(){if(!P.res)return;if(P.time>=P.total)setTime(0);playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=performance.now();requestAnimationFrame(tick)}
-function pause(){playing=false;$('play').textContent='▶ Play';$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','Play')}
-function tick(ts){if(!playing)return;const dt=Math.min(.1,(ts-lastTs)/1000);lastTs=ts;const speed=+$('speed').value;setTime(P.time+dt/60*speed);if(P.time>=P.total){pause();return}requestAnimationFrame(tick)}
+// Relógio da simulação separado do desenho: cada quadro avança o tempo, posiciona a ferramenta
+// (interpolada no segmento) e pede o material ao Worker. HUD e lista de código atualizam no
+// máximo ~10 vezes por segundo durante o play. Se o material atrasa, o relógio espera:
+// nenhum segmento é pulado e a velocidade efetiva aparece ao lado da escolhida.
+let playing=false,lastTs=0,uiAt=0,effWin={t:0,sim:0};
+// Fatia de trabalho do material por pedido: acompanha o tempo do quadro (o Worker trabalha enquanto a página desenha).
+const UI_MS=100,matBudget=()=>Math.max(8,Math.min(60,frameEma*.9));
+function play(){if(!P.res)return;if(P.time>=P.total)setTime(0);playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=0;effWin={t:performance.now(),sim:P.time};$('effSpeed').textContent='';requestRender()}
+function pause(){if(playing){playing=false;updateUi(true)}$('play').textContent='▶ Play';$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','Play');$('effSpeed').textContent=''}
+function matTarget(time,i){return P.t[i]<=time?i:i-1} // material até o segmento anterior completo
+function advanceClock(ts){
+ if(!lastTs){lastTs=ts;return}
+ const dt=Math.min(.25,(ts-lastTs)/1000);lastTs=ts;const speed=+$('speed').value;
+ // Espera o material alcançar o ponto já mostrado antes de seguir (precisão acima de velocidade).
+ const hold=materialMesh&&materialMesh.visible&&M.ready&&M.done<matTarget(P.time,P.idx);
+ if(!hold)setClock(P.time+dt/60*speed,matBudget());
+ if(P.time>=P.total){pause();updateUi(true);return}
+ if(ts-uiAt>=UI_MS){uiAt=ts;updateUi(false);
+  const w=(ts-effWin.t)/60000;if(w>.75/60){const eff=(P.time-effWin.sim)/w;effWin={t:ts,sim:P.time};$('effSpeed').textContent=eff<speed*.9?'efetiva '+Math.round(eff).toLocaleString('pt-BR')+'×':''}}
+}
 function indexAt(time){const t=P.t;let lo=0,hi=t.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(t[mid]<time)lo=mid+1;else hi=mid}return lo}
-function setTime(time){
+const toolPos={x:NaN,y:NaN,z:NaN};
+function setClock(time,budget){
  time=Math.max(0,Math.min(P.total,time));P.time=time;const i=indexAt(time);P.idx=i;
  const p=P.res.points;let x=p.x[i],y=p.y[i],z=p.z[i];
  if(i>0&&P.t[i]>P.t[i-1]){const f=(time-P.t[i-1])/(P.t[i]-P.t[i-1]);const ax=p.x[i-1],ay=p.y[i-1],az=p.z[i-1];if(Number.isFinite(ax)&&Number.isFinite(x)){x=ax+(x-ax)*f;y=ay+(y-ay)*f;z=az+(z-az)*f}}
- // material até o segmento anterior completo
- stampTo(P.t[i]<=time?i:i-1);
- pathDone.geometry.setDrawRange(0,2*(P.segOfPoint[i]||0));
+ toolPos.x=x;toolPos.y=y;toolPos.z=z;
+ requestMaterial(matTarget(time,i),budget);
+ const sv=2*(P.segOfPoint[i]||0);pathDone.geometry.setDrawRange(0,sv);pathAll.geometry.setDrawRange(sv,P.pathVerts-sv);
  setToolShape(p.tool[i]);
  if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)){W(x,y,z,toolObj.position);toolObj.visible=true}else toolObj.visible=false;
- $('hudX').textContent=fmt(x);$('hudY').textContent=fmt(y);$('hudZ').textContent=fmt(z);
+}
+function setTime(time){setClock(time,0);updateUi(true);requestRender()}
+function updateUi(force){
+ if(!P.res)return;const i=P.idx;const p=P.res.points;
+ $('hudX').textContent=fmt(toolPos.x);$('hudY').textContent=fmt(toolPos.y);$('hudZ').textContent=fmt(toolPos.z);
  const line=p.block[i];updateHud(line,i);
- $('timeline').value=P.total?Math.round(time/P.total*1000):0;
- $('timeText').textContent=clock(time)+' / '+clock(P.total);
- setCurrentLine(line);updateModes();draw();
+ $('timeline').value=P.total?Math.round(P.time/P.total*1000):0;
+ $('timeText').textContent=clock(P.time)+' / '+clock(P.total);
+ setCurrentLine(line,force);updateModes();
 }
 function clock(min){const s=Math.round(min*60);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(ss).padStart(2,'0')}
 function modalAt(line){const K=P.res.modalKeys.length;for(let l=line;l>=0;l--){const v=P.res.modal[l*K];if(Number.isFinite(v)){const o={};P.res.modalKeys.forEach((k,j)=>o[k]=P.res.modal[l*K+j]);return o}}return null}
+const setHtml=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}}; // só toca no DOM quando o conteúdo muda
 function updateHud(line,i){
  const m=line>=0?modalAt(line):null;const p=P.res.points;const t=p.tool[i];const g=settings.tools[t];
  $('hudTool').textContent=t>=0?'T'+t+(g&&g.diameter?' · Ø'+fmtN(g.diameter)+(g.tipRadius?' R'+fmtN(g.tipRadius):''):' · Ø não informado'):'Sem ferramenta';
  $('hudFeed').textContent='F '+(m&&Number.isFinite(m.F)?fmtN(m.F,3):'—')+(m&&m.feedMode===95?' mm/rot':'');
  $('hudRpm').textContent='S '+(m&&Number.isFinite(m.S)?fmtN(m.S,0):'—');
  $('hudLine').textContent='Linha '+(line>=0?(line+1).toLocaleString('pt-BR'):'—');
- if(!m){$('hudModal').innerHTML='';return}
+ if(!m){setHtml($('hudModal'),'');return}
  const chips=[['G'+(m.cycle!==80?m.cycle:m.motion),true],['G'+m.plane],['G'+m.dist],['G'+m.units],['G'+m.wcs],[m.comp===40?'G40':'G'+m.comp+' D'+m.D,m.comp!==40,m.comp!==40],[m.lenComp===49?'G49':'G'+m.lenComp+' H'+m.H],['G'+m.feedMode],[m.cycle===80?'G80':'G'+m.retract],['M'+m.spindle],['M'+m.coolant]];
- $('hudModal').innerHTML=chips.map(([t,on,warn])=>`<span class="chip${on?' on':''}${warn?' warn':''}">${t}</span>`).join('');
+ setHtml($('hudModal'),chips.map(([t,on,warn])=>`<span class="chip${on?' on':''}${warn?' warn':''}">${t}</span>`).join(''));
 }
 function updateModes(){
  const r=P.res;const s=r.summary;const line=P.res.points.block[P.idx]+1;
@@ -159,9 +196,9 @@ function updateModes(){
  if(unc===null)modes.push(`<div class="mode ok"><b>Interpretação CNC</b>: todos os códigos reconhecidos</div>`);
  else modes.push(`<div class="mode warn"><b>Interpretação CNC</b>: código não interpretado na linha ${unc}${line>=unc?'; daqui em diante só visualização nominal':''}</div>`);
  if(comp)modes.push(`<div class="mode limit"><b>Compensação de raio</b>: corretor D não cadastrado; percurso programado</div>`);
- modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':' sobre bruto estimado'}${P.rapidHits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+P.rapidHits[0]+'</span>':''}</div>`);
+ modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':' sobre bruto estimado'}${M.hits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+M.hits[0]+'</span>':''}</div>`);
  modes.push(`<div class="mode limit"><b>Colisão</b>: não verificada (máquina, montagens e fixação não cadastradas)</div>`);
- $('modes').innerHTML=modes.join('');
+ setHtml($('modes'),modes.join(''));
 }
 $('play').onclick=()=>playing?pause():play();
 $('toStart').onclick=()=>{pause();setTime(0)};
@@ -180,7 +217,7 @@ function stepBlock(dir){
 }
 $('stepFwd').onclick=()=>stepBlock(1);$('stepBack').onclick=()=>stepBlock(-1);
 document.addEventListener('keydown',e=>{
- if(!P.res||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(SIM.hidden||!P.res||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.key===' '){e.preventDefault();playing?pause():play()}
  else if(e.key==='.'||e.key==='PageDown'){e.preventDefault();stepBlock(1)}
  else if(e.key===','||e.key==='PageUp'){e.preventDefault();stepBlock(-1)}
@@ -191,23 +228,29 @@ function gotoLine(line){
 }
 
 // ---------- painel de código (virtual) ----------
-const ROW=22;let curLine=-1,selRange=null;
-function setCurrentLine(line){if(line===curLine)return;curLine=line;const c=$('code');if(!c.offsetParent){return}const top=line*ROW;if(top<c.scrollTop||top>c.scrollTop+c.clientHeight-ROW*2)c.scrollTop=Math.max(0,top-c.clientHeight/3);renderCode()}
+// Lista virtual: só as linhas visíveis existem, e os mesmos nós são reaproveitados.
+const ROW=22;let curLine=-1,selRange=null,codeRange='';const codeRows=[];
+function setCurrentLine(line,force){if(line===curLine&&!force)return;const changed=line!==curLine;curLine=line;const c=$('code');if(!c.offsetParent)return;if(changed){const top=line*ROW;if(top<c.scrollTop||top>c.scrollTop+c.clientHeight-ROW*2)c.scrollTop=Math.max(0,top-c.clientHeight/3)}renderCode()}
 function renderCode(){
- const c=$('code');if(!P.res||!c.offsetParent)return;const lines=P.res.lines;$('codeSpacer').style.height=lines.length*ROW+'px';
+ const c=$('code');if(!P.res||!c.offsetParent)return;const lines=P.res.lines;const sp=lines.length*ROW+'px';if($('codeSpacer').style.height!==sp)$('codeSpacer').style.height=sp;
  const a=Math.max(0,Math.floor(c.scrollTop/ROW)-5),b=Math.min(lines.length,a+Math.ceil(c.clientHeight/ROW)+10);
- let html='';for(let i=a;i<b;i++){const txt=lines[i];const cls=['code-row'];if(i===curLine)cls.push('cur');if(P.res.flagged[i])cls.push('bad');if(/^\s*\(/.test(txt))cls.push('cmt');if(selRange&&i+1>=selRange[0]&&i+1<=selRange[1])cls.push('sel');
-  html+=`<div class="${cls.join(' ')}" style="top:${i*ROW}px" data-line="${i}"><span class="ln">${i+1}</span><span>${esc(txt)}</span></div>`}
- c.querySelectorAll('.code-row').forEach(n=>n.remove());c.insertAdjacentHTML('beforeend',html);
+ const key=a+'|'+b+'|'+curLine+'|'+(selRange||'')+'|'+P.res.lines.length;if(key===codeRange)return;codeRange=key;
+ for(let i=a,r=0;i<b;i++,r++){
+  let n=codeRows[r];if(!n){n=document.createElement('div');n.append(document.createElement('span'),document.createElement('span'));n.firstChild.className='ln';c.append(n);codeRows.push(n)}
+  const txt=lines[i];let cls='code-row';if(i===curLine)cls+=' cur';if(P.res.flagged[i])cls+=' bad';if(/^\s*\(/.test(txt))cls+=' cmt';if(selRange&&i+1>=selRange[0]&&i+1<=selRange[1])cls+=' sel';
+  if(n.dataset.line!==String(i)){n.dataset.line=i;n.style.top=i*ROW+'px';n.firstChild.textContent=i+1;n.lastChild.textContent=txt}
+  n.className=cls;n.hidden=false;
+ }
+ for(let r=b-a;r<codeRows.length;r++)codeRows[r].hidden=true;
 }
-$('code').addEventListener('scroll',()=>requestAnimationFrame(renderCode));
+let codeScrollQueued=false;$('code').addEventListener('scroll',()=>{if(codeScrollQueued)return;codeScrollQueued=true;requestAnimationFrame(()=>{codeScrollQueued=false;renderCode()})});
 $('code').addEventListener('click',e=>{const r=e.target.closest('.code-row');if(r)gotoLine(+r.dataset.line)});
 $('code').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();stepBlock(1)}else if(e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();stepBlock(-1)}});
 // Cartões clicáveis também respondem a Enter/Espaço.
 const keyActivate=root=>root.querySelectorAll('[data-id],[data-line].diag').forEach(n=>{n.tabIndex=0;n.setAttribute('role','button');n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();n.click()}}});
 
 // ---------- abas ----------
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.tab-panel').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);if(b.dataset.tab==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}});
+SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>{SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==b.dataset.simTab);if(b.dataset.simTab==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}});
 function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
@@ -218,9 +261,9 @@ function renderGeom(){
  h+='<h3 class="sec">Elementos</h3>';
  for(const f of g.features)h+=`<div class="feat${selectedFeature===f.id?' sel':''}" data-id="${f.id}"><div class="k">${f.id}. ${esc(f.type)}</div><div class="v">Centro (${fmtN(f.center[0])}; ${fmtN(f.center[1])}) · envelope ${fmtN(f.envelope[0])} × ${fmtN(f.envelope[1])} mm · Z mín ${fmtN(f.zMin,3)} · T${f.tools.join(', T')} · linhas ${f.lines[0]}–${f.lines[1]}${f.innerOpening?'<br>Interno não usinado ~'+fmtN(f.innerOpening[0],1)+' × '+fmtN(f.innerOpening[1],1)+' mm':''}</div></div>`;
  for(const o of g.holes)h+=`<div class="feat${selectedFeature===o.id?' sel':''}" data-id="${o.id}"><div class="k">${o.id}. Furo</div><div class="v">(${fmtN(o.x,3)}; ${fmtN(o.y,3)}) · Ø${o.diameter?fmtN(o.diameter):' não informado'} · Z ${fmtN(o.zMin,3)} · T${o.tool} · linha ${o.line}</div></div>`;
- if(g.features.some(f=>f.innerNote))h=h.replace('<h3 class="sec">Elementos</h3>',`<h3 class="sec">Vazio interno</h3><p class="note">${esc(g.features.find(f=>f.innerNote).innerNote)}</p><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="laserOpen" ${settings.laserOpen?'checked':''}> Tratar o interno das cavidades como já aberto no laser (processo usual)</label><h3 class="sec">Elementos</h3>`);
+ if(g.features.some(f=>f.innerNote))h=h.replace('<h3 class="sec">Elementos</h3>',`<h3 class="sec">Vazio interno</h3><p class="note">${esc(g.features.find(f=>f.innerNote).innerNote)}</p><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sim-laserOpen" ${settings.laserOpen?'checked':''}> Tratar o interno das cavidades como já aberto no laser (processo usual)</label><h3 class="sec">Elementos</h3>`);
  el.innerHTML=h;
- const lo=$('laserOpen');if(lo)lo.onchange=e=>{settings.laserOpen=e.target.checked;const t=P.time;buildMaterialFresh();dexDone=0;setTime(t)};
+ const lo=$('laserOpen');if(lo)lo.onchange=e=>{settings.laserOpen=e.target.checked;const t=P.time;buildMaterial();setTime(t)};
  el.querySelectorAll('.feat[data-id]').forEach(n=>n.onclick=()=>selectFeature(+n.dataset.id));keyActivate(el);
 }
 function selectFeature(id){
@@ -244,25 +287,25 @@ function renderDiag(){
  let h=d.length?'':'<p class="note">Nenhum aviso.</p>';
  for(const g of groups.values())h+=`<div class="diag ${g.severity}" data-line="${g.lines[0]}"><b>${esc(g.severity==='erro'?'Não interpretado':g.severity==='aviso'?'Atenção':'Info')}</b> · ${esc(g.message)}<code>Linha ${g.lines.slice(0,8).join(', ')}${g.lines.length>8?' … ('+g.lines.length+')':''}: ${esc(g.text)}</code></div>`;
  h+=`<p class="src">Código não interpretado não gera movimento. Nada aqui é enviado à máquina.</p>`;
- $('diagPanel').innerHTML=h;$('diagPanel').querySelectorAll('.diag').forEach(n=>n.onclick=()=>{gotoLine(+n.dataset.line-1);document.querySelector('.tabs button[data-tab=code]').click()});keyActivate($('diagPanel'));
+ $('diagPanel').innerHTML=h;$('diagPanel').querySelectorAll('.diag').forEach(n=>n.onclick=()=>{gotoLine(+n.dataset.line-1);SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click()});keyActivate($('diagPanel'));
 }
 
 // ---------- ajustes ----------
 function renderSettings(){
  const s=settings.stock;const z=settings.zero;
  let h=`<h3 class="sec">Bruto</h3><p class="src">${esc(settings.userStock?'Informado no simulador.':s.source)}</p><div class="field-grid">
-  <label>Comprimento X (mm)<input type="number" id="sW" value="${s.w}" min="1" step="0.1"></label>
-  <label>Largura Y (mm)<input type="number" id="sH" value="${s.h}" min="1" step="0.1"></label>
-  <label>Espessura (mm)<input type="number" id="sT" value="${s.t}" min="0.1" step="0.01"></label></div>
+  <label>Comprimento X (mm)<input type="number" id="sim-sW" value="${s.w}" min="1" step="0.1"></label>
+  <label>Largura Y (mm)<input type="number" id="sim-sH" value="${s.h}" min="1" step="0.1"></label>
+  <label>Espessura (mm)<input type="number" id="sim-sT" value="${s.t}" min="0.1" step="0.01"></label></div>
   <h3 class="sec">Zero peça</h3><p class="src">Sugerido: X/Y no centro do bruto, Z no topo. Ajuste se o programa usar outra referência.</p><div class="field-grid">
-  <label>Centro do bruto X (mm)<input type="number" id="sCx" value="${s.cx}" step="0.1"></label>
-  <label>Centro do bruto Y (mm)<input type="number" id="sCy" value="${s.cy}" step="0.1"></label>
-  <label>Topo em Z (mm)<input type="number" id="sTop" value="${z.topZ}" step="0.01"></label></div>
+  <label>Centro do bruto X (mm)<input type="number" id="sim-sCx" value="${s.cx}" step="0.1"></label>
+  <label>Centro do bruto Y (mm)<input type="number" id="sim-sCy" value="${s.cy}" step="0.1"></label>
+  <label>Topo em Z (mm)<input type="number" id="sim-sTop" value="${z.topZ}" step="0.01"></label></div>
   <h3 class="sec">Ferramentas</h3><table class="mini"><thead><tr><th>T</th><th>Ø</th><th>Raio de ponta</th><th>Origem</th></tr></thead><tbody>`;
  for(const t of P.res.summary.tools){if(t.t<0)continue;const g=settings.tools[t.t]||{};h+=`<tr><td>T${t.t}</td><td><input type="number" data-t="${t.t}" data-k="diameter" value="${g.diameter??''}" min="0" step="0.01" placeholder="?"></td><td><input type="number" data-t="${t.t}" data-k="tipRadius" value="${g.tipRadius??''}" min="0" step="0.01" placeholder="?"></td><td><small>${esc(g.source||'não informado')}</small></td></tr>`}
  h+=`</tbody></table>
-  <h3 class="sec">Programa</h3><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sSkip" ${settings.blockSkip?'checked':''}> Pular blocos com “/” (salto de bloco ligado)</label>
-  <p style="margin-top:12px"><button class="btn btn-primary" id="applySettings">Aplicar e recalcular</button></p>
+  <h3 class="sec">Programa</h3><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sim-sSkip" ${settings.blockSkip?'checked':''}> Pular blocos com “/” (salto de bloco ligado)</label>
+  <p style="margin-top:12px"><button class="btn btn-primary" id="sim-applySettings">Aplicar e recalcular</button></p>
   <p class="src">Máquina: FANUC Series 0i-MF Plus (3 eixos). Cursos, mesa, cone, velocidade de rápido e corretores reais não estão cadastrados; por isso limites e colisão não são verificados.</p>`;
  $('settingsBody').innerHTML=h;
  $('applySettings').onclick=applySettings;
@@ -273,7 +316,7 @@ function applySettings(){
  if(![s.w,s.h,s.t,s.cx,s.cy].every(Number.isFinite)||s.w<=0||s.h<=0||s.t<=0){$('settingsMsg').textContent='Confira as medidas do bruto: comprimento, largura e espessura maiores que zero.';return}
  $('settingsMsg').textContent='';
  settings.stock=s;settings.userStock=true;settings.zero.topZ=Number.isFinite(num('sTop'))?num('sTop'):0;
- document.querySelectorAll('#settingsBody input[data-t]').forEach(inp=>{const t=+inp.dataset.t,k=inp.dataset.k;const v=parseFloat(inp.value);settings.tools[t]=settings.tools[t]||{source:'informado no simulador'};if(Number.isFinite(v)){if(settings.tools[t][k]!==v)settings.tools[t].source='informado no simulador';settings.tools[t][k]=v}});
+ $('settingsBody').querySelectorAll('input[data-t]').forEach(inp=>{const t=+inp.dataset.t,k=inp.dataset.k;const v=parseFloat(inp.value);settings.tools[t]=settings.tools[t]||{source:'informado no simulador'};if(Number.isFinite(v)){if(settings.tools[t][k]!==v)settings.tools[t].source='informado no simulador';settings.tools[t][k]=v}});
  const skip=$('sSkip').checked;
  if(skip!==settings.blockSkip){settings.blockSkip=skip;const keepStock=settings.stock,keepTools=settings.tools;openProgram(cur);settings.stock=keepStock;settings.userStock=true;settings.tools=keepTools;return}
  toolShapeFor=undefined;busy('Recalculando…');post({type:'infer',tools:settings.tools});
@@ -295,20 +338,50 @@ $('exportGeom').onclick=()=>{
 // ---------- abrir arquivo / arrastar / exemplos ----------
 $('fileInput').onchange=e=>{if(e.target.files.length)addFiles([...e.target.files]);e.target.value=''};
 let dragDepth=0;
-addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragDepth++;$('dropOverlay').hidden=false}});
+addEventListener('dragenter',e=>{if(!SIM.hidden&&[...e.dataTransfer.types].includes('Files')){dragDepth++;$('dropOverlay').hidden=false}});
 addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('dropOverlay').hidden=true}});
-addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropOverlay').hidden=true;if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])});
-async function loadExample(name){
- const ex=SIM_EXAMPLES.find(x=>x.name===name);if(!ex)return;
- const bytes=Uint8Array.from(atob(ex.gz),c=>c.charCodeAt(0));
- const raw=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
- await addProgram(ex.name,raw,'exemplo OS 10-713 (original)');
+addEventListener('dragover',e=>{if(!SIM.hidden)e.preventDefault()});
+addEventListener('drop',e=>{if(SIM.hidden)return;e.preventDefault();dragDepth=0;$('dropOverlay').hidden=true;if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])});
+// Programas da OS: o site já carrega o texto de cada TAP; os bytes são remontados (CRLF, windows-1252)
+// e conferidos pelo SHA-256 do original antes de dizer que é o original.
+const CP1252={0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x02C6:0x88,0x2030:0x89,0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
+function bytesFromLines(lines,sep){
+ const text=lines.join(sep);const out=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);out[i]=c<0x100?c:(CP1252[c]??0x3F)}
+ return out;
 }
-$('exampleSelect').innerHTML+=SIM_EXAMPLES.map(x=>`<option value="${esc(x.name)}">${esc(x.name)} · ${x.lines.toLocaleString('pt-BR')} linhas</option>`).join('');
+async function loadExample(name){
+ if(typeof SIM_SOURCES==='undefined')return;
+ const src=await SIM_SOURCES.load(name);if(!src)return;
+ let bytes=null,origin='texto do programa no site (não conferido com o original)';
+ for(const sep of ['\r\n','\n']){const b=bytesFromLines(src.lines,sep);let sha=null;try{sha=await CNCInterpreter.sha256Hex(b)}catch{}if(sha&&sha===src.sha256){bytes=b;origin='programa original da OS 10-713 (SHA-256 conferido)';break}if(!bytes)bytes=b}
+ await addProgram(name,bytes,origin);
+}
+function listPrograms(){return typeof SIM_SOURCES==='undefined'?[]:SIM_SOURCES.names}
+$('exampleSelect').innerHTML+=listPrograms().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
 $('exampleSelect').onchange=e=>{if(e.target.value)loadExample(e.target.value);e.target.value=''};
-$('quickExamples').innerHTML=['O001.TAP','O002.TAP','O003.TAP','O0011.TAP','O0020.TAP'].filter(n=>SIM_EXAMPLES.some(x=>x.name===n)).map(n=>`<button class="btn" data-ex="${n}">Exemplo ${n.replace('.TAP','')}</button>`).join('');
+$('quickExamples').innerHTML=['O001.TAP','O002.TAP','O003.TAP','O0011.TAP','O0020.TAP'].filter(n=>listPrograms().includes(n)).map(n=>`<button class="btn" data-ex="${n}">${n.replace('.TAP','')}</button>`).join('');
 $('quickExamples').querySelectorAll('button').forEach(b=>b.onclick=()=>loadExample(b.dataset.ex));
 
-window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:P.removed,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null}},loadExample,setTime:t=>setTime(t),stepBlock,play,pause};
+// ---------- vista no site: Processo | Simulador CNC ----------
+// Troca de vista no mesmo documento: a jornada fica intacta (nada é recarregado nem apagado).
+function showSimulator(on){
+ if(on===!SIM.hidden)return;
+ if(!on)pause();
+ if(on&&typeof stopAnimation==='function')stopAnimation(); // play da jornada não corre por trás
+ const top=document.querySelector('.topbar');if(top)document.documentElement.style.setProperty('--sim-top',top.offsetHeight+'px');
+ SIM.hidden=!on;document.body.classList.toggle('sim-mode',on);
+ document.querySelectorAll('[data-site-view]').forEach(a=>{if(a.dataset.siteView===(on?'simulador':'processo'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(on&&renderer)resize();
+ window.scrollTo(0,0);
+}
+function route(){showSimulator(location.hash==='#simulador')}
+addEventListener('hashchange',route);
+// Abre o programa da etapa atual da jornada no simulador.
+async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
+queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
+
+window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
+ // Testes: espera o material alcançar o tempo mostrado; impressão digital do material no Worker.
+ materialIdle:whenMaterialIdle,materialHash:()=>whenMaterialIdle().then(()=>new Promise(r=>{hashWaiters.push(r);post({type:'mat-hash',gen:M.gen})}))};
 

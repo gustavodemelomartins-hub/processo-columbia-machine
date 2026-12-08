@@ -96,4 +96,16 @@ assert.deepEqual(r.summary.tools.map(t=>t.t),[12,4]);assert.deepEqual(r.camTools
  assert.ok(Math.abs(v-(10*4+Math.PI*4)*2)<12,'volume ~ rasgo 10×4×2 + pontas: '+v);
  assert.equal(d.top[10*20+10],-2);d.flip('X',20);assert.equal(d.bottom[(19-10)*20+10],-18,'após tombar, o rasgo vira o fundo');assert.equal(d.top[(19-10)*20+10],0);
 }
+// Material independente da velocidade: o mesmo alvo dá o mesmo dexel, em um passo, em fatias
+// pequenas (play rápido) ou voltando por retomadas; cada segmento é varrido exatamente uma vez.
+{
+ const M=require('../../app/simulador/material_engine.js');
+ const r=run(C.decodeBytes(fs.readFileSync(path.join(root,'data/cnc/originals/O002.TAP'))));const n=r.points.x.length;
+ const tools={};for(const t of r.camTools)tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius};
+ const nx=300,ny=150,cell=3.2,mk=()=>M.create({x0:-nx*cell/2,y0:-ny*cell/2,cell,nx,ny,top:new Float32Array(nx*ny),bottom:new Float32Array(nx*ny).fill(-20),points:r.points,tools});
+ const a=mk();a.advanceTo(n-1);assert.equal(a.swept,n-1);assert.ok(a.removed>0);
+ const b=mk();let k=0;while(b.done<n-1)b.advanceTo(b.done+1+(k++%37));assert.equal(b.hash(),a.hash(),'fatias pequenas = um passo');assert.equal(b.swept,n-1);
+ const c=mk();c.advanceTo(n*.8);c.advanceTo(n*.15);c.advanceTo(n*.5);c.advanceTo(n-1);assert.equal(c.hash(),a.hash(),'voltar e avançar = um passo');assert.equal(c.swept,n-1);
+ const d=mk();d.advanceTo(n*.4);const mid=d.hash();d.advanceTo(n-1);d.advanceTo(n*.4);assert.equal(d.hash(),mid,'voltar restaura o estado exato');
+}
 console.log('Interpretador FANUC e geometria: OK');

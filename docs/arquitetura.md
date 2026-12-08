@@ -31,9 +31,11 @@ scripts/project_contract.py rejeita ferramentas desconhecidas, programas diverge
 
 app/journey/journey_domain.js (regras puras: objetivos candidatos, sobremetal, progresso, estados dos nós, próxima etapa, passaporte) e app/journey/journey_ui.js (cabeçalho da OS, mapa, recebimento, controles, roteiro de 8 seções, 3D contextual, passaporte, pendências) entram depois do operator layer pelo token __JOURNEY_LAYER__. Envolvem renderOperational, renderOperationNavigation, renderJobTiming e init3d sem alterar seus contratos. Estilos: design/tokens.json → scripts/design_tokens.py → __DS_TOKENS_CSS__; app/design/components.css; app/journey/journey.css (último). Registros novos: state.journey e startedAt/completedAt aditivos em state.operator.
 
-## Simulador CNC (página independente)
+## Simulador CNC (vista do mesmo site)
 
-`simulador.html` é gerado por `scripts/build_simulador.py` a partir de `app/simulador/` e não compartilha estado com a jornada (`index.html` não muda). O interpretador FANUC (`fanuc_interpreter.js`, `fanuc_macro.js`) e a reconstrução geométrica/remoção de material (`geometry_inference.js`) são puros e rodam num Web Worker criado a partir do próprio HTML; o easy_gcode_plot continua no build da jornada e passa a ser oráculo de regressão do simulador (`scripts/oracle_simulador.py`). Detalhes, cobertura e limitações: [simulador/README.md](simulador/README.md).
+O simulador é a vista `#simulador` do `index.html` (barra azul com Processo | Simulador CNC). O build injeta `app/simulador/simulador-view.html` logo após o cabeçalho, `simulador.css` (todo sob `.cnc-sim`), o núcleo puro (`fanuc_macro.js`, `fanuc_interpreter.js`, `geometry_inference.js`, `material_engine.js`, num `<script id="sim-coreSource">` reaproveitado pelo Worker) e a interface (`simulador_ui.js` + `simulador_scene.js` num único escopo). Trocar de vista só esconde a jornada (`body.sim-mode`): nada é recarregado e o `localStorage` da jornada não é tocado. Os programas da OS vêm do texto que o site já carrega (`cncReady`); os bytes são remontados (CRLF, windows-1252) e conferidos pelo SHA-256 do original. `simulador.html` só redireciona. O easy_gcode_plot continua no build da jornada e é oráculo de regressão do simulador (`scripts/oracle_simulador.py`).
+
+Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e desenho; o material (dexel) vive no Worker com pontos de retomada e devolve só a região alterada; a malha é dividida em blocos de 64 × 64 células com normais calculadas só nos blocos alterados. Detalhes e medições: [simulador/README.md](simulador/README.md), [simulador/desempenho-2026-12-08.md](simulador/desempenho-2026-12-08.md).
 
 ## Fronteiras mantidas
 
