@@ -1,7 +1,7 @@
 """Gera simulador.html: página independente do Simulador CNC (offline, sem rede).
 Não altera index.html nem os originais; os exemplos são cópias compactadas dos TAPs conferidos por SHA-256."""
 from pathlib import Path
-import json, re, base64, gzip, hashlib
+import json, re, base64, gzip, hashlib, sys
 from design_tokens import compile_css
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -11,13 +11,23 @@ def data_uri(path, mime): return 'data:' + mime + ';base64,' + base64.b64encode(
 hashes = json.loads(read('data/cnc/originals/SHA256.json'))
 def order(name):
     return int(re.sub(r'\D', '', name) or 0)
-examples = []
-for name in sorted(hashes, key=order):
-    raw = (ROOT / 'data/cnc/originals' / name).read_bytes()
-    if hashlib.sha256(raw).hexdigest() != hashes[name]:
-        raise SystemExit('Original alterado: ' + name)
-    examples.append({'name': name, 'sha256': hashes[name], 'lines': raw.count(b'\n') + 1,
-                     'gz': base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()})
+# Exemplos compactados ficam versionados em data/derived (gzip muda de bytes entre versões do zlib;
+# o arquivo fixo mantém o build reprodutível na CI). Regenerar: python scripts/build_simulador.py --exemplos
+EXAMPLES = ROOT / 'data/derived/simulador_exemplos.json'
+if '--exemplos' in sys.argv or not EXAMPLES.exists():
+    examples = []
+    for name in sorted(hashes, key=order):
+        raw = (ROOT / 'data/cnc/originals' / name).read_bytes()
+        examples.append({'name': name, 'sha256': hashlib.sha256(raw).hexdigest(), 'lines': raw.count(b'\n') + 1,
+                         'gz': base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()})
+    EXAMPLES.write_text(json.dumps(examples, separators=(',', ':')), encoding='utf8')
+examples = json.loads(EXAMPLES.read_text(encoding='utf8'))
+if [e['name'] for e in examples] != sorted(hashes, key=order):
+    raise SystemExit('Exemplos do simulador desatualizados: rode python scripts/build_simulador.py --exemplos')
+for e in examples:
+    raw = gzip.decompress(base64.b64decode(e['gz']))
+    if hashlib.sha256(raw).hexdigest() != hashes[e['name']] or e['sha256'] != hashes[e['name']]:
+        raise SystemExit('Exemplo diferente do original conferido: ' + e['name'])
 values = {
     'DS_TOKENS_CSS': compile_css(ROOT),
     'SIM_CSS': read('app/simulador/simulador.css'),

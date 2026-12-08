@@ -21,7 +21,7 @@ Auditoria e decisões iniciais: [auditoria-2026-12-08.md](auditoria-2026-12-08.m
 | `app/simulador/geometry_inference.js` | Reconstrução geométrica (elementos, furos, padrões) e remoção de material (`Dexel`) |
 | `app/simulador/simulador_ui.js`, `simulador_scene.js` | Interface e cena Three.js (fragmentos de um mesmo escopo) |
 | `app/simulador/simulador-template.html`, `simulador.css` | Página e estilo (tokens de `design/tokens.json`) |
-| `scripts/build_simulador.py` | Gera `simulador.html` (Three.js, código, exemplos compactados conferidos por SHA-256) |
+| `scripts/build_simulador.py` | Gera `simulador.html` (Three.js, código e exemplos de `data/derived/simulador_exemplos.json`, conferidos contra o SHA-256 dos originais; `--exemplos` regenera) |
 | `scripts/oracle_simulador.py` | Executa os TAPs no easy_gcode_plot para comparação |
 
 O código de interpretação roda num **Web Worker** criado a partir do próprio HTML (sem arquivos externos), então programas grandes não travam a página. O Worker devolve arrays binários de pontos (X, Y, Z, linha, tipo de movimento, ferramenta, F efetivo, S, compensação) e o estado modal de cada linha.
