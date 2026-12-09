@@ -8,7 +8,8 @@ function mat(color,metal=.2,rough=.6,extra={}){return new THREE.MeshStandardMate
 function init3d(){
  scene=new THREE.Scene();scene.background=new THREE.Color('#e6edf2');
  camera=new THREE.PerspectiveCamera(38,1,1,20000);
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
+ // Tela de toque com alta densidade: sem MSAA (a própria densidade suaviza) e no máximo 1,5× de pixels.
+ renderer=new THREE.WebGLRenderer({antialias:!(TOUCH&&devicePixelRatio>=2)});renderer.setPixelRatio(PR_MAX);renderer.outputColorSpace=THREE.SRGBColorSpace;
  $('stage').prepend(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xf8fcff,0x849cad,2.4));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(700,1900,1100);scene.add(key);
  const fill=new THREE.DirectionalLight(0xffffff,.7);fill.position.set(-900,600,-700);scene.add(fill);
@@ -26,7 +27,8 @@ function requestRender(){if(frameQueued)return;frameQueued=true;requestAnimation
 const draw=requestRender;
 // Resolução adaptativa (só visual): durante o play, se o quadro passar de ~33 ms, reduz a densidade
 // de pixels; parado, volta à nitidez total. Nada muda na geometria nem no material.
-const PR_MAX=Math.min(devicePixelRatio||1,2),PR_MIN=Math.min(PR_MAX,.6);let pr=PR_MAX,frameEma=16,lastFrameTs=0,sharpTimer=0;
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+const PR_MAX=Math.min(devicePixelRatio||1,TOUCH?1.5:2),PR_MIN=Math.min(PR_MAX,.6);let pr=PR_MAX,frameEma=16,lastFrameTs=0,sharpTimer=0;
 function setPixelRatio(v){v=Math.max(PR_MIN,Math.min(PR_MAX,v));if(Math.abs(v-pr)<.01)return;pr=v;renderer.setPixelRatio(pr);const s=$('stage');renderer.setSize(s.clientWidth,s.clientHeight,false)}
 function frameLoop(ts){
  frameQueued=false;

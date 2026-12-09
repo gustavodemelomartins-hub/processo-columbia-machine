@@ -71,8 +71,29 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  // 10. Larguras: sem rolagem horizontal nas duas vistas.
  await p.evaluate(()=>{location.hash='#simulador'});await p.waitForTimeout(200);
  const sizes=[];for(const [w,h] of [[1920,1080],[1024,768],[390,844]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(200);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'rolagem horizontal em '+w);await p.screenshot({path:`artifacts/screens/simulador-${w}.png`});sizes.push(w)}
+ // 11. Celular (Pixel 7, toque), retrato e paisagem: 3D e play visíveis sem rolar, gestos e abrir TAP pelo seletor.
+ const {devices}=require('../../scripts/browser_runtime.cjs');
+ const phone=await b.newContext({...(devices&&devices['Pixel 7']||{viewport:{width:412,height:915},deviceScaleFactor:2.625,isMobile:true,hasTouch:true}),offline:true});const m=await phone.newPage();m.on('pageerror',e=>errors.push('celular: '+e.message));
+ await m.goto(base+'/index.html#simulador');await m.waitForFunction(()=>window.CNCSim);
+ assert.equal(await m.getAttribute('#sim-fileInput','accept'),null,'seletor do celular não bloqueia .TAP');
+ await m.setInputFiles('#sim-fileInput',path.join(process.cwd(),'data/cnc/originals/O0011.TAP'));await m.waitForFunction(()=>CNCSim.state.geom,null,{timeout:60000});
+ const mobile={};
+ for(const [w,h,name] of [[412,915,'retrato'],[915,412,'paisagem']]){
+  await m.setViewportSize({width:w,height:h});await m.waitForTimeout(300);
+  const L=await m.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect();const st=r('sim-stage'),pl=r('sim-player'),play=r('sim-play');return {stageTop:st.top,stageH:st.height,playBottom:play.bottom,playerTop:pl.top,innerH:innerHeight,scrollW:document.documentElement.scrollWidth,innerW:innerWidth}});
+  assert.ok(L.playBottom<=L.innerH,name+': play visível sem rolar');assert.ok(L.stageH>=Math.min(240,L.innerH*.45),name+': 3D com altura útil '+L.stageH);assert.ok(L.scrollW<=L.innerW,name+': sem rolagem horizontal');
+  await m.screenshot({path:`artifacts/screens/simulador-celular-${name}.png`});mobile[name]={stageH:Math.round(L.stageH)};
+ }
+ await m.setViewportSize({width:412,height:915});await m.waitForTimeout(300);
+ const cdp=await phone.newCDPSession(m);const box=await m.locator('#sim-stage canvas').boundingBox();const cx=box.x+box.width/2,cy=box.y+box.height/2;
+ const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((q,i)=>({x:q[0],y:q[1],id:i}))});const view=()=>m.evaluate(()=>CNCSim.view());
+ const v0=await view();await touch('touchStart',[[cx,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx+i*20,cy]]);await touch('touchEnd',[]);const v1=await view();assert.notEqual(v1.yaw,v0.yaw,'um dedo gira');
+ await touch('touchStart',[[cx-40,cy],[cx+40,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx-40-i*15,cy],[cx+40+i*15,cy]]);await touch('touchEnd',[]);const v2=await view();assert.ok(v2.radius<v1.radius,'pinça aproxima');
+ await touch('touchStart',[[cx-40,cy],[cx+40,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx-40,cy+i*20],[cx+40,cy+i*20]]);await touch('touchEnd',[]);const v3=await view();assert.notEqual(v3.ty,v2.ty,'dois dedos deslocam');
+ await m.locator('#sim-play').tap();await m.waitForTimeout(800);await m.locator('#sim-play').tap();assert.ok((await m.evaluate(()=>CNCSim.state.time))>0,'play por toque');
+ await phone.close();
  assert.deepEqual(errors,[]);
- const report={o001:{m32Flagged:true,playPauseResume:true,blockStep:true,codeSync:true},o003:{blocks:127982,readyMs,maxPollGapMs:maxGap,features:12,sha256:sha,materialHash:direct.hash,segmentsSwept:direct.swept,sameAt1000x:true,sameAfterSeek:true},journeyPreserved:true,simulateFromStep:'O002.TAP',sizes,errors};
+ const report={o001:{m32Flagged:true,playPauseResume:true,blockStep:true,codeSync:true},o003:{blocks:127982,readyMs,maxPollGapMs:maxGap,features:12,sha256:sha,materialHash:direct.hash,segmentsSwept:direct.swept,sameAt1000x:true,sameAfterSeek:true},journeyPreserved:true,simulateFromStep:'O002.TAP',mobile,sizes,errors};
  fs.writeFileSync('artifacts/reports/Validacao_Simulador_Local.json',JSON.stringify(report,null,2));
  console.log('Simulador validado: O003 pronto em',readyMs,'ms; maior pausa da página',maxGap,'ms; material',direct.hash,'igual a 1000× e após voltar');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

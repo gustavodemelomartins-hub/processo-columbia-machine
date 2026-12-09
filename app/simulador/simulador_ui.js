@@ -127,7 +127,8 @@ function ready(){
  const L=r.lines.length;P.first=new Int32Array(L).fill(-1);P.last=new Int32Array(L).fill(-1);
  for(let i=1;i<n;i++){const b=p.block[i];if(b<0)continue;if(P.first[b]<0)P.first[b]=i;P.last[b]=i}
  if(!scene)init3d();
- $('hud').hidden=$('player').hidden=$('side').hidden=$('layers').hidden=$('modes').hidden=$('zoomBar').hidden=false;$('main').classList.remove('no-side');
+ $('hud').hidden=$('player').hidden=$('side').hidden=$('layers').hidden=$('modes').hidden=$('zoomBar').hidden=false;
+ if(matchMedia('(max-width:900px),(max-height:520px)').matches)$('layers').open=false; /* celular: camadas recolhidas */$('main').classList.remove('no-side');
  buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programTitle').textContent=cur.name+' · '+(cur.sha?'SHA-256 '+cur.sha.slice(0,12):'')+' · '+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
@@ -369,12 +370,14 @@ function showSimulator(on){
  if(on===!SIM.hidden)return;
  if(!on)pause();
  if(on&&typeof stopAnimation==='function')stopAnimation(); // play da jornada não corre por trás
- const top=document.querySelector('.topbar');if(top)document.documentElement.style.setProperty('--sim-top',top.offsetHeight+'px');
- SIM.hidden=!on;document.body.classList.toggle('sim-mode',on);
+ SIM.hidden=!on;document.body.classList.toggle('sim-mode',on);measureTop();
  document.querySelectorAll('[data-site-view]').forEach(a=>{if(a.dataset.siteView===(on?'simulador':'processo'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  if(on&&renderer)resize();
  window.scrollTo(0,0);
 }
+// Altura da barra do site (muda com a largura e a orientação do celular).
+function measureTop(){const top=document.querySelector('.topbar');if(top)document.documentElement.style.setProperty('--sim-top',top.offsetHeight+'px')}
+addEventListener('resize',()=>{if(!SIM.hidden)measureTop()});
 function route(){showSimulator(location.hash==='#simulador')}
 addEventListener('hashchange',route);
 // Abre o programa da etapa atual da jornada no simulador.
@@ -383,5 +386,6 @@ queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer ab
 
 window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
  // Testes: espera o material alcançar o tempo mostrado; impressão digital do material no Worker.
+ view:()=>view?{yaw:view.yaw,pitch:view.pitch,radius:view.radius,tx:view.target.x,ty:view.target.y,tz:view.target.z}:null,
  materialIdle:whenMaterialIdle,materialHash:()=>whenMaterialIdle().then(()=>new Promise(r=>{hashWaiters.push(r);post({type:'mat-hash',gen:M.gen})}))};
 

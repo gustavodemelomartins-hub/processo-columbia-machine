@@ -4,7 +4,7 @@
  <div class="sim-title"><h2>Simulador CNC</h2><span id="sim-programTitle" class="sim-sub">Nenhum programa aberto</span></div>
  <div class="sim-toolbar-actions">
   <label class="btn btn-primary" for="sim-fileInput">Abrir TAP</label>
-  <input id="sim-fileInput" type="file" accept=".tap,.TAP,.nc,.NC,.cnc,.CNC,.txt,.ngc,.iso" multiple hidden>
+  <input id="sim-fileInput" type="file" multiple hidden><!-- sem "accept": no celular, extensões como .TAP ficariam bloqueadas no seletor -->
   <select id="sim-programSelect" aria-label="Programa aberto" hidden></select>
   <select id="sim-exampleSelect" aria-label="Programas da OS 10-713"><option value="">Programas da OS 10-713…</option></select>
  </div>
@@ -31,12 +31,15 @@
   </div>
   <div class="sim-modes" id="sim-modes" hidden></div>
   <div class="sim-zoom" id="sim-zoomBar" hidden><button id="sim-zoom3DIn" class="btn btn-icon" aria-label="Aproximar" title="Aproximar">+</button><button id="sim-zoom3DOut" class="btn btn-icon" aria-label="Afastar" title="Afastar">−</button><button id="sim-viewReset" class="btn btn-icon" aria-label="Enquadrar" title="Enquadrar">⌂</button></div>
-  <div class="sim-layers" id="sim-layers" hidden>
+  <details class="sim-layers" id="sim-layers" open hidden>
+   <summary>Camadas</summary>
+   <div class="sim-layer-list">
    <label><input type="checkbox" id="sim-layerPath" checked> Percurso</label>
    <label><input type="checkbox" id="sim-layerMaterial" checked> Material</label>
    <label><input type="checkbox" id="sim-layerFeatures" checked> Geometria reconhecida</label>
    <label><input type="checkbox" id="sim-layerMachine" checked> Mesa</label>
-  </div>
+   </div>
+  </details>
  </section>
 
  <aside class="sim-side" id="sim-side" hidden>

@@ -37,3 +37,15 @@ Perfil a 50× antes: `computeVertexNormals` da malha inteira (165 mil vértices)
 ## Pendente
 
 - Medir num PC com placa de vídeo: abrir `index.html?medir#simulador`, dar play e anotar quadros/s e p95. A meta é 60 quadros/s, mínimo 30 sustentado.
+
+## Celular (09/12/2026)
+
+Pedido do Gustavo: simular no celular também. Emulação Pixel 7 (412 × 915, toque, densidade 2,625), CPU da página 4× mais lenta (CDP), O003 a partir de 30 %, 5 s por velocidade, desenho ainda pela CPU (SwiftShader).
+
+| Velocidade | Quadros/s antes → depois | JS por quadro (ms) antes → depois | Velocidade efetiva depois |
+|---|---|---|---|
+| 1× | 16,2 → 34,7 | 7,0 → 3,3 | 1× |
+| 50× | 16,2 → 30,7 | 9,4 → 5,9 | 49,7× |
+| 1000× | 12,8 → 23,9 | 11,3 → 8,3 | 989× |
+
+Layout antes: no retrato a lista de código cobria o player; na paisagem o player ficava fora da tela (abaixo de 412 px). Depois: barra do site compacta só na vista Simulador, 3D com 55 % da altura no retrato e toda a altura livre na paisagem, player fixo embaixo, HUD numa linha, camadas recolhidas. O seletor de arquivo não filtra extensões (no celular `.TAP` ficava bloqueado). Gestos: um dedo gira, pinça aproxima, dois dedos deslocam (também na jornada). Em tela de toque a resolução vai até 1,5× e, com densidade ≥ 2, sem MSAA. Teste: `tests/browser/verify_simulador.cjs`, passo 11.

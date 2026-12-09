@@ -26,6 +26,10 @@ Auditoria e decisões iniciais: [auditoria-2026-12-08.md](auditoria-2026-12-08.m
 
 O código de interpretação e o material rodam num **Web Worker** criado a partir do próprio HTML (sem arquivos externos, criado só no primeiro uso), então programas grandes não travam a página. O Worker devolve arrays binários de pontos (X, Y, Z, linha, tipo de movimento, ferramenta, F efetivo, S, compensação) e o estado modal de cada linha.
 
+## Celular
+
+Funciona no navegador do celular, retrato ou paisagem: **Abrir TAP** usa o seletor de arquivos do aparelho (sem filtro de extensão), o 3D ocupa a maior parte da tela e o player fica fixo embaixo. Um dedo gira, pinça aproxima e afasta, dois dedos deslocam. Camadas ficam recolhidas num botão; "Exportar geometria" fica só no computador. Medições em [desempenho-2026-12-08.md](desempenho-2026-12-08.md).
+
 ## Reprodução fluida e precisa
 
 - Um único laço de quadros (`requestAnimationFrame`) move relógio, ferramenta (interpolada no segmento) e desenho; a câmera só pede quadro, nunca abre outro laço.
