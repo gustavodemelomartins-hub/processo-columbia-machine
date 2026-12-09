@@ -23,10 +23,12 @@ self.onmessage=async e=>{
    const text=CNCInterpreter.decodeBytes(new Uint8Array(m.bytes));
    self.postMessage({type:'progress',text:'Interpretando '+m.name+'…'});
    const res=CNCInterpreter.interpret(text,m.options||{});
+   self._cav=CNCResume.detect(res); // cavidades e referências para "Retomar usinagem"
+   self._text=text;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
    const p={};for(const k in res.points)p[k]=res.points[k].slice(); // cópia: o original fica no Worker para a geometria
-   self.postMessage({type:'interp',res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary}},
+   self.postMessage({type:'interp',res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary,resume:self._cav}},
      [p.x.buffer,p.y.buffer,p.z.buffer,p.block.buffer,p.kind.buffer,p.tool.buffer,p.feed.buffer,p.rpm.buffer,p.comp.buffer,modal.buffer]);
    self._last=res;
   }
@@ -35,6 +37,12 @@ self.onmessage=async e=>{
    const g=CNCGeometry.infer(self._last,{tools:m.tools});
    const out=Object.assign({},g);delete out.depth;delete out.touch;
    self.postMessage({type:'geom',geom:out},out.islandOwner?[out.islandOwner.buffer]:[]);
+  }
+  if(m.type==='resume'){
+   self.postMessage({type:'progress',text:'Gerando e conferindo o programa…'});
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
+   const g=CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});delete g.map;delete g.role;
+   self.postMessage({type:'resume',result:g});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
@@ -71,10 +79,10 @@ const settings={stock:null,zero:{dx:0,dy:0,topZ:0},tools:{},blockSkip:false,user
 async function addFiles(files){
  for(const f of files){const bytes=new Uint8Array(await f.arrayBuffer());await addProgram(f.name,bytes)}
 }
-async function addProgram(name,bytes,origin){
+async function addProgram(name,bytes,origin,extra){
  let sha=null;try{sha=await CNCInterpreter.sha256Hex(bytes)}catch{}
  let entry=programs.find(p=>p.sha&&p.sha===sha);
- if(!entry){entry={name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'};programs.push(entry)}
+ if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});programs.push(entry)}
  refreshProgramSelect(entry);openProgram(entry);
 }
 function refreshProgramSelect(active){
@@ -85,7 +93,7 @@ $('programSelect').onchange=e=>openProgram(programs[+e.target.value]);
 function busy(text){$('busy').hidden=!text;if(text)$('busyText').textContent=text}
 function openProgram(entry){
  pause();cur=entry;P.geom=null;busy('Interpretando '+entry.name+'…');$('emptyState').hidden=true;
- settings.userStock=false;settings.tools={};selectedFeature=null;
+ settings.userStock=false;settings.tools={};selectedFeature=null;resetResume();
  const copy=entry.bytes.slice().buffer;
  post({type:'run',bytes:copy,name:entry.name,options:{blockSkip:settings.blockSkip}});
 }
@@ -100,6 +108,7 @@ function onWorker(e){
  }
  else if(m.type==='geom'){busy(null);P.geom=m.geom;ready()}
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
+ else if(m.type==='resume'){busy(null);onResume(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
@@ -129,7 +138,7 @@ function ready(){
  if(!scene)init3d();
  $('hud').hidden=$('player').hidden=$('side').hidden=$('layers').hidden=$('modes').hidden=$('zoomBar').hidden=false;
  if(matchMedia('(max-width:900px),(max-height:520px)').matches)$('layers').open=false; /* celular: camadas recolhidas */$('main').classList.remove('no-side');
- buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();
+ buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks();
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programTitle').textContent=cur.name+' · '+(cur.sha?'SHA-256 '+cur.sha.slice(0,12):'')+' · '+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
 }
@@ -252,7 +261,7 @@ const keyActivate=root=>root.querySelectorAll('[data-id],[data-line].diag').forE
 
 // ---------- abas ----------
 SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>{SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==b.dataset.simTab);if(b.dataset.simTab==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}});
-function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag()}
+function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
  const e=g.extent;let h=`<p class="note"><b>Estimativa a partir dos percursos.</b> Não é desenho técnico: o TAP não define o bruto, o sobremetal nem a peça final.</p>`;
@@ -384,7 +393,7 @@ addEventListener('hashchange',route);
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
-window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
+window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState()}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
  // Testes: espera o material alcançar o tempo mostrado; impressão digital do material no Worker.
  view:()=>view?{yaw:view.yaw,pitch:view.pitch,radius:view.radius,tx:view.target.x,ty:view.target.y,tz:view.target.z}:null,
  materialIdle:whenMaterialIdle,materialHash:()=>whenMaterialIdle().then(()=>new Promise(r=>{hashWaiters.push(r);post({type:'mat-hash',gen:M.gen})}))};

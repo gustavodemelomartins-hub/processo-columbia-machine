@@ -48,11 +48,13 @@
    <button role="tab" aria-selected="false" data-sim-tab="geom">Geometria</button>
    <button role="tab" aria-selected="false" data-sim-tab="tools">Ferramentas</button>
    <button role="tab" aria-selected="false" data-sim-tab="diag">Avisos <span id="sim-diagCount" class="count"></span></button>
+   <button role="tab" aria-selected="false" data-sim-tab="resume" id="sim-resumeTab">Retomar</button>
   </div>
   <div class="sim-tab-panel" data-sim-panel="code"><div class="code" id="sim-code" tabindex="0" translate="no" aria-label="Linhas do programa: setas sobem e descem um bloco"><div class="code-spacer" id="sim-codeSpacer"></div></div></div>
   <div class="sim-tab-panel" data-sim-panel="geom" hidden><div id="sim-geomPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="tools" hidden><div id="sim-toolsPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="diag" hidden><div id="sim-diagPanel" class="panel-body"></div></div>
+  <div class="sim-tab-panel" data-sim-panel="resume" hidden><div id="sim-resumePanel" class="panel-body"></div></div>
   <details class="settings" id="sim-settings">
    <summary>Ajustes: bruto, zero peça, ferramentas</summary>
    <div class="panel-body" id="sim-settingsBody"></div><p class="src" id="sim-settingsMsg" role="status" aria-live="polite"></p>

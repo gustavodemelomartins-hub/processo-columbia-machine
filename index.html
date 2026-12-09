@@ -914,9 +914,9 @@ body.industrial .tool .sidebar-photo{width:96px;height:128px;padding:2px}
 .cnc-sim .sim-layer-list{display:flex;gap:12px;flex-wrap:wrap}
 .cnc-sim .sim-layers label{display:flex;gap:5px;align-items:center;cursor:pointer}
 
-.cnc-sim .sim-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--surface-panel)}
-.cnc-sim .sim-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
-.cnc-sim .sim-tabs button{flex:1;min-height:44px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;font-weight:600;color:var(--ink-muted);cursor:pointer}
+.cnc-sim .sim-side{min-width:0;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--surface-panel)}
+.cnc-sim .sim-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface-sunken);overflow-x:auto;scrollbar-width:none}
+.cnc-sim .sim-tabs button{flex:1 1 auto;min-width:0;padding:0 6px;white-space:nowrap;font-size:14px;min-height:44px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;font-weight:600;color:var(--ink-muted);cursor:pointer}
 .cnc-sim .sim-tabs button[aria-selected=true]{color:var(--columbia-blue);border-bottom-color:var(--columbia-blue);background:var(--surface-panel)}
 .cnc-sim .count{display:inline-block;min-width:20px;padding:0 5px;border-radius:var(--radius-pill);background:var(--status-confirm-tint);color:var(--status-confirm);font-size:12px}
 .cnc-sim .count:empty{display:none}
@@ -957,6 +957,26 @@ body.industrial .tool .sidebar-photo{width:96px;height:128px;padding:2px}
 .cnc-sim .diag.erro{border-left-color:var(--status-confirm-line);background:var(--status-confirm-tint)}
 .cnc-sim .diag.info{border-left-color:var(--columbia-cyan)}
 .cnc-sim .diag code{font-family:var(--font-code);font-size:12px;display:block;margin-top:3px;color:var(--ink)}
+/* Retomar usinagem */
+.cnc-sim .cav-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.cnc-sim .cav-chip{min-height:52px;border:2px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-panel);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;touch-action:manipulation;color:var(--ink)}
+.cnc-sim .cav-chip b{font-size:18px;line-height:20px}
+.cnc-sim .cav-chip small{font-size:11px;color:var(--ink-subtle);font-variant-numeric:tabular-nums}
+.cnc-sim .cav-chip:hover{border-color:var(--columbia-blue)}
+.cnc-sim .cav-chip:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:1px}
+.cnc-sim .cav-chip[aria-pressed=true]{background:#d9480f;border-color:#b23c0b;color:#fff}
+.cnc-sim .cav-chip[aria-pressed=true] small{color:#ffe8dc}
+.cnc-sim .resume-quick,.cnc-sim .resume-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.cnc-sim .btn-wide{width:100%;justify-content:center}
+.cnc-sim .resume-sum{font-size:14px;margin:6px 0;font-variant-numeric:tabular-nums}
+.cnc-sim .resume-card{font-size:13px;padding:8px 10px;margin:8px 0;border-radius:var(--radius-md);border-left:4px solid var(--line-strong);background:var(--surface-sunken)}
+.cnc-sim .resume-card.ok{border-left-color:var(--status-done);background:var(--status-done-tint)}
+.cnc-sim .resume-card.bad{border-left-color:var(--status-confirm-line);background:var(--status-confirm-tint)}
+.cnc-sim .resume-card.warn{border-left-color:var(--status-waiting)}
+.cnc-sim .resume-card ul{margin:4px 0 0;padding-left:18px}
+.cnc-sim .resume-table{margin:10px 0}
+.cnc-sim .resume-table summary{cursor:pointer;font-weight:600;color:var(--columbia-heading);padding:4px 0}
+@media (pointer:coarse){.cnc-sim .desk{display:none}}
 
 .cnc-sim .sim-player{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--surface-panel);flex-wrap:wrap}
 .cnc-sim .sim-player input[type=range]{flex:1;min-width:160px;accent-color:var(--columbia-blue);height:32px}
@@ -1090,11 +1110,13 @@ body.industrial .tool .sidebar-photo{width:96px;height:128px;padding:2px}
    <button role="tab" aria-selected="false" data-sim-tab="geom">Geometria</button>
    <button role="tab" aria-selected="false" data-sim-tab="tools">Ferramentas</button>
    <button role="tab" aria-selected="false" data-sim-tab="diag">Avisos <span id="sim-diagCount" class="count"></span></button>
+   <button role="tab" aria-selected="false" data-sim-tab="resume" id="sim-resumeTab">Retomar</button>
   </div>
   <div class="sim-tab-panel" data-sim-panel="code"><div class="code" id="sim-code" tabindex="0" translate="no" aria-label="Linhas do programa: setas sobem e descem um bloco"><div class="code-spacer" id="sim-codeSpacer"></div></div></div>
   <div class="sim-tab-panel" data-sim-panel="geom" hidden><div id="sim-geomPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="tools" hidden><div id="sim-toolsPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="diag" hidden><div id="sim-diagPanel" class="panel-body"></div></div>
+  <div class="sim-tab-panel" data-sim-panel="resume" hidden><div id="sim-resumePanel" class="panel-body"></div></div>
   <details class="settings" id="sim-settings">
    <summary>Ajustes: bruto, zero peça, ferramentas</summary>
    <div class="panel-body" id="sim-settingsBody"></div><p class="src" id="sim-settingsMsg" role="status" aria-live="polite"></p>
@@ -3564,6 +3586,256 @@ const api={interpret,parseBlock,decodeBytes,sha256Hex,KIND,KIND_NAMES,DIAG};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CNCInterpreter=api;
 })(typeof self!=='undefined'?self:globalThis);
 
+/* Simulador CNC · Retomar usinagem: cavidades do programa, seleção e programa só com as escolhidas.
+ * Puro: sem DOM. Usa a saída do interpretador (fanuc_interpreter.js); não interpreta G-code por conta própria.
+ * Regras:
+ *  - Movimentos das cavidades escolhidas são copiados linha a linha do original (texto intacto, N incluído).
+ *  - Entre o cabeçalho e uma cavidade, ou entre cavidades não seguidas, a transição usa só blocos e alturas
+ *    que o próprio programa já usa: retorno em Z de máquina (bloco G53 do programa), XY de entrada da cavidade
+ *    na altura de máquina, descida com o mesmo G43/H/Z de aproximação do programa e a mesma altura entre cavidades.
+ *  - Sem essas referências no programa, ou com código não interpretado, desvio de fluxo, compensação de raio ou
+ *    ciclo ativo na entrada, a exportação é bloqueada (nada é assumido).
+ *  - O programa gerado é interpretado de novo e comparado ao original (posições, tipo de movimento, F, S,
+ *    ferramenta, estado modal) antes de liberar a exportação.
+ */
+(function(root){
+'use strict';
+const C=typeof module!=='undefined'&&module.exports?require('./fanuc_interpreter.js'):root.CNCInterpreter;
+const CUT=k=>k===1||k===2||k===4;
+const EPS=1e-6;
+
+// Código do bloco sem N, comentários e salto "/" (só para reconhecer palavras; a interpretação é do interpretador).
+function codeOf(line){
+  let s='',d=0;for(const c of line){if(c==='('){d++;continue}if(c===')'&&d>0){d--;continue}if(d)continue;if(c===';')break;s+=c}
+  return s.toUpperCase().replace(/\s+/g,'').replace(/^\//,'').replace(/^N\d+/,'');
+}
+const nOf=line=>{const m=/^\s*\/?\s*N\s*(\d+)/i.exec(line);return m?+m[1]:null};
+const hasCode=(code,letter,num)=>new RegExp(letter+'0*'+num+'(?![\\d.])').test(code);
+const wordLetters=code=>(code.match(/[A-Z](?=[-+.\d#[])/g)||[]);
+const fmtNum=v=>{let s=(Math.round(v*10000)/10000).toFixed(4).replace(/0+$/,'');if(s==='-0.')s='0.';return s}; // sempre com ponto decimal (FANUC)
+const hum=v=>String(Math.round(v*1000)/1000); // número para texto (não para G-code)
+const sameXY=(p,i,j)=>{const a=p.x[i],b=p.y[i],c=p.x[j],d=p.y[j];if(!Number.isFinite(a)||!Number.isFinite(b)||!Number.isFinite(c)||!Number.isFinite(d))return Number.isNaN(a)===Number.isNaN(c)&&Number.isNaN(b)===Number.isNaN(d)&&(Number.isNaN(a)||Math.abs(a-c)<EPS)&&(Number.isNaN(b)||Math.abs(b-d)<EPS);return Math.abs(a-c)<EPS&&Math.abs(b-d)<EPS};
+
+function lineSpans(res){
+  const L=res.lines.length,p=res.points,first=new Int32Array(L).fill(-1),last=new Int32Array(L).fill(-1);let linear=true,prev=-1;
+  for(let i=1;i<p.x.length;i++){const b=p.block[i];if(b<0)continue;if(b<prev)linear=false;prev=b;if(first[b]<0)first[b]=i;last[b]=i}
+  return {first,last,linear};
+}
+function modalObj(res,line){
+  const keys=res.modalKeys;for(let l=line;l>=0;l--){const s=res.modalAt[l];if(s){const o={};keys.forEach((k,j)=>o[k]=s[j]);return o}}return null;
+}
+
+// ---------- cavidades ----------
+// Cavidade = trecho contínuo de corte entre um reposicionamento em rápido (XY muda) e o próximo.
+// Trechos seguidos com envelopes XY sobrepostos e mesma ferramenta são a mesma cavidade (várias entradas).
+function detect(res){
+  const p=res.points,n=p.x.length,L=res.lines.length,{first,last,linear}=lineSpans(res);
+  const codes=res.lines.map(codeOf);
+  const regions=[];let cur=null;
+  for(let i=1;i<n;i++){
+    const k=p.kind[i];
+    if(CUT(k)){
+      if(cur&&p.tool[i]!==cur.tool){regions.push(cur);cur=null}
+      if(!cur)cur={firstPt:i,lastPt:i,tool:p.tool[i],minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity,zMin:Infinity,zMax:-Infinity,cycle:false,cutPts:0};
+      cur.lastPt=i;cur.cutPts++;if(k===4)cur.cycle=true;
+      const x=p.x[i],y=p.y[i],z=p.z[i];
+      if(Number.isFinite(x)){cur.minX=Math.min(cur.minX,x);cur.maxX=Math.max(cur.maxX,x)}
+      if(Number.isFinite(y)){cur.minY=Math.min(cur.minY,y);cur.maxY=Math.max(cur.maxY,y)}
+      if(Number.isFinite(z)){cur.zMin=Math.min(cur.zMin,z);cur.zMax=Math.max(cur.zMax,z)}
+    }else if(cur&&!sameXY(p,i,i-1)){regions.push(cur);cur=null}
+  }
+  if(cur)regions.push(cur);
+  const merged=[];
+  for(const r of regions){
+    const m=merged[merged.length-1];
+    if(m&&m.tool===r.tool&&r.minX<=m.maxX&&r.maxX>=m.minX&&r.minY<=m.maxY&&r.maxY>=m.minY){
+      Object.assign(m,{lastPt:r.lastPt,minX:Math.min(m.minX,r.minX),maxX:Math.max(m.maxX,r.maxX),minY:Math.min(m.minY,r.minY),maxY:Math.max(m.maxY,r.maxY),zMin:Math.min(m.zMin,r.zMin),zMax:Math.max(m.zMax,r.zMax),cycle:m.cycle||r.cycle,cutPts:m.cutPts+r.cutPts,entries:(m.entries||1)+1});
+    }else merged.push(Object.assign({entries:1},r));
+  }
+  // Linhas de cada cavidade.
+  const cavities=merged.map((r,k)=>{
+    const prevLast=k?merged[k-1].lastPt:0;
+    let entryPt=-1;for(let i=r.firstPt-1;i>prevLast;i--){if(!CUT(p.kind[i])&&!sameXY(p,i,i-1)){entryPt=i;break}}
+    let endPt=r.lastPt;const nextFirst=k+1<merged.length?merged[k+1].firstPt:n;
+    for(let i=r.lastPt+1;i<nextFirst;i++){
+      if(p.kind[i]!==0||!sameXY(p,i,i-1)||!Number.isFinite(p.z[i])||!(p.z[i]>p.z[i-1])||hasCode(codes[p.block[i]],'G',53))break;
+      endPt=i;
+    }
+    const firstCut=p.block[r.firstPt],lastCut=p.block[r.lastPt],entry=entryPt>0?p.block[entryPt]:firstCut,end=p.block[endPt];
+    const zBefore=entryPt>0?p.z[first[entry]-1]:NaN;
+    return {id:k+1,tool:r.tool,entries:r.entries,cycle:r.cycle,cutPoints:r.cutPts,
+      center:[(r.minX+r.maxX)/2,(r.minY+r.maxY)/2],envelope:[r.maxX-r.minX,r.maxY-r.minY],zMin:r.zMin,zMax:r.zMax,
+      points:[r.firstPt,r.lastPt],entryPoint:entryPt,
+      entryXY:entryPt>0?[p.x[last[entry]],p.y[last[entry]]]:[NaN,NaN],clearZ:zBefore,
+      lines:{start:entry,entry,firstCut,lastCut,end},
+      n:{entry:nOf(res.lines[entry]),firstCut:nOf(res.lines[firstCut]),end:nOf(res.lines[end])}};
+  });
+  // Faixa de cada cavidade começa logo após o fim da anterior (linhas soltas entre elas ficam na seguinte).
+  for(let k=1;k<cavities.length;k++)cavities[k].lines.start=cavities[k-1].lines.end+1;
+  // Referências do programa para as transições.
+  let maxCutZ=-Infinity;for(let i=1;i<n;i++)if(CUT(p.kind[i])&&Number.isFinite(p.z[i]))maxCutZ=Math.max(maxCutZ,p.z[i]);
+  const firstEntry=cavities.length?cavities[0].lines.entry:L;
+  let home=null;// último retorno em Z de máquina (G53 só com Z) antes da primeira cavidade
+  let lastZMove=null;
+  for(let l=0;l<firstEntry;l++){const c=codes[l];if(/Z/.test(wordLetters(c).join(''))&&first[l]>=0)lastZMove=l;if(hasCode(c,'G',53)&&/Z/.test(c)&&!/[XY]/.test(wordLetters(c).join('')))home=l}
+  let g43=null;
+  for(let l=0;l<L&&!g43;l++){const c=codes[l];if(hasCode(c,'G',43)&&first[l]>=0&&wordLetters(c).includes('Z')){const s=modalObj(res,l);g43={line:l,z:p.z[last[l]],h:s?s.H:null,d:s?s.D:null,text:res.lines[l]}}}
+  const flow=[];const shifts=[];
+  codes.forEach((c,l)=>{if(/^(IF|GOTO|WHILE|DO|END)/.test(c)||hasCode(c,'M',98)||hasCode(c,'M',99)||hasCode(c,'M',198))flow.push(l+1);if(hasCode(c,'G',52)||hasCode(c,'G',92)||hasCode(c,'G',68)||hasCode(c,'G',91)||hasCode(c,'G',20))shifts.push(l+1)});
+  const footer=cavities.length?cavities[cavities.length-1].lines.end+1:L;
+  const footerXY=[];for(let l=footer;l<L;l++){if(/[XY]/.test(wordLetters(codes[l]).join('')))footerXY.push(l+1)}
+  const flagged=[];for(let l=0;l<L;l++)if(res.flagged[l])flagged.push(l+1);
+  return {cavities,linear,maxCutZ:Number.isFinite(maxCutZ)?maxCutZ:null,
+    home:home!==null?{line:home,text:res.lines[home]}:null,preambleEndsAtHome:home!==null&&lastZMove===home,
+    g43,flow,shifts,footer,footerXY,flagged,lines:L};
+}
+
+// ---------- programa gerado ----------
+function rangeLabel(ids){
+  const out=[];let a=null,b=null;
+  for(const id of ids){if(a===null){a=b=id}else if(id===b+1)b=id;else{out.push(a===b?''+a:a+'-'+b);a=b=id}}
+  if(a!==null)out.push(a===b?''+a:a+'-'+b);return out;
+}
+function fileName(source,ids){
+  const base=String(source||'programa').replace(/\.[^.]+$/,'');const ext=(/\.[^.]+$/.exec(String(source||''))||['.TAP'])[0];
+  return base+'_RETOMADA_C'+rangeLabel(ids).join('_')+ext;
+}
+
+function generate(res,det,ids,opt={}){
+  const blocked=[],warnings=[],transitions=[];
+  const sel=[...new Set(ids.map(Number))].filter(id=>det.cavities[id-1]).sort((a,b)=>a-b).map(id=>det.cavities[id-1]);
+  const result={ok:false,blocked,warnings,transitions,ids:sel.map(c=>c.id),text:null,map:null,fileName:fileName(opt.name,sel.map(c=>c.id))};
+  if(!sel.length){blocked.push('Nenhuma cavidade selecionada.');return result}
+  if(!det.cavities.length){blocked.push('Nenhuma cavidade reconhecida no programa.');return result}
+  const L=res.lines.length,lastSel=sel[sel.length-1];
+  // Bloqueios do programa inteiro.
+  if(!det.linear||det.flow.length)blocked.push('O programa tem desvio de fluxo ou subprograma (linha '+(det.flow.slice(0,5).join(', ')||'?')+'): a ordem de execução não é linear e a retomada não é feita.');
+  const flaggedRelevant=det.flagged.filter(l=>l-1<=lastSel.lines.end||l-1>=det.footer);
+  if(flaggedRelevant.length)blocked.push('Código não interpretado antes ou dentro das cavidades escolhidas, ou no fim do programa (linha '+flaggedRelevant.slice(0,6).join(', ')+'): o estado da máquina não está confirmado.');
+  const shiftRel=det.shifts.filter(l=>l-1<=lastSel.lines.end);
+  if(shiftRel.length)blocked.push('G52, G92, G68, G91 ou G20 no programa (linha '+shiftRel.slice(0,5).join(', ')+'): deslocamento ou modo que a retomada não reconstrói com segurança.');
+  if(det.footerXY.length)blocked.push('O fim do programa move X/Y (linha '+det.footerXY.slice(0,4).join(', ')+'): a saída a partir de outra cavidade não foi verificada.');
+  for(const c of sel)if(c.cycle)blocked.push('Cavidade '+c.id+' usa ciclo fixo: retomada de ciclos ainda não suportada.');
+  // Transições: entrada em cavidade que não segue a anterior no original.
+  const jumps=sel.filter((c,i)=>i===0?c.id!==1:c.id!==sel[i-1].id+1);
+  const toolAtStart=modalObj(res,det.cavities[0].lines.entry-1);
+  for(const c of jumps){
+    const s=modalObj(res,c.lines.entry-1);const why=[];
+    if(!s){why.push('estado modal desconhecido')}
+    else{
+      if(s.comp!==40)why.push('compensação de raio G'+s.comp+' ativa na entrada');
+      if(s.cycle!==80)why.push('ciclo fixo G'+s.cycle+' ativo na entrada');
+      if(s.dist!==90)why.push('modo incremental na entrada');
+      if(s.lenComp!==43)why.push('sem G43 ativo: altura de aproximação não verificável');
+      if(toolAtStart&&s.tool!==toolAtStart.tool)why.push('ferramenta T'+s.tool+' diferente da ferramenta do início (T'+toolAtStart.tool+'): troca de ferramenta não é reconstruída');
+    }
+    if(c.lines.entry===c.lines.firstCut||c.entryPoint<0)why.push('sem reposicionamento em rápido antes do corte');
+    if(!Number.isFinite(c.clearZ))why.push('altura de chegada do original desconhecida');
+    else if(det.maxCutZ!==null&&c.clearZ<det.maxCutZ-EPS)why.push('altura de chegada Z'+fmtNum(c.clearZ)+' abaixo do corte mais alto do programa');
+    if(!det.g43||!Number.isFinite(det.g43.z))why.push('o programa não tem um bloco G43 com Z de aproximação');
+    else if(det.maxCutZ!==null&&det.g43.z<det.maxCutZ-EPS)why.push('altura de aproximação do G43 abaixo do corte mais alto');
+    if(!det.home)why.push('o programa não tem retorno em Z de máquina (G53) antes da primeira cavidade');
+    if(c===sel[0]&&!det.preambleEndsAtHome)why.push('o cabeçalho não termina em Z de máquina');
+    if(why.length)blocked.push('Entrada da cavidade '+c.id+': '+why.join('; ')+'.');
+    // Ações não modais puladas entre a cavidade anterior escolhida e esta.
+    const prevSel=sel[sel.indexOf(c)-1];const from=prevSel?prevSel.lines.end+1:det.cavities[0].lines.entry;
+    const skipped=[];for(let l=from;l<c.lines.entry;l++){const k=codeOf(res.lines[l]);if(/M0*[01](?![\d.])|G0*4(?![\d.])|M0*19(?![\d.])|M0*6(?![\d.])/.test(k))skipped.push(l+1)}
+    if(skipped.length)warnings.push('Antes da cavidade '+c.id+' há parada, pausa ou troca no original que não foi copiada (linha '+skipped.slice(0,5).join(', ')+').');
+  }
+  if(blocked.length)return result;
+
+  // Montagem.
+  const out=[],map=[],role=[];const copy=(a,b,r)=>{for(let l=a;l<=b;l++){out.push(res.lines[l]);map.push(l);role.push(r)}};const emit=s=>{out.push(s);map.push(-1);role.push('transicao')};
+  const preEnd=det.cavities[0].lines.entry-1;
+  let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
+  copy(0,h-1,'cabecalho');
+  const label=rangeLabel(sel.map(c=>c.id)).join(' ');
+  emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
+  emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
+  emit('(CAVIDADES '+label+' DE '+det.cavities.length+')');
+  emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');
+  copy(h,preEnd,'cabecalho');
+  let prev=null;
+  for(const c of sel){
+    if(prev?c.id===prev.id+1:c.id===1){copy(prev?c.lines.start:c.lines.entry,c.lines.end,'cavidade')}
+    else{
+      const s=modalObj(res,c.lines.entry-1);const at=out.length;
+      if(prev)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
+      emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
+      if(Number.isFinite(s.F))emit('F'+fmtNum(s.F).replace(/\.$/,''));
+      if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
+      const ec=codeOf(res.lines[c.lines.entry]);
+      if(/^G0*0(?![\d.])/.test(ec)&&wordLetters(ec).every(w=>'GXY'.includes(w))&&(ec.match(/G/g)||[]).length===1)copy(c.lines.entry,c.lines.entry,'entrada');
+      else emit('G0X'+fmtNum(c.entryXY[0])+'Y'+fmtNum(c.entryXY[1]));
+      emit('G43G0Z'+fmtNum(det.g43.z)+'H'+s.H+(s.D?'D'+s.D:''));
+      if(Math.abs(c.clearZ-det.g43.z)>EPS)emit('G0Z'+fmtNum(c.clearZ));
+      if(s.coolant===7||s.coolant===8)emit('M'+s.coolant);
+      copy(c.lines.entry+1,c.lines.end,'cavidade');
+      transitions.push({cavity:c.id,from:prev?prev.id:null,lines:[at+1,out.length],
+        text:(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
+          'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'});
+    }
+    prev=c;
+  }
+  copy(det.footer,L-1,'fim');
+  // O original termina sem quebra se a última linha for vazia: preserva.
+  const sep=opt.sep||'\r\n';
+  result.text=out.join(sep);result.map=map;result.role=role;
+  const v=verify(res,det,sel,result);
+  result.verify=v;
+  if(!v.ok)blocked.push(...v.problems);
+  result.ok=!blocked.length;
+  return result;
+}
+
+// ---------- equivalência: interpreta o gerado e compara com o original ----------
+function verify(res,det,sel,gen,opt={}){
+  const r2=C.interpret(gen.text,opt.interpretOptions||{});
+  const problems=[];const p=res.points,q=r2.points;
+  const A=lineSpans(res),B=lineSpans(r2);
+  if(r2.firstUncertainLine!==null)problems.push('O programa gerado tem código não interpretado (linha '+r2.firstUncertainLine+').');
+  const keys=res.modalKeys;const same=(a,b)=>(Number.isNaN(a)&&Number.isNaN(b))||a===b||(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-9);
+  let compared=0,cutPts=0,cutLen=0,mism=0;let hash=2166136261>>>0;const buf=new Float64Array(1),u8=new Uint8Array(buf.buffer);
+  const mix=v=>{buf[0]=v;for(let k=0;k<8;k++){hash^=u8[k];hash=Math.imul(hash,16777619)>>>0}};
+  const note=msg=>{if(mism++<6)problems.push(msg)};
+  for(let g=0;g<gen.map.length;g++){
+    const o=gen.map[g];const roleG=gen.role[g];if(o<0||roleG==='entrada')continue;
+    const a0=A.first[o],a1=A.last[o],b0=B.first[g],b1=B.last[g];
+    if((a0<0)!==(b0<0)||(a0>=0&&a1-a0!==b1-b0)){note('Linha '+(g+1)+' do gerado (linha '+(o+1)+' do original) não produz os mesmos movimentos.');continue}
+    if(roleG!=='fim'){const sa=res.modalAt[o],sb=r2.modalAt[g];if(sa&&sb){for(let k=0;k<keys.length;k++)if(!same(sa[k]??NaN,sb[k]??NaN)){note('Estado modal diferente na linha '+(o+1)+' do original ('+keys[k]+').');break}}}
+    if(a0<0)continue;
+    for(let i=a0,j=b0;i<=a1;i++,j++){
+      compared++;
+      const fields=roleG==='fim'?[[p.z,q.z],[p.kind,q.kind]]:[[p.x,q.x],[p.y,q.y],[p.z,q.z],[p.kind,q.kind],[p.tool,q.tool],[p.feed,q.feed],[p.rpm,q.rpm],[p.comp,q.comp]];
+      if(fields.some(([u,w])=>!same(u[i],w[j]))){note('Movimento diferente na linha '+(o+1)+' do original.');break}
+      if(i===a0&&roleG!=='fim'&&!(same(p.x[i-1],q.x[j-1])&&same(p.y[i-1],q.y[j-1])&&same(p.z[i-1],q.z[j-1]))){note('O movimento da linha '+(o+1)+' começa em outro ponto no gerado.');break}
+      if(CUT(q.kind[j])&&roleG==='cavidade'){cutPts++;cutLen+=Math.hypot(q.x[j]-q.x[j-1],q.y[j]-q.y[j-1],q.z[j]-q.z[j-1]);mix(q.x[j]);mix(q.y[j]);mix(q.z[j])}
+    }
+  }
+  // Corte esperado: exatamente os pontos de corte das cavidades escolhidas no original.
+  let expPts=0,expHash=2166136261>>>0;{let h=expHash;const mixE=v=>{buf[0]=v;for(let k=0;k<8;k++){h^=u8[k];h=Math.imul(h,16777619)>>>0}};
+    for(const c of sel)for(let i=c.points[0];i<=c.points[1];i++)if(CUT(p.kind[i])){expPts++;mixE(p.x[i]);mixE(p.y[i]);mixE(p.z[i])}expHash=h}
+  let totalCut=0;for(let j=1;j<q.x.length;j++)if(CUT(q.kind[j]))totalCut++;
+  if(cutPts!==expPts||hash!==expHash)problems.push('Os cortes do gerado ('+cutPts+' pontos) não são os cortes das cavidades escolhidas no original ('+expPts+' pontos).');
+  if(totalCut!==cutPts)problems.push('O gerado tem '+(totalCut-cutPts)+' movimento(s) de corte fora das cavidades escolhidas.');
+  // Transições: só rápidos em Z de máquina, XY na altura de máquina ou descidas verticais acima do corte mais alto.
+  const zSafe=det.maxCutZ===null?Infinity:det.maxCutZ;
+  for(let j=1;j<q.x.length;j++){
+    const g=q.block[j];if(g<0)continue;if(gen.map[g]>=0&&gen.role[g]!=='entrada')continue;
+    const code=codeOf(r2.lines[g]);
+    if(CUT(q.kind[j])){problems.push('Corte criado pela retomada na linha '+(g+1)+' do gerado.');break}
+    if(hasCode(code,'G',53))continue;
+    if(Number.isNaN(q.z[j])&&Number.isNaN(q.z[j-1]))continue; // XY na altura de máquina
+    const vertical=Number.isFinite(q.x[j])&&same(q.x[j],q.x[j-1])&&same(q.y[j],q.y[j-1]);
+    if(!vertical||!(q.z[j]>=zSafe-EPS)){problems.push('Transição não verificada na linha '+(g+1)+' do gerado: '+r2.lines[g].trim()+'.');break}
+  }
+  return {ok:!problems.length,problems,compared,cutPoints:cutPts,cutLength:cutLen,fingerprint:hash.toString(16).padStart(8,'0'),lines:r2.lines.length,points:q.x.length};
+}
+
+const api={detect,generate,verify,fileName,rangeLabel};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CNCResume=api;
+})(typeof self!=='undefined'?self:globalThis);
+
 /* Simulador CNC · reconstrução geométrica estimada a partir dos percursos interpretados
  * e remoção de material por mapa de alturas (dexel de um intervalo por célula: topo e fundo).
  * Puro: sem DOM. Tudo aqui é ESTIMATIVA derivada do programa; nunca desenho técnico.
@@ -3897,10 +4169,12 @@ self.onmessage=async e=>{
    const text=CNCInterpreter.decodeBytes(new Uint8Array(m.bytes));
    self.postMessage({type:'progress',text:'Interpretando '+m.name+'…'});
    const res=CNCInterpreter.interpret(text,m.options||{});
+   self._cav=CNCResume.detect(res); // cavidades e referências para "Retomar usinagem"
+   self._text=text;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
    const p={};for(const k in res.points)p[k]=res.points[k].slice(); // cópia: o original fica no Worker para a geometria
-   self.postMessage({type:'interp',res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary}},
+   self.postMessage({type:'interp',res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary,resume:self._cav}},
      [p.x.buffer,p.y.buffer,p.z.buffer,p.block.buffer,p.kind.buffer,p.tool.buffer,p.feed.buffer,p.rpm.buffer,p.comp.buffer,modal.buffer]);
    self._last=res;
   }
@@ -3909,6 +4183,12 @@ self.onmessage=async e=>{
    const g=CNCGeometry.infer(self._last,{tools:m.tools});
    const out=Object.assign({},g);delete out.depth;delete out.touch;
    self.postMessage({type:'geom',geom:out},out.islandOwner?[out.islandOwner.buffer]:[]);
+  }
+  if(m.type==='resume'){
+   self.postMessage({type:'progress',text:'Gerando e conferindo o programa…'});
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
+   const g=CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});delete g.map;delete g.role;
+   self.postMessage({type:'resume',result:g});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
@@ -3945,10 +4225,10 @@ const settings={stock:null,zero:{dx:0,dy:0,topZ:0},tools:{},blockSkip:false,user
 async function addFiles(files){
  for(const f of files){const bytes=new Uint8Array(await f.arrayBuffer());await addProgram(f.name,bytes)}
 }
-async function addProgram(name,bytes,origin){
+async function addProgram(name,bytes,origin,extra){
  let sha=null;try{sha=await CNCInterpreter.sha256Hex(bytes)}catch{}
  let entry=programs.find(p=>p.sha&&p.sha===sha);
- if(!entry){entry={name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'};programs.push(entry)}
+ if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});programs.push(entry)}
  refreshProgramSelect(entry);openProgram(entry);
 }
 function refreshProgramSelect(active){
@@ -3959,7 +4239,7 @@ $('programSelect').onchange=e=>openProgram(programs[+e.target.value]);
 function busy(text){$('busy').hidden=!text;if(text)$('busyText').textContent=text}
 function openProgram(entry){
  pause();cur=entry;P.geom=null;busy('Interpretando '+entry.name+'…');$('emptyState').hidden=true;
- settings.userStock=false;settings.tools={};selectedFeature=null;
+ settings.userStock=false;settings.tools={};selectedFeature=null;resetResume();
  const copy=entry.bytes.slice().buffer;
  post({type:'run',bytes:copy,name:entry.name,options:{blockSkip:settings.blockSkip}});
 }
@@ -3974,6 +4254,7 @@ function onWorker(e){
  }
  else if(m.type==='geom'){busy(null);P.geom=m.geom;ready()}
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
+ else if(m.type==='resume'){busy(null);onResume(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
@@ -4003,7 +4284,7 @@ function ready(){
  if(!scene)init3d();
  $('hud').hidden=$('player').hidden=$('side').hidden=$('layers').hidden=$('modes').hidden=$('zoomBar').hidden=false;
  if(matchMedia('(max-width:900px),(max-height:520px)').matches)$('layers').open=false; /* celular: camadas recolhidas */$('main').classList.remove('no-side');
- buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();
+ buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks();
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programTitle').textContent=cur.name+' · '+(cur.sha?'SHA-256 '+cur.sha.slice(0,12):'')+' · '+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
 }
@@ -4126,7 +4407,7 @@ const keyActivate=root=>root.querySelectorAll('[data-id],[data-line].diag').forE
 
 // ---------- abas ----------
 SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>{SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==b.dataset.simTab);if(b.dataset.simTab==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}});
-function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag()}
+function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
  const e=g.extent;let h=`<p class="note"><b>Estimativa a partir dos percursos.</b> Não é desenho técnico: o TAP não define o bruto, o sobremetal nem a peça final.</p>`;
@@ -4258,7 +4539,7 @@ addEventListener('hashchange',route);
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
-window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
+window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState()}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
  // Testes: espera o material alcançar o tempo mostrado; impressão digital do material no Worker.
  view:()=>view?{yaw:view.yaw,pitch:view.pitch,radius:view.radius,tx:view.target.x,ty:view.target.y,tz:view.target.z}:null,
  materialIdle:whenMaterialIdle,materialHash:()=>whenMaterialIdle().then(()=>new Promise(r=>{hashWaiters.push(r);post({type:'mat-hash',gen:M.gen})}))};
@@ -4499,6 +4780,101 @@ function buildAxes(){
  root3d.add(axesGroup);
 }
 
+
+/* Simulador CNC · Retomar usinagem (aba "Retomar"): escolher cavidades, gerar, conferir, simular e exportar.
+ * Fragmento do mesmo escopo de simulador_ui.js e simulador_scene.js (build). A lógica está em cavity_resume.js
+ * e roda no Worker; aqui só a tela e o destaque 3D. Nada é gravado sobre o original nem enviado à rede.
+ */
+const RS={sel:new Set(),anchor:null,result:null};
+let cavityGroup=null;
+function cavities(){return P.res&&P.res.resume?P.res.resume.cavities:[]}
+function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null}
+function resumeState(){return P.res?{cavities:cavities().length,selected:[...RS.sel].sort((a,b)=>a-b),ok:RS.result?RS.result.ok:null,blocked:RS.result?RS.result.blocked.length:null,fileName:RS.result?RS.result.fileName:null,generated:!!(cur&&cur.resume)}:null}
+const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join(', ');
+
+// ---------- 3D: número de cada cavidade e percurso das escolhidas em destaque ----------
+function labelSprite(text,on){
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+ g.fillStyle=on?'#d9480f':'rgba(52,73,94,.82)';g.beginPath();g.arc(48,48,44,0,Math.PI*2);g.fill();
+ g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='bold 46px "Segoe UI",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,48,51);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.renderOrder=6;return s;
+}
+function buildCavityMarks(){
+ disposeObj(cavityGroup);cavityGroup=new THREE.Group();cavityGroup.name='cavidades-retomada';
+ const list=cavities();if(cur&&cur.resume&&!RS.sel.size)RS.sel=new Set(list.map(c=>c.id)); // programa gerado: tudo em destaque
+ if(!P.res||list.length<2&&!(cur&&cur.resume)){root3d.add(cavityGroup);return}
+ const p=P.res.points;const s=settings.stock;const size=Math.max(14,Math.min(40,Math.max(s.w,s.h)*.035));
+ const pos=[];
+ for(const c of list){
+  const on=RS.sel.has(c.id);
+  if(on)for(let i=Math.max(1,c.points[0]);i<=c.points[1];i++){const k=p.kind[i];if(!(k===1||k===2||k===4))continue;
+   if(!(Number.isFinite(p.x[i-1])&&Number.isFinite(p.z[i-1])&&Number.isFinite(p.x[i])&&Number.isFinite(p.z[i])))continue;
+   W(p.x[i-1],p.y[i-1],p.z[i-1],tmp);pos.push(tmp.x,tmp.y,tmp.z);W(p.x[i],p.y[i],p.z[i],tmp);pos.push(tmp.x,tmp.y,tmp.z)}
+  const l=labelSprite(String(cur&&cur.resume&&cur.resume.ids.length===list.length?cur.resume.ids[c.id-1]:c.id),on); // gerado: número da cavidade no originalW(c.center[0],c.center[1],(Number.isFinite(c.zMax)?Math.max(c.zMax,settings.zero.topZ):settings.zero.topZ)+size,l.position);l.scale.set(size,size,1);cavityGroup.add(l);
+ }
+ if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const line=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xe8590c,transparent:true,opacity:.95,depthTest:false}));line.renderOrder=5;line.frustumCulled=false;cavityGroup.add(line)}
+ root3d.add(cavityGroup);draw();
+}
+
+// ---------- aba Retomar ----------
+function setSelection(ids){RS.sel=new Set(ids);RS.result=null;buildCavityMarks();renderResume()}
+function toggleCavity(id,shift){
+ if(shift&&RS.anchor!==null){const a=Math.min(RS.anchor,id),b=Math.max(RS.anchor,id);const s=new Set(RS.sel);for(let k=a;k<=b;k++)s.add(k);RS.anchor=id;setSelection(s);return}
+ const s=new Set(RS.sel);s.has(id)?s.delete(id):s.add(id);RS.anchor=id;setSelection(s);
+}
+function renderResume(){
+ const el=$('resumePanel');if(!el||!P.res)return;const list=cavities();const det=P.res.resume;
+ let h='';
+ if(cur&&cur.resume){
+  const r=cur.resume;
+  h+=`<div class="resume-card ok"><b>Programa gerado</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>${resumeVerifyText(r)}</div>`;
+  h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeExport">Exportar TAP</button><button class="btn" id="sim-resumeBack">Voltar ao original</button></p>`;
+  h+=`<p class="src">Arquivo: <b>${esc(cur.name)}</b>. É este programa, gerado e interpretado de novo, que está na tela.</p>`;
+  h+=resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+ }else if(!list.length){
+  h+='<p class="note">Nenhuma cavidade reconhecida neste programa: não há trechos de corte separados por reposicionamento em rápido.</p>';
+ }else{
+  const ids=[...RS.sel].sort((a,b)=>a-b);
+  h+=`<p class="note">Escolha as cavidades a usinar. Toque liga e desliga<span class="desk">; Shift + clique marca um intervalo</span>.</p>`;
+  h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${c.id}: N${c.n.entry??'—'} a N${c.n.end??'—'}"><b>${c.id}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
+  h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Nenhuma</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${RS.anchor} até a ${list.length}</button>`:''}</p>`;
+  if(ids.length){const f=list[ids[0]-1];h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} · início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</p>`}
+  h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>Gerar programa</button></p>`;
+  const r=RS.result;
+  if(r&&r.ok){
+   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular.</b> ${resumeVerifyText(r)}</div>`;
+   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular programa gerado</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
+   h+=resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+  }else if(r){
+   h+=`<div class="resume-card bad" role="alert"><b>Exportação bloqueada.</b><ul>${r.blocked.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>`+resumeWarningsHtml(r.warnings);
+  }
+  h+=`<details class="resume-table"><summary>Blocos de cada cavidade</summary><table class="mini"><thead><tr><th>Cav.</th><th>Início</th><th>1º corte</th><th>Fim</th><th>Centro X; Y</th><th>Z mín</th></tr></thead><tbody>${list.map(c=>`<tr><td><b>${c.id}</b></td><td>N${c.n.entry??'—'}</td><td>N${c.n.firstCut??'—'}</td><td>N${c.n.end??'—'}</td><td>${fmtN(c.center[0],1)}; ${fmtN(c.center[1],1)}</td><td>${fmtN(c.zMin,3)}</td></tr>`).join('')}</tbody></table>
+   <p class="src">Ordem de execução do programa. Cavidade = trecho de corte entre reposicionamentos em rápido; centro e Z do centro da ferramenta. Faixa de blocos: do reposicionamento até a subida.${det&&det.g43?' Aproximação do programa: G43 Z'+fmtN(det.g43.z,3)+' H'+det.g43.h+' (linha '+(det.g43.line+1)+').':''}${det&&det.home?' Retorno em Z de máquina: '+esc(det.home.text.trim())+'.':''}</p></details>`;
+ }
+ h+=`<p class="src">A validação virtual não substitui a conferência de fixação, offsets, folgas e a execução supervisionada na máquina.</p>`;
+ el.innerHTML=h;
+ el.querySelectorAll('.cav-chip').forEach(b=>b.onclick=e=>toggleCavity(+b.dataset.cav,e.shiftKey));
+ const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
+ on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>setSelection([]));on('cavFrom',()=>setSelection(list.filter(c=>c.id>=RS.anchor).map(c=>c.id)));
+ on('resumeGen',()=>{busy('Gerando e conferindo o programa…');post({type:'resume',ids:[...RS.sel],name:cur.name,sha:cur.sha})});
+ on('resumeSim',simulateResume);on('resumeExport',exportResume);
+ on('resumeBack',()=>{const src=programs.find(p=>p.sha===cur.resume.sourceSha);if(src){refreshProgramSelect(src);openProgram(src)}});
+}
+function resumeVerifyText(r){const v=r.verify;return `Equivalência conferida: o programa gerado foi interpretado de novo e os ${v.cutPoints.toLocaleString('pt-BR')} movimentos de corte (${fmtN(v.cutLength/1000,1)} m) são idênticos aos das cavidades escolhidas no original, com o mesmo estado modal (ferramenta, S, F, G43/H, origem, refrigeração). ${v.lines.toLocaleString('pt-BR')} linhas.`}
+function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="sec">Transições montadas</h3>${t.map(x=>`<p class="src"><b>Antes da cavidade ${x.cavity}</b> (linhas ${x.lines[0]}–${x.lines[1]} do gerado): ${esc(x.text)}</p>`).join('')}`}
+function resumeWarningsHtml(w){return w&&w.length?`<div class="resume-card warn">${w.map(x=>esc(x)).join('<br>')}</div>`:''}
+function onResume(r){RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-selected')!=='true')t.click()}
+function textBytes(text){return bytesFromLines([text],'')}
+async function simulateResume(){
+ const r=RS.result;if(!r||!r.ok)return;const source=cur;
+ await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+'), equivalência conferida',
+  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings}});
+}
+function exportResume(){
+ let bytes,name;if(cur&&cur.resume){bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.ok)return;bytes=textBytes(r.text);name=r.fileName}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 
 })();</script>
 </body></html>

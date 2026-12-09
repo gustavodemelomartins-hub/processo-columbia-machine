@@ -19,6 +19,8 @@ Auditoria e decisões iniciais: [auditoria-2026-12-08.md](auditoria-2026-12-08.m
 | `app/simulador/fanuc_interpreter.js` | Interpretador FANUC (fresamento, 3 eixos), puro, roda no Worker e no Node |
 | `app/simulador/fanuc_macro.js` | Expressões Macro B |
 | `app/simulador/geometry_inference.js` | Reconstrução geométrica (elementos, furos, padrões) e remoção de material (`Dexel`) |
+| `app/simulador/cavity_resume.js` | Retomar usinagem: cavidades, programa só com as escolhidas, conferência de equivalência (puro, Worker e Node) |
+| `app/simulador/resume_ui.js` | Aba **Retomar** e destaque 3D das cavidades |
 | `app/simulador/material_engine.js` | Remoção de material no Worker: varredura sequencial, pontos de retomada, região alterada, impressão digital |
 | `app/simulador/simulador_ui.js`, `simulador_scene.js` | Interface e cena Three.js (fragmentos de um mesmo escopo) |
 | `app/simulador/simulador-view.html`, `simulador.css` | Vista e estilo, injetados no `index.html` por `scripts/build.py` (ids `sim-`, CSS sob `.cnc-sim`, tokens de `design/tokens.json`) |
@@ -69,6 +71,26 @@ Usa os movimentos interpretados, não os comentários do CAM. Os percursos de co
 
 Caso sintético com a geometria informada para o O003 de 07/12/2026 (`tests/fixtures/simulador/sintetico_12_cavidades.nc`, Ø32 R3): 12 cavidades, grade 2 × 6, centros X −275 … 275, Y ±105, passos 110 e 210, envelope 97,30 × 197,30, Z −79,973. Quando o arquivo real chegar, entra como regressão em `data/cnc/recebidos` e no teste.
 
+## Retomar usinagem (aba Retomar)
+
+Para retomar um programa a partir de uma cavidade, ou usinar só algumas, sem desenho, CAM nem cadastro de fixação.
+
+1. Abrir o TAP (ou um programa da OS) e ir à aba **Retomar**. As cavidades aparecem numeradas na ordem de execução, com o bloco N de início; o 3D mostra o número de cada uma e o percurso das escolhidas em laranja.
+2. Escolher: toque liga e desliga uma cavidade; **Todas**, **Nenhuma** e **Da N até a última**; no computador, Shift + clique marca um intervalo.
+3. **Gerar programa**. O programa novo é montado e interpretado de novo; só com a equivalência conferida aparecem **Simular programa gerado** e **Exportar TAP**. Bloqueado, a tela diz por quê e não há botão de exportar.
+4. **Simular programa gerado** abre o próprio TAP gerado no simulador (não é a simulação original com partes escondidas). **Exportar TAP** baixa um arquivo com nome novo (`O003_RETOMADA_C6-12.TAP`, `..._C2_5_9.TAP`); o original nunca é alterado.
+
+Como o programa é montado (`cavity_resume.js`):
+
+- **Cavidade** = trecho de corte entre reposicionamentos em rápido (XY muda); trechos seguidos com envelopes sobrepostos e mesma ferramenta são a mesma cavidade. Faixa de blocos: do reposicionamento até a subida em rápido.
+- **Copiado do original, linha a linha (N incluído)**: cabeçalho até antes da primeira cavidade, os blocos das cavidades escolhidas e o fim do programa. Cavidades seguidas no original (ex.: 6–12) saem como o texto original contínuo.
+- **Entrada numa cavidade que não segue a anterior**: estado modal reconstruído do original naquele ponto (G17/G21/G40/G80/G90/G94/origem, F, S/M3), XY de entrada do original em Z de máquina, descida com o mesmo `G43 Z H D` do próprio programa, a mesma altura de chegada do original e a refrigeração. Entre cavidades não seguidas, sobe antes com o bloco `G53` do próprio programa. Nenhuma altura ou coordenada nova é inventada; números sempre com ponto decimal.
+- **Bloqueia a exportação** quando: há código não interpretado antes ou dentro das cavidades escolhidas ou no fim; desvio de fluxo ou subprograma (M98/GOTO/WHILE); G52/G92/G68/G91/G20; compensação de raio ou ciclo fixo ativo na entrada; troca de ferramenta entre o início e a cavidade; programa sem `G43` com Z, sem retorno `G53` antes da primeira cavidade, altura de chegada abaixo do corte mais alto; fim do programa movendo X/Y; equivalência não conferida.
+- **Equivalência**: o gerado é interpretado pelo mesmo interpretador; cada linha copiada tem de produzir os mesmos pontos (X, Y, Z, tipo, F, S, ferramenta, compensação), começar no mesmo ponto e ter o mesmo estado modal; os pontos de corte têm a mesma impressão digital dos das cavidades escolhidas; fora das linhas copiadas só há rápidos em Z de máquina, XY na altura de máquina ou descidas verticais acima do corte mais alto.
+- **Limites**: ciclos fixos e programas com várias ferramentas entre as cavidades ainda são bloqueados. O material simulado do gerado parte do bruto estimado (não traz as cavidades já usinadas). A validação virtual não substitui a conferência de fixação, offsets, folgas e a execução supervisionada na máquina.
+
+Programas reais: o repositório é público, então o O003 de 07/12/2026 não entra nele. Os testes usam um **programa sintético** com a mesma forma (12 cavidades, cavidade 6 em N11335, `tests/fixtures/simulador/sintetico_retomada.cjs`) e o O003 que já está no repositório (cavidade 6 em N53517; nele N11335 fica dentro da cavidade 2). O caso real roda em `npm run check` quando o arquivo está em `data/cnc/privados/` (ignorada pelo Git) ou em `COLUMBIA_O003_REAL`.
+
 ## Limitações desta versão
 
 - O bruto, quando não informado, é a **menor caixa que contém os cortes**, centrada no zero quando o programa é centrado, com espessura igual à descida máxima. Por isso a mesa ilustrativa aparece logo abaixo dessa espessura.
@@ -77,4 +99,4 @@ Caso sintético com a geometria informada para o O003 de 07/12/2026 (`tests/fixt
 - Tempo: só o de corte (comprimento ÷ F programado). Rápidos sem tempo, porque a velocidade de rápido não está cadastrada. A animação usa 10.000 mm/min nos rápidos só para ter movimento na tela.
 - Ferramenta na tela: Ø do cabeçalho do CAM; comprimento exposto = descida + 10 mm (regra usual de montagem, não medida). Sem Ø, aparece um marcador e as medidas vêm do centro da ferramenta.
 - Mapa de alturas: um intervalo [fundo, topo] por célula. Serve para fresamento vertical de 3 eixos e para tombar a peça (função `flip`, testada), mas não representa rebaixo negativo (ferramenta T). O encadeamento entre programas e o tombamento ainda não estão na tela.
-- Colisão, limites de curso, comparação de programas e retomada ainda não implementados (ver plano).
+- Colisão, limites de curso e comparação de programas ainda não implementados (ver plano). Retomada: ver a seção acima.

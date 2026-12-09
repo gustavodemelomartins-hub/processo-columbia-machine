@@ -10,3 +10,5 @@ __pycache__/
 artifacts/
 outputs/
 graphify-out/
+# Programas reais que não podem ir ao repositório público (ex.: O003 de 07/12/2026 para o teste da retomada)
+data/cnc/privados/

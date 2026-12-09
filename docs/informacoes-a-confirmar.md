@@ -71,5 +71,11 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 23. Cursos X/Y/Z, mesa, cone, velocidade de rápido e distância do nariz do fuso à mesa em `G53 Z0` da Mini Portal.
 24. Valores reais de D para os programas com G41 (O005, O007, O0017, O0019, O0021), ou confirmação de que o CAM já gera o centro da ferramenta.
 25. O que M32 faz na Mini Portal (O001).
-26. Arquivo do O003 de 07/12/2026 (27.014 blocos) para entrar como regressão.
+26. Arquivo do O003 de 07/12/2026 (27.014 blocos) para entrar como regressão. Para a retomada (09/12): colocar em `data/cnc/privados/` na máquina local (fora do Git) ou apontar `COLUMBIA_O003_REAL`; o teste confere 12 cavidades e a cavidade 6 em N11335. Não vai para o repositório público.
+
+## Retomar usinagem (09/12/2026)
+
+27. O repositório no GitHub é público e o site (Pages) carrega o texto dos 21 TAPs da OS 10-713 (`data/cnc/originals`, `data/derived/cnc_payload.b64`). Isso já estava assim antes da retomada. Manter públicos ou tornar o repositório privado / tirar os TAPs do site? Decisão do Gustavo; nada foi mudado.
+28. Transição entre cavidades não seguidas: o gerado sobe com o bloco do próprio programa (`G53G0Z0H0`), vai ao XY de entrada em Z de máquina e desce com o mesmo `G43 ... Z H D` do início do programa, com a refrigeração ligada. Esse padrão é aceito na Mini Portal ou preferem desligar M8 na subida?
+29. Programa gerado começa com comentários de identificação (`(RETOMADA GERADA NO SIMULADOR ...)`) depois do cabeçalho do CAM. O DNC/CIMNET aceita comentários nessa posição e o nome `O003_RETOMADA_C6-12.TAP`?
 
