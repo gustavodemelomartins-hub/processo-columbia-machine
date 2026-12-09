@@ -113,27 +113,34 @@ function fileName(source,ids){
   return base+'_RETOMADA_C'+rangeLabel(ids).join('_')+ext;
 }
 
+// Candidato: montado sempre que o programa pode ser montado (para ver o código e simular).
+// Exportação: só quando nenhuma pendência sobra depois de interpretar o candidato e comparar com o original.
+// hard   = não há candidato (não dá para montar sem inventar);
+// issues = candidato existe, exportação bloqueada; cada uma aponta as linhas do candidato.
 function generate(res,det,ids,opt={}){
-  const blocked=[],warnings=[],transitions=[];
+  const hard=[],issues=[],warnings=[],notes=[];
   const sel=[...new Set(ids.map(Number))].filter(id=>det.cavities[id-1]).sort((a,b)=>a-b).map(id=>det.cavities[id-1]);
-  const result={ok:false,blocked,warnings,transitions,ids:sel.map(c=>c.id),text:null,map:null,fileName:fileName(opt.name,sel.map(c=>c.id))};
-  if(!sel.length){blocked.push('Nenhuma cavidade selecionada.');return result}
-  if(!det.cavities.length){blocked.push('Nenhuma cavidade reconhecida no programa.');return result}
+  const result={ok:false,candidate:false,exportable:false,hard,issues,warnings,notes,blocked:[],transitions:[],ids:sel.map(c=>c.id),text:null,map:null,role:null,exit:null,fileName:fileName(opt.name,sel.map(c=>c.id))};
+  const done=()=>{result.blocked=[...hard,...issues.map(i=>i.msg)];result.ok=result.exportable=result.candidate&&!result.blocked.length;return result};
+  if(!det.cavities.length)hard.push('Nenhuma cavidade reconhecida no programa.');
+  if(!sel.length)hard.push('Nenhuma cavidade selecionada.');
+  if(!det.linear||det.flow.length)hard.push('O programa tem desvio de fluxo ou subprograma (linha '+(det.flow.slice(0,5).join(', ')||'?')+'): a ordem de execução não é linear e o candidato não é montado.');
   const L=res.lines.length,lastSel=sel[sel.length-1];
-  // Bloqueios do programa inteiro.
-  if(!det.linear||det.flow.length)blocked.push('O programa tem desvio de fluxo ou subprograma (linha '+(det.flow.slice(0,5).join(', ')||'?')+'): a ordem de execução não é linear e a retomada não é feita.');
-  const flaggedRelevant=det.flagged.filter(l=>l-1<=lastSel.lines.end||l-1>=det.footer);
-  if(flaggedRelevant.length)blocked.push('Código não interpretado antes ou dentro das cavidades escolhidas, ou no fim do programa (linha '+flaggedRelevant.slice(0,6).join(', ')+'): o estado da máquina não está confirmado.');
-  const shiftRel=det.shifts.filter(l=>l-1<=lastSel.lines.end);
-  if(shiftRel.length)blocked.push('G52, G92, G68, G91 ou G20 no programa (linha '+shiftRel.slice(0,5).join(', ')+'): deslocamento ou modo que a retomada não reconstrói com segurança.');
-  if(det.footerXY.length)blocked.push('O fim do programa move X/Y (linha '+det.footerXY.slice(0,4).join(', ')+'): a saída a partir de outra cavidade não foi verificada.');
-  for(const c of sel)if(c.cycle)blocked.push('Cavidade '+c.id+' usa ciclo fixo: retomada de ciclos ainda não suportada.');
-  // Transições: entrada em cavidade que não segue a anterior no original.
   const jumps=sel.filter((c,i)=>i===0?c.id!==1:c.id!==sel[i-1].id+1);
+  if(jumps.length&&(!det.g43||!Number.isFinite(det.g43.z)))hard.push('O programa não tem um bloco G43 com Z de aproximação: a entrada na cavidade não pode ser montada sem inventar altura.');
+  if(jumps.some((c,i)=>i>0||c!==sel[0])&&!det.home)hard.push('O programa não tem retorno em Z de máquina (G53) antes da primeira cavidade: a transição entre cavidades não seguidas não pode ser montada.');
+  if(hard.length)return done();
+  const origIssues=[]; // {msg, lines:[linhas do original, 0-based]}
+  const flaggedRelevant=det.flagged.filter(l=>l-1<=lastSel.lines.end||l-1>=det.footer);
+  if(flaggedRelevant.length)origIssues.push({msg:'Código não interpretado antes ou dentro das cavidades escolhidas, ou no fim do programa (linha '+flaggedRelevant.slice(0,6).join(', ')+' do original): o estado da máquina não está confirmado.',lines:flaggedRelevant.map(l=>l-1)});
+  const shiftRel=det.shifts.filter(l=>l-1<=lastSel.lines.end||l-1>=det.footer);
+  if(shiftRel.length)origIssues.push({msg:'G52, G92, G68, G91 ou G20 no programa (linha '+shiftRel.slice(0,5).join(', ')+' do original): deslocamento, rotação ou modo que a retomada não reconstrói com segurança.',lines:shiftRel.map(l=>l-1)});
+  for(const c of sel)if(c.cycle)origIssues.push({msg:'Cavidade '+c.id+' usa ciclo fixo: retomada de ciclos ainda não suportada.',lines:[c.lines.firstCut]});
   const toolAtStart=modalObj(res,det.cavities[0].lines.entry-1);
+  const entryWhy=new Map();
   for(const c of jumps){
     const s=modalObj(res,c.lines.entry-1);const why=[];
-    if(!s){why.push('estado modal desconhecido')}
+    if(!s)why.push('estado modal desconhecido');
     else{
       if(s.comp!==40)why.push('compensação de raio G'+s.comp+' ativa na entrada');
       if(s.cycle!==80)why.push('ciclo fixo G'+s.cycle+' ativo na entrada');
@@ -143,105 +150,130 @@ function generate(res,det,ids,opt={}){
     }
     if(c.lines.entry===c.lines.firstCut||c.entryPoint<0)why.push('sem reposicionamento em rápido antes do corte');
     if(!Number.isFinite(c.clearZ))why.push('altura de chegada do original desconhecida');
-    else if(det.maxCutZ!==null&&c.clearZ<det.maxCutZ-EPS)why.push('altura de chegada Z'+fmtNum(c.clearZ)+' abaixo do corte mais alto do programa');
-    if(!det.g43||!Number.isFinite(det.g43.z))why.push('o programa não tem um bloco G43 com Z de aproximação');
-    else if(det.maxCutZ!==null&&det.g43.z<det.maxCutZ-EPS)why.push('altura de aproximação do G43 abaixo do corte mais alto');
-    if(!det.home)why.push('o programa não tem retorno em Z de máquina (G53) antes da primeira cavidade');
+    else if(det.maxCutZ!==null&&c.clearZ<det.maxCutZ-EPS)why.push('altura de chegada Z'+hum(c.clearZ)+' abaixo do corte mais alto do programa');
+    if(det.maxCutZ!==null&&det.g43.z<det.maxCutZ-EPS)why.push('altura de aproximação do G43 abaixo do corte mais alto');
     if(c===sel[0]&&!det.preambleEndsAtHome)why.push('o cabeçalho não termina em Z de máquina');
-    if(why.length)blocked.push('Entrada da cavidade '+c.id+': '+why.join('; ')+'.');
-    // Ações não modais puladas entre a cavidade anterior escolhida e esta.
+    if(why.length)entryWhy.set(c.id,'Entrada da cavidade '+c.id+': '+why.join('; ')+'.');
     const prevSel=sel[sel.indexOf(c)-1];const from=prevSel?prevSel.lines.end+1:det.cavities[0].lines.entry;
     const skipped=[];for(let l=from;l<c.lines.entry;l++){const k=codeOf(res.lines[l]);if(/M0*[01](?![\d.])|G0*4(?![\d.])|M0*19(?![\d.])|M0*6(?![\d.])/.test(k))skipped.push(l+1)}
-    if(skipped.length)warnings.push('Antes da cavidade '+c.id+' há parada, pausa ou troca no original que não foi copiada (linha '+skipped.slice(0,5).join(', ')+').');
+    if(skipped.length)warnings.push('Antes da cavidade '+c.id+' há parada, pausa ou troca no original que não foi copiada (linha '+skipped.slice(0,5).join(', ')+' do original).');
   }
-  if(blocked.length)return result;
 
-  // Montagem.
-  const out=[],map=[],role=[];const copy=(a,b,r)=>{for(let l=a;l<=b;l++){out.push(res.lines[l]);map.push(l);role.push(r)}};const emit=s=>{out.push(s);map.push(-1);role.push('transicao')};
-  const preEnd=det.cavities[0].lines.entry-1;
-  let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
-  copy(0,h-1,'cabecalho');
-  const label=rangeLabel(sel.map(c=>c.id)).join(' ');
-  emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
-  emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
-  emit('(CAVIDADES '+label+' DE '+det.cavities.length+')');
-  emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');
-  copy(h,preEnd,'cabecalho');
-  let prev=null;
-  for(const c of sel){
-    if(prev?c.id===prev.id+1:c.id===1){copy(prev?c.lines.start:c.lines.entry,c.lines.end,'cavidade')}
-    else{
-      const s=modalObj(res,c.lines.entry-1);const at=out.length;
-      if(prev)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
-      emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
-      if(Number.isFinite(s.F))emit('F'+fmtNum(s.F).replace(/\.$/,''));
-      if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
-      const ec=codeOf(res.lines[c.lines.entry]);
-      if(/^G0*0(?![\d.])/.test(ec)&&wordLetters(ec).every(w=>'GXY'.includes(w))&&(ec.match(/G/g)||[]).length===1)copy(c.lines.entry,c.lines.entry,'entrada');
-      else emit('G0X'+fmtNum(c.entryXY[0])+'Y'+fmtNum(c.entryXY[1]));
-      emit('G43G0Z'+fmtNum(det.g43.z)+'H'+s.H+(s.D?'D'+s.D:''));
-      if(Math.abs(c.clearZ-det.g43.z)>EPS)emit('G0Z'+fmtNum(c.clearZ));
-      if(s.coolant===7||s.coolant===8)emit('M'+s.coolant);
-      copy(c.lines.entry+1,c.lines.end,'cavidade');
-      transitions.push({cavity:c.id,from:prev?prev.id:null,lines:[at+1,out.length],
-        text:(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
-          'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'});
+  const endsAtLast=lastSel.id===det.cavities.length;
+  const assemble=exit=>{
+    const out=[],map=[],role=[],transitions=[];
+    const copy=(a,b,r)=>{for(let l=a;l<=b;l++){out.push(res.lines[l]);map.push(l);role.push(r)}};const emit=(s,r='transicao')=>{out.push(s);map.push(-1);role.push(r)};
+    const preEnd=det.cavities[0].lines.entry-1;
+    let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
+    copy(0,h-1,'cabecalho');
+    emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
+    emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
+    emit('(CAVIDADES '+rangeLabel(sel.map(c=>c.id)).join(' ')+' DE '+det.cavities.length+')');
+    emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');
+    copy(h,preEnd,'cabecalho');
+    let prev=null;
+    for(const c of sel){
+      if(prev?c.id===prev.id+1:c.id===1){copy(prev?c.lines.start:c.lines.entry,c.lines.end,'cavidade')}
+      else{
+        const s=modalObj(res,c.lines.entry-1);const at=out.length;
+        if(prev)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
+        emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
+        if(Number.isFinite(s.F))emit('F'+fmtNum(s.F).replace(/\.$/,''));
+        if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
+        const ec=codeOf(res.lines[c.lines.entry]);
+        if(/^G0*0(?![\d.])/.test(ec)&&wordLetters(ec).every(w=>'GXY'.includes(w))&&(ec.match(/G/g)||[]).length===1)copy(c.lines.entry,c.lines.entry,'entrada');
+        else emit('G0X'+fmtNum(c.entryXY[0])+'Y'+fmtNum(c.entryXY[1]));
+        emit('G43G0Z'+fmtNum(det.g43.z)+'H'+s.H+(s.D?'D'+s.D:''));
+        if(Math.abs(c.clearZ-det.g43.z)>EPS)emit('G0Z'+fmtNum(c.clearZ));
+        if(s.coolant===7||s.coolant===8)emit('M'+s.coolant);
+        transitions.push({cavity:c.id,from:prev?prev.id:null,lines:[at+1,out.length],
+          text:(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
+            'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'});
+        copy(c.lines.entry+1,c.lines.end,'cavidade');
+      }
+      prev=c;
     }
-    prev=c;
-  }
-  copy(det.footer,L-1,'fim');
-  // O original termina sem quebra se a última linha for vazia: preserva.
+    const footerAt=out.length;
+    if(exit==='reconstruida'&&det.home)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''),'saida');
+    copy(det.footer,L-1,'fim');
+    return {out,map,role,transitions,footerAt,exit};
+  };
   const sep=opt.sep||'\r\n';
-  result.text=out.join(sep);result.map=map;result.role=role;
-  const v=verify(res,det,sel,result);
-  result.verify=v;
-  if(!v.ok)blocked.push(...v.problems);
-  result.ok=!blocked.length;
-  return result;
+  let A=assemble(endsAtLast?'original':'reconstruida');
+  let v=verify(res,det,sel,Object.assign({text:A.out.join(sep)},A),opt);
+  if(A.exit==='original'&&v.footerDivergence){
+    notes.push('Antes do encerramento o estado difere do original ('+v.footerDivergence.join(', ')+'): o encerramento foi reconstruído com o retorno em Z de máquina do próprio programa.');
+    A=assemble('reconstruida');v=verify(res,det,sel,Object.assign({text:A.out.join(sep)},A),opt);
+  }
+  if(A.exit==='reconstruida'){
+    if(!det.home)issues.push({msg:'Encerramento a partir de outra cavidade: o programa não tem retorno em Z de máquina (G53) para reconstruir a saída.',line:A.footerAt+1});
+    else if(!endsAtLast)notes.push('A seleção termina na cavidade '+lastSel.id+' (o original termina na '+det.cavities.length+'): antes do encerramento original, o programa sobe com o seu próprio bloco '+det.home.text.trim()+'.');
+  }
+  // Pendências do original apontadas nas linhas do candidato.
+  const back=new Map();A.map.forEach((o,g)=>{if(o>=0&&!back.has(o))back.set(o,g+1)});
+  for(const it of origIssues){const g=it.lines.map(l=>back.get(l)).find(Boolean);issues.push({msg:it.msg,line:g||null})}
+  for(const t of A.transitions)if(entryWhy.has(t.cavity))issues.push({msg:entryWhy.get(t.cavity),line:t.lines[0],end:t.lines[1]});
+  issues.push(...v.problems);
+  Object.assign(result,{text:A.out.join(sep),map:A.map,role:A.role,transitions:A.transitions,exit:A.exit,verify:v,candidate:true,footerLine:A.footerAt+1});
+  return done();
 }
 
-// ---------- equivalência: interpreta o gerado e compara com o original ----------
+// ---------- equivalência: interpreta o candidato e compara com o original ----------
+// Pendência = {msg, line} (linha 1-based do candidato).
 function verify(res,det,sel,gen,opt={}){
   const r2=C.interpret(gen.text,opt.interpretOptions||{});
   const problems=[];const p=res.points,q=r2.points;
   const A=lineSpans(res),B=lineSpans(r2);
-  if(r2.firstUncertainLine!==null)problems.push('O programa gerado tem código não interpretado (linha '+r2.firstUncertainLine+').');
+  const exitOriginal=gen.exit!=='reconstruida';
+  if(r2.firstUncertainLine!==null)problems.push({msg:'O candidato tem código não interpretado (linha '+r2.firstUncertainLine+').',line:r2.firstUncertainLine});
   const keys=res.modalKeys;const same=(a,b)=>(Number.isNaN(a)&&Number.isNaN(b))||a===b||(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-9);
+  const skipKey=keys.indexOf('selTool'); // T pré-selecionado sem M6 não muda o movimento; conta só no encerramento
   let compared=0,cutPts=0,cutLen=0,mism=0;let hash=2166136261>>>0;const buf=new Float64Array(1),u8=new Uint8Array(buf.buffer);
   const mix=v=>{buf[0]=v;for(let k=0;k<8;k++){hash^=u8[k];hash=Math.imul(hash,16777619)>>>0}};
-  const note=msg=>{if(mism++<6)problems.push(msg)};
+  const note=(msg,line)=>{if(mism++<6)problems.push({msg,line})};
   for(let g=0;g<gen.map.length;g++){
     const o=gen.map[g];const roleG=gen.role[g];if(o<0||roleG==='entrada')continue;
+    if(roleG==='fim'&&!exitOriginal)continue; // saída reconstruída: conferida pelas regras de transição abaixo
     const a0=A.first[o],a1=A.last[o],b0=B.first[g],b1=B.last[g];
-    if((a0<0)!==(b0<0)||(a0>=0&&a1-a0!==b1-b0)){note('Linha '+(g+1)+' do gerado (linha '+(o+1)+' do original) não produz os mesmos movimentos.');continue}
-    if(roleG!=='fim'){const sa=res.modalAt[o],sb=r2.modalAt[g];if(sa&&sb){for(let k=0;k<keys.length;k++)if(!same(sa[k]??NaN,sb[k]??NaN)){note('Estado modal diferente na linha '+(o+1)+' do original ('+keys[k]+').');break}}}
+    if((a0<0)!==(b0<0)||(a0>=0&&a1-a0!==b1-b0)){note('Linha '+(g+1)+' do candidato (linha '+(o+1)+' do original) não produz os mesmos movimentos.',g+1);continue}
+    const sa=res.modalAt[o],sb=r2.modalAt[g];if(sa&&sb){for(let k=0;k<keys.length;k++)if(k!==skipKey&&!same(sa[k]??NaN,sb[k]??NaN)){note('Estado modal diferente na linha '+(g+1)+' do candidato (linha '+(o+1)+' do original, '+keys[k]+').',g+1);break}}
     if(a0<0)continue;
     for(let i=a0,j=b0;i<=a1;i++,j++){
       compared++;
-      const fields=roleG==='fim'?[[p.z,q.z],[p.kind,q.kind]]:[[p.x,q.x],[p.y,q.y],[p.z,q.z],[p.kind,q.kind],[p.tool,q.tool],[p.feed,q.feed],[p.rpm,q.rpm],[p.comp,q.comp]];
-      if(fields.some(([u,w])=>!same(u[i],w[j]))){note('Movimento diferente na linha '+(o+1)+' do original.');break}
-      if(i===a0&&roleG!=='fim'&&!(same(p.x[i-1],q.x[j-1])&&same(p.y[i-1],q.y[j-1])&&same(p.z[i-1],q.z[j-1]))){note('O movimento da linha '+(o+1)+' começa em outro ponto no gerado.');break}
+      const fields=[[p.x,q.x],[p.y,q.y],[p.z,q.z],[p.kind,q.kind],[p.tool,q.tool],[p.feed,q.feed],[p.rpm,q.rpm],[p.comp,q.comp]];
+      if(fields.some(([u,w])=>!same(u[i],w[j]))){note('Movimento diferente na linha '+(g+1)+' do candidato (linha '+(o+1)+' do original).',g+1);break}
+      if(i===a0&&!(same(p.x[i-1],q.x[j-1])&&same(p.y[i-1],q.y[j-1])&&same(p.z[i-1],q.z[j-1]))){note('O movimento da linha '+(g+1)+' do candidato começa em outro ponto que no original (linha '+(o+1)+').',g+1);break}
       if(CUT(q.kind[j])&&roleG==='cavidade'){cutPts++;cutLen+=Math.hypot(q.x[j]-q.x[j-1],q.y[j]-q.y[j-1],q.z[j]-q.z[j-1]);mix(q.x[j]);mix(q.y[j]);mix(q.z[j])}
     }
   }
-  // Corte esperado: exatamente os pontos de corte das cavidades escolhidas no original.
+  // Encerramento original só vale se estado e posição antes dele forem os do original.
+  let footerDivergence=null;
+  if(exitOriginal&&gen.footerAt!==undefined&&gen.footerAt>0){
+    const mo=modalObj(res,det.footer-1),mg=modalObj(r2,gen.footerAt-1);const diff=[];
+    if(mo&&mg)for(const k of keys)if(!same(mo[k]??NaN,mg[k]??NaN))diff.push(k);
+    const lo=(()=>{for(let l=det.footer-1;l>=0;l--)if(A.last[l]>=0)return A.last[l];return -1})(),lg=(()=>{for(let l=gen.footerAt-1;l>=0;l--)if(B.last[l]>=0)return B.last[l];return -1})();
+    if(lo>=0&&lg>=0&&!(same(p.x[lo],q.x[lg])&&same(p.y[lo],q.y[lg])&&same(p.z[lo],q.z[lg])))diff.push('posição');
+    if(diff.length)footerDivergence=diff;
+  }
   let expPts=0,expHash=2166136261>>>0;{let h=expHash;const mixE=v=>{buf[0]=v;for(let k=0;k<8;k++){h^=u8[k];h=Math.imul(h,16777619)>>>0}};
     for(const c of sel)for(let i=c.points[0];i<=c.points[1];i++)if(CUT(p.kind[i])){expPts++;mixE(p.x[i]);mixE(p.y[i]);mixE(p.z[i])}expHash=h}
   let totalCut=0;for(let j=1;j<q.x.length;j++)if(CUT(q.kind[j]))totalCut++;
-  if(cutPts!==expPts||hash!==expHash)problems.push('Os cortes do gerado ('+cutPts+' pontos) não são os cortes das cavidades escolhidas no original ('+expPts+' pontos).');
-  if(totalCut!==cutPts)problems.push('O gerado tem '+(totalCut-cutPts)+' movimento(s) de corte fora das cavidades escolhidas.');
-  // Transições: só rápidos em Z de máquina, XY na altura de máquina ou descidas verticais acima do corte mais alto.
+  if(cutPts!==expPts||hash!==expHash)problems.push({msg:'Os cortes do candidato ('+cutPts+' pontos) não são os cortes das cavidades escolhidas no original ('+expPts+' pontos).',line:null});
+  // Fora das linhas copiadas e conferidas: só rápidos em Z de máquina, XY na altura de máquina ou descidas/subidas verticais acima do corte mais alto.
   const zSafe=det.maxCutZ===null?Infinity:det.maxCutZ;
   for(let j=1;j<q.x.length;j++){
-    const g=q.block[j];if(g<0)continue;if(gen.map[g]>=0&&gen.role[g]!=='entrada')continue;
-    const code=codeOf(r2.lines[g]);
-    if(CUT(q.kind[j])){problems.push('Corte criado pela retomada na linha '+(g+1)+' do gerado.');break}
-    if(hasCode(code,'G',53))continue;
+    const g=q.block[j];if(g<0)continue;const roleG=gen.role[g];
+    const checked=gen.map[g]<0||roleG==='entrada'||(roleG==='fim'&&!exitOriginal);
+    if(!checked){if(CUT(q.kind[j])&&roleG!=='cavidade'&&!(roleG==='fim'&&exitOriginal)){problems.push({msg:'Corte fora das cavidades na linha '+(g+1)+' do candidato.',line:g+1});break}continue}
+    const where=roleG==='fim'?'Encerramento':'Transição';
+    if(CUT(q.kind[j])){problems.push({msg:where+': corte criado fora das cavidades na linha '+(g+1)+' do candidato: '+r2.lines[g].trim()+'.',line:g+1});break}
+    if(hasCode(codeOf(r2.lines[g]),'G',53))continue;
     if(Number.isNaN(q.z[j])&&Number.isNaN(q.z[j-1]))continue; // XY na altura de máquina
     const vertical=Number.isFinite(q.x[j])&&same(q.x[j],q.x[j-1])&&same(q.y[j],q.y[j-1]);
-    if(!vertical||!(q.z[j]>=zSafe-EPS)){problems.push('Transição não verificada na linha '+(g+1)+' do gerado: '+r2.lines[g].trim()+'.');break}
+    if(!vertical){problems.push({msg:where+': movimento lateral sem retração verificável na linha '+(g+1)+' do candidato: '+r2.lines[g].trim()+'.',line:g+1});break}
+    if(!(q.z[j]>=zSafe-EPS)){problems.push({msg:where+': altura Z'+hum(q.z[j])+' abaixo do corte mais alto na linha '+(g+1)+' do candidato: '+r2.lines[g].trim()+'.',line:g+1});break}
   }
-  return {ok:!problems.length,problems,compared,cutPoints:cutPts,cutLength:cutLen,fingerprint:hash.toString(16).padStart(8,'0'),lines:r2.lines.length,points:q.x.length};
+  return {ok:!problems.length,problems,footerDivergence,compared,cutPoints:cutPts,cutLength:cutLen,fingerprint:hash.toString(16).padStart(8,'0'),lines:r2.lines.length,points:q.x.length};
 }
 
 const api={detect,generate,verify,fileName,rangeLabel};

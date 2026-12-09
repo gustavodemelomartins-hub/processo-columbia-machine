@@ -247,7 +247,7 @@ function renderCode(){
  const key=a+'|'+b+'|'+curLine+'|'+(selRange||'')+'|'+P.res.lines.length;if(key===codeRange)return;codeRange=key;
  for(let i=a,r=0;i<b;i++,r++){
   let n=codeRows[r];if(!n){n=document.createElement('div');n.append(document.createElement('span'),document.createElement('span'));n.firstChild.className='ln';c.append(n);codeRows.push(n)}
-  const txt=lines[i];let cls='code-row';if(i===curLine)cls+=' cur';if(P.res.flagged[i])cls+=' bad';if(/^\s*\(/.test(txt))cls+=' cmt';if(selRange&&i+1>=selRange[0]&&i+1<=selRange[1])cls+=' sel';
+  const txt=lines[i];let cls='code-row';if(i===curLine)cls+=' cur';if(P.res.flagged[i]||(cur&&cur.resume&&cur.resume.issueLines.has(i+1)))cls+=' bad';if(/^\s*\(/.test(txt))cls+=' cmt';if(selRange&&i+1>=selRange[0]&&i+1<=selRange[1])cls+=' sel';
   if(n.dataset.line!==String(i)){n.dataset.line=i;n.style.top=i*ROW+'px';n.firstChild.textContent=i+1;n.lastChild.textContent=txt}
   n.className=cls;n.hidden=false;
  }

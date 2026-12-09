@@ -140,6 +140,7 @@
 .cnc-sim .resume-card.warn{border-left-color:var(--status-waiting)}
 .cnc-sim .resume-card ul{margin:4px 0 0;padding-left:18px}
 .cnc-sim .resume-table{margin:10px 0}
+.cnc-sim .btn-link{border:0;background:none;padding:0 2px;min-height:0;color:var(--columbia-blue);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}
 .cnc-sim .resume-table summary{cursor:pointer;font-weight:600;color:var(--columbia-heading);padding:4px 0}
 @media (pointer:coarse){.cnc-sim .desk{display:none}}
 

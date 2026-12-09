@@ -6,7 +6,7 @@ const RS={sel:new Set(),anchor:null,result:null};
 let cavityGroup=null;
 function cavities(){return P.res&&P.res.resume?P.res.resume.cavities:[]}
 function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null}
-function resumeState(){return P.res?{cavities:cavities().length,selected:[...RS.sel].sort((a,b)=>a-b),ok:RS.result?RS.result.ok:null,blocked:RS.result?RS.result.blocked.length:null,fileName:RS.result?RS.result.fileName:null,generated:!!(cur&&cur.resume)}:null}
+function resumeState(){const r=RS.result;return P.res?{cavities:cavities().length,selected:[...RS.sel].sort((a,b)=>a-b),ok:r?r.ok:null,candidate:r?r.candidate:null,exportable:r?r.exportable:null,blocked:r?r.blocked.length:null,exit:r?r.exit:null,fileName:r?r.fileName:null,generated:!!(cur&&cur.resume),generatedExportable:cur&&cur.resume?cur.resume.exportable:null}:null}
 const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join(', ');
 
 // ---------- 3D: número de cada cavidade e percurso das escolhidas em destaque ----------
@@ -45,10 +45,11 @@ function renderResume(){
  let h='';
  if(cur&&cur.resume){
   const r=cur.resume;
-  h+=`<div class="resume-card ok"><b>Programa gerado</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>${resumeVerifyText(r)}</div>`;
-  h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeExport">Exportar TAP</button><button class="btn" id="sim-resumeBack">Voltar ao original</button></p>`;
+  h+=r.exportable?`<div class="resume-card ok" role="status"><b>Programa gerado e conferido</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>${resumeVerifyText(r)}</div>`
+   :`<div class="resume-card bad" role="alert"><b>Candidato para análise: exportação bloqueada.</b> Gerado a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}. As linhas com problema estão marcadas no código.${resumeIssuesHtml(r.issues)}</div>`;
+  h+=`<p class="resume-actions">${r.exportable?'<button class="btn btn-primary" id="sim-resumeExport">Exportar TAP</button>':''}<button class="btn" id="sim-resumeCode">Ver código</button><button class="btn" id="sim-resumeBack">Voltar ao original</button></p>`;
   h+=`<p class="src">Arquivo: <b>${esc(cur.name)}</b>. É este programa, gerado e interpretado de novo, que está na tela.</p>`;
-  h+=resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+  h+=resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
  }else if(!list.length){
   h+='<p class="note">Nenhuma cavidade reconhecida neste programa: não há trechos de corte separados por reposicionamento em rápido.</p>';
  }else{
@@ -59,12 +60,15 @@ function renderResume(){
   if(ids.length){const f=list[ids[0]-1];h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} · início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</p>`}
   h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>Gerar programa</button></p>`;
   const r=RS.result;
-  if(r&&r.ok){
-   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular.</b> ${resumeVerifyText(r)}</div>`;
-   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular programa gerado</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
-   h+=resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+  if(r&&r.exportable){
+   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular e exportar.</b> ${resumeVerifyText(r)}</div>`;
+   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular e ver código</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
+   h+=resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+  }else if(r&&r.candidate){
+   h+=`<div class="resume-card bad" role="alert"><b>Candidato gerado, exportação bloqueada.</b> Dá para simular e ver o código; o problema fica marcado.${resumeIssuesHtml(r.issues)}</div>`;
+   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular e ver código</button></p>`+resumeNotesHtml(r)+resumeWarningsHtml(r.warnings);
   }else if(r){
-   h+=`<div class="resume-card bad" role="alert"><b>Exportação bloqueada.</b><ul>${r.blocked.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>`+resumeWarningsHtml(r.warnings);
+   h+=`<div class="resume-card bad" role="alert"><b>Não foi possível montar o programa.</b><ul>${r.hard.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>`;
   }
   h+=`<details class="resume-table"><summary>Blocos de cada cavidade</summary><table class="mini"><thead><tr><th>Cav.</th><th>Início</th><th>1º corte</th><th>Fim</th><th>Centro X; Y</th><th>Z mín</th></tr></thead><tbody>${list.map(c=>`<tr><td><b>${c.id}</b></td><td>N${c.n.entry??'—'}</td><td>N${c.n.firstCut??'—'}</td><td>N${c.n.end??'—'}</td><td>${fmtN(c.center[0],1)}; ${fmtN(c.center[1],1)}</td><td>${fmtN(c.zMin,3)}</td></tr>`).join('')}</tbody></table>
    <p class="src">Ordem de execução do programa. Cavidade = trecho de corte entre reposicionamentos em rápido; centro e Z do centro da ferramenta. Faixa de blocos: do reposicionamento até a subida.${det&&det.g43?' Aproximação do programa: G43 Z'+fmtN(det.g43.z,3)+' H'+det.g43.h+' (linha '+(det.g43.line+1)+').':''}${det&&det.home?' Retorno em Z de máquina: '+esc(det.home.text.trim())+'.':''}</p></details>`;
@@ -75,20 +79,24 @@ function renderResume(){
  const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
  on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>setSelection([]));on('cavFrom',()=>setSelection(list.filter(c=>c.id>=RS.anchor).map(c=>c.id)));
  on('resumeGen',()=>{busy('Gerando e conferindo o programa…');post({type:'resume',ids:[...RS.sel],name:cur.name,sha:cur.sha})});
- on('resumeSim',simulateResume);on('resumeExport',exportResume);
+ on('resumeSim',simulateResume);on('resumeExport',exportResume);on('resumeCode',()=>SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click());
+ el.querySelectorAll('[data-issue-line]').forEach(n=>n.onclick=()=>{const l=+n.dataset.issueLine;gotoLine(l-1);SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click()});
  on('resumeBack',()=>{const src=programs.find(p=>p.sha===cur.resume.sourceSha);if(src){refreshProgramSelect(src);openProgram(src)}});
 }
 function resumeVerifyText(r){const v=r.verify;return `Equivalência conferida: o programa gerado foi interpretado de novo e os ${v.cutPoints.toLocaleString('pt-BR')} movimentos de corte (${fmtN(v.cutLength/1000,1)} m) são idênticos aos das cavidades escolhidas no original, com o mesmo estado modal (ferramenta, S, F, G43/H, origem, refrigeração). ${v.lines.toLocaleString('pt-BR')} linhas.`}
 function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="sec">Transições montadas</h3>${t.map(x=>`<p class="src"><b>Antes da cavidade ${x.cavity}</b> (linhas ${x.lines[0]}–${x.lines[1]} do gerado): ${esc(x.text)}</p>`).join('')}`}
+function resumeIssuesHtml(list){return `<ul>${(list||[]).map(i=>`<li>${esc(i.msg)}${i.line&&cur&&cur.resume?` <button class="btn btn-link" data-issue-line="${i.line}">ver linha ${i.line}</button>`:i.line?` <small>(linha ${i.line} do candidato)</small>`:''}</li>`).join('')}</ul>`}
+function resumeNotesHtml(r){const n=[...(r.notes||[])];n.unshift(r.exit==='original'?'Encerramento: o do programa original, copiado como está (estado e posição antes dele conferidos).':'Encerramento: reconstruído; sobe com o retorno em Z de máquina do próprio programa e segue o encerramento original (conferido: sem movimento lateral fora da altura de máquina).');return `<h3 class="sec">Saída do programa</h3>${n.map(x=>`<p class="src">${esc(x)}</p>`).join('')}`}
 function resumeWarningsHtml(w){return w&&w.length?`<div class="resume-card warn">${w.map(x=>esc(x)).join('<br>')}</div>`:''}
 function onResume(r){RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-selected')!=='true')t.click()}
 function textBytes(text){return bytesFromLines([text],'')}
 async function simulateResume(){
- const r=RS.result;if(!r||!r.ok)return;const source=cur;
- await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+'), equivalência conferida',
-  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings}});
+ const r=RS.result;if(!r||!r.candidate)return;const source=cur;
+ await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+'), '+(r.exportable?'equivalência conferida':'candidato para análise, exportação bloqueada'),
+  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))}});
+ SIM.querySelector('.sim-tabs button[data-sim-tab='+(r.exportable?'code':'resume')+']').click(); // código completo à vista; com pendência, a lista que aponta as linhas
 }
 function exportResume(){
- let bytes,name;if(cur&&cur.resume){bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.ok)return;bytes=textBytes(r.text);name=r.fileName}
+ let bytes,name;if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }

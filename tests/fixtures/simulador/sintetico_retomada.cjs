@@ -1,11 +1,13 @@
 // Programa SINTÉTICO para a retomada por cavidade (não é programa real; pode ficar no repositório público).
 // Imita a forma informada para o O003 de 07/12/2026: T3 Ø32 R3, S2000 F4800, G54, 12 cavidades em grade 2 × 6
 // (centros X ±55/±165/±275, Y ±105), envelope de cada cavidade 97,30 × 197,30 e Z mín −79,973.
-// A contagem de blocos foi escolhida para a cavidade 6 começar em N11335, como no caso real pedido.
+// A contagem de blocos foi escolhida para a cavidade 6 começar em N11335 e a 8 em N16003, como no caso real relatado.
 // Percurso: anel retangular descendo em rampa (centro da ferramenta 65,3 × 165,3).
-function sinteticoRetomada(){
+// opt.footer: 'padrao' (M9, M05, G53 Z, M30), 'xyDepois' (G0 X0 Y0 depois do G53 Z), 'xyAntes' (G0 X0 Y0 ainda em Z10,
+// antes do G53 Z) ou 'lateral' (G0 X0 Y0 Z50 descendo em diagonal depois do G53 Z: saída sem retração verificável).
+function sinteticoRetomada(opt={}){
  const centers=[];for(const x of [-275,-165,-55,55,165,275]){const ys=centers.length%4===0?[-105,105]:[105,-105];for(const y of ys)centers.push([x,y])}
- const cuts=[2264,2260,2260,2260,2260,2236,2236,2236,2236,2236,2236,2239];
+ const cuts=[2264,2260,2260,2260,2260,2331,2331,2199,2199,2199,2198,2198];
  const out=['%','N1(O003 SINTETICO)','N2(PROGRAMA DE TESTE - NAO USINAR)','(TOOL NUMBER|TOOL NAME|TOOL DIAMETER|TOOL TIP RADIUS)','(3|3-ALTO AVANCO D32MM|32.|3)'];
  let n=3;const b=s=>out.push('N'+(n++)+s);
  b('G53G0Z0H0');b('G17G21G40G80G90');b('#1=3(NUMERO FERRAMENTA)');b('T#1');b('M6');b('G53G0Z0H0');b('S2000M3');b('(PERCURSO - CAVIDADES)');b('G54');n=14;
@@ -23,7 +25,11 @@ function sinteticoRetomada(){
   }
   b('G0Z10.');
  });
- b('M9');b('M05');b('G53G0Z0H0');b('M30');out.push('%');
+ const footer=opt.footer||'padrao';
+ if(footer==='xyAntes')b('G0X0.Y0.');
+ b('M9');b('M05');b('G53G0Z0H0');
+ if(footer==='xyDepois')b('G0X0.Y0.');if(footer==='lateral')b('G0X0.Y0.Z50.');
+ b('M30');out.push('%');
  return out.join('\r\n');
 }
 module.exports={sinteticoRetomada};
