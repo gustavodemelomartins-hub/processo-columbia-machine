@@ -232,7 +232,7 @@ function renderStagePanel(){
  // Programs run in the fixed order 1 → 8: a later stage only starts after the earlier ones are concluded.
  const order=processOperations.filter(o=>o.status!=='pending').flatMap(o=>o.phases);
  const blockedBy=t.started||t.completed?undefined:order.slice(0,order.indexOf(id)).find(pid=>!state.operator[String(pid)]?.completed);
- const action=t.completed?['next','Ir para próxima etapa']:t.started?['complete','Concluir operação']:blockedBy!==undefined?['pending','Ir para a etapa pendente']:['start','Iniciar operação'];
+ const action=t.completed?(jQualityAction(id)||['next','Ir para próxima etapa']):t.started?['complete','Concluir operação']:blockedBy!==undefined?['pending','Ir para a etapa pendente']:['start','Iniciar operação'];
  let metrics=jMetric('Programa','<b class="sp-program">'+esc(file||'—')+'</b>')+jMetric(tools.includes('<br>')?'Ferramentas':'Ferramenta',tools||'—');
  if(face){
   const stockField=faceB&&stock.valid?'<span class="sp-value">'+jMm(stockValue)+'</span>':'<span class="sp-input"><input type="number" min="0" step="0.05" inputmode="decimal" data-face-stock="'+id+'" value="'+esc(stockValue??'')+'" placeholder="Informar" aria-label="Sobremetal desta face em milímetros"><span>mm</span></span>';
@@ -245,14 +245,16 @@ function renderStagePanel(){
  if(!host.querySelector('.sp-head'))host.innerHTML='<div class="sp-head"></div><dl class="sp-metrics"></dl>';
  const head=host.querySelector('.sp-head'),dl=host.querySelector('.sp-metrics');dl.dataset.face=face;
  jSetHTML(head,'<div class="sp-title"><span class="sp-eyebrow">'+jOrdinal(s.op.id)+' · etapa '+s.index+' de '+s.total+'</span><h2>'+esc(phases[id].title)+'</h2>'+(cfg?.intent?.objective?'<p>'+esc(cfg.intent.objective)+'</p>':'')+'</div>'+
-   '<div class="sp-action"><span class="sp-status-line"><span class="sp-status" id="stageStatus" data-status="'+(t.completed?'done':t.started?'running':'idle')+'">'+esc(jStatusText(t))+'</span>'+(t.completed?' · <button type="button" class="ds-link" id="stageReopen">Reabrir</button>':'')+'</span><button type="button" class="ds-btn" data-variant="primary" id="stageAction" data-action="'+action[0]+'">'+action[1]+'</button></div>');
+   '<div class="sp-action"><span class="sp-status-line"><span class="sp-status" id="stageStatus" data-status="'+(t.completed?'done':t.started?'running':'idle')+'">'+esc(jStatusText(t))+'</span>'+(jQualityStatus(id)?' <span class="sp-status qi-status" data-q="'+jQualityStatus(id).state+'">'+esc(jQualityStatus(id).label)+'</span>':'')+(t.completed?' · <button type="button" class="ds-link" id="stageReopen">Reabrir</button>':'')+'</span><button type="button" class="ds-btn" data-variant="primary" id="stageAction" data-action="'+action[0]+'">'+action[1]+'</button></div>');
  jKeepFocus(dl,()=>jSetHTML(dl,metrics));
  renderQuickInsert(host);
+ renderStageInspection(host);
  $('stageAction').onclick=()=>{
   const a=$('stageAction').dataset.action;
   if(a==='start')$('startStageExecution').click();
   else if(a==='complete')jSetComplete(id,true);
   else if(a==='pending'){selectPhase(blockedBy);journeyRender();}
+  else if(a==='inspect'||a==='release'){const n=host.querySelector(a==='release'?'#qiRelBy':'.sp-inspection [data-qi]');host.querySelector('.sp-inspection')?.scrollIntoView({behavior:'smooth',block:'start'});if(n)n.focus({preventScroll:true});}
   else jGoNextFrom('stage');
  };
  if($('stageReopen'))$('stageReopen').onclick=()=>jSetComplete(id,false);
@@ -367,7 +369,8 @@ function renderPassport(){
  '<table class="ds-table passport-stages"><thead><tr><th scope="col">Etapa</th><th scope="col">Programa</th><th scope="col">Início</th><th scope="col">Conclusão</th><th scope="col">Duração registrada</th></tr></thead><tbody>'+
   pass.stages.map(s=>'<tr data-status="'+(s.completed?'done':s.started?'running':'waiting')+'"><td>'+s.operation+'ª · '+esc(stageLabels[s.phase])+'</td><td>'+esc(s.program||'—')+'</td><td>'+esc(s.startedAt?J.formatClock(s.startedAt):'—')+'</td><td>'+esc(s.completedAt?J.formatClock(s.completedAt):'—')+'</td><td>'+esc(s.elapsedMs===null?'—':J.formatDuration(s.elapsedMs))+'</td></tr>').join('')+
  '</tbody></table>';
- $('exportPassport').onclick=()=>{const blob=new Blob([JSON.stringify(J.passport(OPERATOR_CONFIG,state.journey,state.operator,DATA),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Registro_'+OPERATOR_CONFIG.part.order.replaceAll(' ','')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+ renderQualityHistory();
+ $('exportPassport').onclick=()=>{const blob=new Blob([JSON.stringify({...J.passport(OPERATOR_CONFIG,state.journey,state.operator,DATA),qualidadeDemonstracao:qualityHistory()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Registro_'+OPERATOR_CONFIG.part.order.replaceAll(' ','')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 }
 
 /* ---------- Orchestration ---------- */

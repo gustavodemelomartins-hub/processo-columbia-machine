@@ -2,38 +2,69 @@
  * Fragmento do mesmo escopo de simulador_ui.js e simulador_scene.js (build). A lógica está em cavity_resume.js
  * e roda no Worker; aqui só a tela e o destaque 3D. Nada é gravado sobre o original nem enviado à rede.
  */
-const RS={sel:new Set(),anchor:null,result:null};
+const RS={sel:new Set(),anchor:null,result:null,done:new Set(),confirmDone:false};
 let cavityGroup=null;
-function cavities(){return P.res&&P.res.resume?P.res.resume.cavities:[]}
-function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null}
+function cavities(){return P.res&&P.phys?P.phys:[]} // cavidades físicas (sim_panels.js: prepareCavities)
+function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null;RS.done=new Set();RS.confirmDone=false}
 function resumeState(){const r=RS.result;return P.res?{cavities:cavities().length,selected:[...RS.sel].sort((a,b)=>a-b),ok:r?r.ok:null,candidate:r?r.candidate:null,exportable:r?r.exportable:null,blocked:r?r.blocked.length:null,exit:r?r.exit:null,fileName:r?r.fileName:null,generated:!!(cur&&cur.resume),generatedExportable:cur&&cur.resume?cur.resume.exportable:null}:null}
 const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join(', ');
 
-// ---------- 3D: número de cada cavidade e percurso das escolhidas em destaque ----------
-function labelSprite(text,on){
- const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
- g.fillStyle=on?'#d9480f':'rgba(52,73,94,.82)';g.beginPath();g.arc(48,48,44,0,Math.PI*2);g.fill();
- g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='bold 46px "Segoe UI",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,48,51);
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+// ---------- 3D: número discreto de cada cavidade, contorno pelo estado e percurso das escolhidas ----------
+const CAV_STYLE={base:{fill:'#ffffff',ring:'#0066b3',text:'#0a3250'},sel:{fill:'#0066b3',ring:'#ffffff',text:'#ffffff'},done:{fill:'#5b6b78',ring:'#ffffff',text:'#ffffff'},sim:{fill:'#d6e7f7',ring:'#0066b3',text:'#004f8c'},
+ pilot:{fill:'#ffffff',ring:'#c77700',text:'#8a5200'},wait:{fill:'#eef2f5',ring:'#9aa8b3',text:'#5b6b78'},stop:{fill:'#ffffff',ring:'#c77700',text:'#0a3250'},off:{fill:'#f3f5f7',ring:'#b8c3cc',text:'#8796a1'}};
+const OUTLINE={sel:0x0066b3,done:0x5b6b78,pilot:0xc77700,wait:0x9aa8b3,off:0xb8c3cc,base:0x7fa7cf,sim:0x0066b3,stop:0xc77700};
+const spriteCache=new Map();
+function labelSprite(text,style){
+ const st=CAV_STYLE[style]||CAV_STYLE.base;const key=text+'|'+style;let t=spriteCache.get(key);
+ if(!t){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+  g.fillStyle=st.fill;g.beginPath();g.arc(48,48,40,0,Math.PI*2);g.fill();g.lineWidth=style==='pilot'||style==='stop'?9:5;g.strokeStyle=st.ring;g.stroke();
+  g.fillStyle=st.text;g.font='600 42px "Segoe UI",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,48,51);
+  t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;spriteCache.set(key,t)}
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.renderOrder=6;return s;
 }
-function buildCavityMarks(){
- disposeObj(cavityGroup);cavityGroup=new THREE.Group();cavityGroup.name='cavidades-retomada';
- const list=cavities();if(cur&&cur.resume&&!RS.sel.size)RS.sel=new Set(list.map(c=>c.id)); // programa gerado: tudo em destaque
- if(!P.res||list.length<2&&!(cur&&cur.resume)){root3d.add(cavityGroup);return}
- const p=P.res.points;const s=settings.stock;const size=Math.max(14,Math.min(40,Math.max(s.w,s.h)*.035));
- const pos=[];
- for(const c of list){
-  const on=RS.sel.has(c.id);
-  if(on)for(let i=Math.max(1,c.points[0]);i<=c.points[1];i++){const k=p.kind[i];if(!(k===1||k===2||k===4))continue;
-   if(!(Number.isFinite(p.x[i-1])&&Number.isFinite(p.z[i-1])&&Number.isFinite(p.x[i])&&Number.isFinite(p.z[i])))continue;
-   W(p.x[i-1],p.y[i-1],p.z[i-1],tmp);pos.push(tmp.x,tmp.y,tmp.z);W(p.x[i],p.y[i],p.z[i],tmp);pos.push(tmp.x,tmp.y,tmp.z)}
-  const l=labelSprite(String(cur&&cur.resume&&cur.resume.ids.length===list.length?cur.resume.ids[c.id-1]:c.id),on); // gerado: número da cavidade no originalW(c.center[0],c.center[1],(Number.isFinite(c.zMax)?Math.max(c.zMax,settings.zero.topZ):settings.zero.topZ)+size,l.position);l.scale.set(size,size,1);cavityGroup.add(l);
+// Estado visual de cada cavidade (numeração do programa original) conforme a aba ativa.
+function cavityStyles(){
+ const geo=P.cavGeo||[];const st=new Map();const tab=activeTab;const exec=P.execIds; // derivado: cavidades executadas nesta simulação
+ for(const c of geo){
+  let s;
+  if(exec&&!exec.has(c.id))s='off';
+  else if(tab==='resume'&&!(cur&&cur.resume)){s=RS.sel.has(c.id)?'sel':RS.done.has(c.id)?'done':'base'}
+  else if(tab==='stops'){s=planStopAfter(c.id)?'stop':'base'}
+  else if(tab==='calib'&&calibActive()){s=calibPilot()===c.id?'pilot':calibReleased()?'sim':'wait'}
+  else if(exec){s=simDoneIds().has(c.id)?'sim':'sel'}
+  else s=simDoneIds().has(c.id)?'sim':'base';
+  st.set(c.id,s);
  }
- if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const line=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xe8590c,transparent:true,opacity:.95,depthTest:false}));line.renderOrder=5;line.frustumCulled=false;cavityGroup.add(line)}
- root3d.add(cavityGroup);draw();
+ return st;
 }
-
+let cavStyleKey='';
+function buildCavityMarks(force){
+ const list=cavities();if(cur&&cur.resume&&!RS.sel.size)RS.sel=new Set(list.map(c=>c.id)); // programa gerado: tudo em destaque
+ const geo=P.cavGeo||[];const styles=cavityStyles();
+ const outlines=activeTab==='resume'||activeTab==='stops'||activeTab==='calib'||!!P.execIds;
+ const key=[...styles].map(e=>e.join(':')).join(',')+'|'+outlines+'|'+activeTab+'|'+[...RS.sel].join(',');
+ if(!force&&key===cavStyleKey&&cavityGroup&&cavityGroup.parent)return;cavStyleKey=key;
+ disposeObj(cavityGroup);cavityGroup=new THREE.Group();cavityGroup.name='cavidades';
+ if(!P.res||geo.length<2&&!(cur&&cur.resume)){root3d.add(cavityGroup);return}
+ const s=settings.stock;const size=Math.max(14,Math.min(30,Math.max(s.w,s.h)*.026));const top=settings.zero.topZ;
+ for(const c of geo){
+  const style=styles.get(c.id);
+  const l=labelSprite(String(c.id),style);W(c.center[0],c.center[1],Math.max(Number.isFinite(c.zMax)?c.zMax:top,top)+size*.9,l.position);l.scale.set(size,size,1);l.userData={cavity:c.id};cavityGroup.add(l);
+  if(outlines&&style!=='base'||outlines&&activeTab!=='sim'){const [x0,y0,x1,y1]=c.bbox;const pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>W(x,y,top+1.2,new THREE.Vector3()));
+   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:OUTLINE[style]||OUTLINE.base,transparent:style==='base'||style==='off'||style==='wait',opacity:style==='base'?.55:style==='off'||style==='wait'?.7:1}));ln.renderOrder=5;cavityGroup.add(ln)}
+ }
+ root3d.add(cavityGroup);renderLegend(styles);draw();
+}
+function renderLegend(styles){
+ const el=$('legend');const tab=activeTab;const counts={};styles.forEach(v=>counts[v]=(counts[v]||0)+1);
+ const item=(k,label)=>counts[k]?`<span><i class="lg lg-${k}"></i>${label} (${counts[k]})</span>`:'';
+ let h='';
+ if(tab==='resume'&&!(cur&&cur.resume))h=item('done','Já usinada (confirmada)')+item('sel','Selecionada')+item('base','Não selecionada')+'<span class="lg-hint">Clique nas cavidades do modelo: Shift = intervalo</span>';
+ else if(tab==='stops')h=item('stop','Parada depois desta')+'<span class="lg-hint">Clique numa cavidade para pôr ou tirar uma parada depois dela</span>';
+ else if(tab==='calib'&&calibActive())h=item('pilot','Cavidade piloto')+item('wait','Aguardam liberação')+item('sim','Liberadas')+'<span class="lg-hint">Clique para escolher a piloto</span>';
+ else if(P.execIds)h=item('sel','Executada nesta simulação')+item('sim','Concluída na simulação')+item('off','Não executada (geometria preservada)');
+ el.hidden=!h;setHtml(el,h);
+}
 // ---------- aba Retomar ----------
 function setSelection(ids){RS.sel=new Set(ids);RS.result=null;buildCavityMarks();renderResume()}
 function toggleCavity(id,shift){
@@ -54,10 +85,12 @@ function renderResume(){
   h+='<p class="note">Nenhuma cavidade reconhecida neste programa: não há trechos de corte separados por reposicionamento em rápido.</p>';
  }else{
   const ids=[...RS.sel].sort((a,b)=>a-b);
-  h+=`<p class="note">Escolha as cavidades a usinar. Toque liga e desliga<span class="desk">; Shift + clique marca um intervalo</span>.</p>`;
-  h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${c.id}: N${c.n.entry??'—'} a N${c.n.end??'—'}"><b>${c.id}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
-  h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Nenhuma</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${RS.anchor} até a ${list.length}</button>`:''}</p>`;
-  if(ids.length){const f=list[ids[0]-1];h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} · início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</p>`}
+  h+=`<p class="lead">Escolha as cavidades a usinar <b>direto no modelo 3D</b> ou na lista. Toque liga e desliga<span class="desk">; Shift + clique marca um intervalo</span>. Numeração = ordem de execução do programa.</p>`;
+  h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip${RS.done.has(c.id)?' done':''}" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${c.id}: N${c.n.entry??'—'} a N${c.n.end??'—'}${RS.done.has(c.id)?' · já usinada (confirmada)':''}"><b>${c.id}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
+  h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Limpar seleção</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${RS.anchor} até a ${list.length}</button>`:''}${RS.done.size?`<button class="btn" id="sim-cavMissing">Só as faltantes (${list.length-RS.done.size})</button>`:''}</p>`;
+  if(RS.confirmDone)h+=`<div class="resume-card warn" role="alertdialog"><b>Confirmar na peça real:</b> as cavidades ${esc(rangeText(ids))} já foram usinadas? Isto só marca a seleção para a retomada; não registra produção.<p class="resume-actions"><button class="btn btn-primary" id="sim-cavDoneYes">Confirmo, já usinadas</button><button class="btn" id="sim-cavDoneNo">Cancelar</button></p></div>`;
+  else h+=`<p class="resume-quick"><button class="btn btn-ghost" id="sim-cavDoneAsk" ${ids.length?'':'disabled'}>Marcar selecionadas como já usinadas…</button>${RS.done.size?`<button class="btn btn-ghost" id="sim-cavDoneClear">Desmarcar usinadas (${RS.done.size})</button>`:''}</p>`;
+  if(ids.length){const f=list[ids[0]-1];const tm=selectionCutMin(ids);h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} · início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</p><p class="src">Corte estimado da seleção: <b>${tm>0?clock(tm):'—'}</b> (comprimento ÷ F programado; rápidos e trocas não incluídos).</p>`}
   h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>Gerar programa</button></p>`;
   const r=RS.result;
   if(r&&r.exportable){
@@ -77,8 +110,10 @@ function renderResume(){
  el.innerHTML=h;
  el.querySelectorAll('.cav-chip').forEach(b=>b.onclick=e=>toggleCavity(+b.dataset.cav,e.shiftKey));
  const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
- on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>setSelection([]));on('cavFrom',()=>setSelection(list.filter(c=>c.id>=RS.anchor).map(c=>c.id)));
- on('resumeGen',()=>{busy('Gerando e conferindo o programa…');post({type:'resume',ids:[...RS.sel],name:cur.name,sha:cur.sha})});
+ on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>{RS.confirmDone=false;setSelection([])});
+ on('cavMissing',()=>setSelection(list.filter(c=>!RS.done.has(c.id)).map(c=>c.id)));on('cavDoneAsk',()=>{RS.confirmDone=true;renderResume()});on('cavDoneNo',()=>{RS.confirmDone=false;renderResume()});
+ on('cavDoneYes',()=>{RS.sel.forEach(id=>RS.done.add(id));RS.confirmDone=false;setSelection(list.filter(c=>!RS.done.has(c.id)).map(c=>c.id))});on('cavDoneClear',()=>{RS.done=new Set();buildCavityMarks(true);renderResume()});on('cavFrom',()=>setSelection(list.filter(c=>c.id>=RS.anchor).map(c=>c.id)));
+ on('resumeGen',()=>{busy('Gerando e conferindo o programa…');const phys=[...RS.sel].sort((a,b)=>a-b);post({type:'resume',ids:regionIdsFor(phys),physIds:phys,name:cur.name,sha:cur.sha})});
  on('resumeSim',simulateResume);on('resumeExport',exportResume);on('resumeCode',()=>SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click());
  el.querySelectorAll('[data-issue-line]').forEach(n=>n.onclick=()=>{const l=+n.dataset.issueLine;gotoLine(l-1);SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click()});
  on('resumeBack',()=>{const src=programs.find(p=>p.sha===cur.resume.sourceSha);if(src){refreshProgramSelect(src);openProgram(src)}});
@@ -88,12 +123,12 @@ function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="
 function resumeIssuesHtml(list){return `<ul>${(list||[]).map(i=>`<li>${esc(i.msg)}${i.line&&cur&&cur.resume?` <button class="btn btn-link" data-issue-line="${i.line}">ver linha ${i.line}</button>`:i.line?` <small>(linha ${i.line} do candidato)</small>`:''}</li>`).join('')}</ul>`}
 function resumeNotesHtml(r){const n=[...(r.notes||[])];n.unshift(r.exit==='original'?'Encerramento: o do programa original, copiado como está (estado e posição antes dele conferidos).':'Encerramento: reconstruído; sobe com o retorno em Z de máquina do próprio programa e segue o encerramento original (conferido: sem movimento lateral fora da altura de máquina).');return `<h3 class="sec">Saída do programa</h3>${n.map(x=>`<p class="src">${esc(x)}</p>`).join('')}`}
 function resumeWarningsHtml(w){return w&&w.length?`<div class="resume-card warn">${w.map(x=>esc(x)).join('<br>')}</div>`:''}
-function onResume(r){RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-selected')!=='true')t.click()}
+function onResume(r){if(r.physIds){r.regionIds=r.ids;r.ids=r.physIds;r.fileName=CNCResume.fileName(cur.name,r.physIds)}RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-selected')!=='true')t.click()}
 function textBytes(text){return bytesFromLines([text],'')}
 async function simulateResume(){
  const r=RS.result;if(!r||!r.candidate)return;const source=cur;
  await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+'), '+(r.exportable?'equivalência conferida':'candidato para análise, exportação bloqueada'),
-  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))}});
+  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},parent:source.parent||source,kind:'resume',ids:r.ids});
  SIM.querySelector('.sim-tabs button[data-sim-tab='+(r.exportable?'code':'resume')+']').click(); // código completo à vista; com pendência, a lista que aponta as linhas
 }
 function exportResume(){

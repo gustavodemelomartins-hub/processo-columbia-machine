@@ -37,6 +37,13 @@ O simulador é a vista `#simulador` do `index.html` (barra azul com Processo | S
 
 Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e desenho; o material (dexel) vive no Worker com pontos de retomada e devolve só a região alterada; a malha é dividida em blocos de 64 × 64 células com normais calculadas só nos blocos alterados. Detalhes e medições: [simulador/README.md](simulador/README.md), [simulador/desempenho-2026-12-08.md](simulador/desempenho-2026-12-08.md).
 
+## Qualidade (demonstração ISO 9001, 11/12/2026)
+
+- `app/quality/quality_domain.js` (puro): limites, classificação, estado da etapa, liberação e os 9 passos da calibração piloto. `quality_store.js`: registros em `columbia-os10713-qualidade-demo-v1` (separado da chave da jornada, sem migração).
+- `app/quality/inspection_ui.js`: ficha de inspeção dentro do painel da etapa (só onde `inspection_plans` existe), histórico em "Registro da peça" e na exportação JSON, e a vista `#melhorias` (`melhorias-view.html`).
+- `app/simulation/setup_models.js`: mesa, máquina, calços e garras usados pela jornada e pelo simulador (uma fonte só).
+- `app/simulador/plan_domain.js` (puro, também no Worker): paradas planejadas, M0/M1 e texto de demonstração; `sim_panels.js`: painéis Simulação, Paradas e Calibração, KPIs e clique no 3D.
+
 ## Fronteiras mantidas
 
 Parser → derivados é uma mudança de engenharia, separada da apresentação. Para regenerar: python scripts/cnc_adapter.py, python scripts/build_strategy_data.py, python scripts/build_cavity_data.py (passagens por cavidade de todos os programas e registro das cavidades no desenho pág. 1), depois validar parser/linhas/hash e build. Execute da raiz. Relatórios históricos em data/derived/cnc são evidência; não são cadastro editável.

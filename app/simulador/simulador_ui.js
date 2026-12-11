@@ -42,7 +42,18 @@ self.onmessage=async e=>{
    self.postMessage({type:'progress',text:'Gerando e conferindo o programa…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
    const g=CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});delete g.map;delete g.role;
+   // Cavidade piloto (demonstração): o candidato é interpretado de novo e recebe M0 depois da última cavidade.
+   if(m.stopAfterLast&&g.candidate){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
+    if(k)g.text=CNCPlan.insertStops(r2.lines,d2.cavities,[{after:k,action:'piloto'}],{sep,allowLast:true,header:m.header,label:()=>m.stopLabel||'CAVIDADE PILOTO - MEDIR'}).text;
+    g.demo=true;g.exportable=false;g.ok=false}
+   if(m.tag)g.tag=m.tag;if(m.physIds)g.physIds=m.physIds;
    self.postMessage({type:'resume',result:g});
+  }
+  // Paradas planejadas (demonstração): comentário + M0 depois das cavidades escolhidas; nenhum movimento criado.
+  if(m.type==='plan'){
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
+   const out=CNCPlan.insertStops(self._last.lines,self._cav.cavities,m.stops,{sep,tool:m.tool,header:m.header});
+   self.postMessage({type:'plan',result:{text:out.text,inserted:out.inserted,stops:out.stops,tag:m.tag}});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
@@ -73,7 +84,7 @@ const programs=[]; // {name, sha, bytes, size}
 let cur=null; // programa ativo
 const P={}; // dados de reprodução
 const hashWaiters=[];
-const settings={stock:null,zero:{dx:0,dy:0,topZ:0},tools:{},blockSkip:false,userStock:false,laserOpen:true};
+const settings={stock:null,zero:{dx:0,dy:0,topZ:0},tools:{},blockSkip:false,userStock:false,laserOpen:true,optionalStop:false};
 
 // ---------- carregar programa ----------
 async function addFiles(files){
@@ -82,7 +93,7 @@ async function addFiles(files){
 async function addProgram(name,bytes,origin,extra){
  let sha=null;try{sha=await CNCInterpreter.sha256Hex(bytes)}catch{}
  let entry=programs.find(p=>p.sha&&p.sha===sha);
- if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});programs.push(entry)}
+ if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});entry.os=await osProgramBySha(sha);programs.push(entry)}
  refreshProgramSelect(entry);openProgram(entry);
 }
 function refreshProgramSelect(active){
@@ -93,7 +104,7 @@ $('programSelect').onchange=e=>openProgram(programs[+e.target.value]);
 function busy(text){$('busy').hidden=!text;if(text)$('busyText').textContent=text}
 function openProgram(entry){
  pause();cur=entry;P.geom=null;busy('Interpretando '+entry.name+'…');$('emptyState').hidden=true;
- settings.userStock=false;settings.tools={};selectedFeature=null;resetResume();
+ settings.userStock=false;settings.tools={};selectedFeature=null;resetResume();resetPanels();
  const copy=entry.bytes.slice().buffer;
  post({type:'run',bytes:copy,name:entry.name,options:{blockSkip:settings.blockSkip}});
 }
@@ -106,9 +117,10 @@ function onWorker(e){
   for(const t of m.res.camTools)if(!settings.tools[t.t])settings.tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius,source:'cabeçalho do CAM (linha '+t.line+')',name:t.name};
   post({type:'infer',tools:settings.tools});
  }
- else if(m.type==='geom'){busy(null);P.geom=m.geom;ready()}
+ else if(m.type==='geom'){busy(null);P.geom=cur.parent&&cur.parent.geom?cur.parent.geom:m.geom;ready()}
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
- else if(m.type==='resume'){busy(null);onResume(m.result)}
+ else if(m.type==='resume'){busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
+ else if(m.type==='plan'){busy(null);onTaggedResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
@@ -121,8 +133,24 @@ function defaultStock(){
   source:'estimado: menor caixa que contém os cortes'+(g.centered?', centrada no zero':'')+'. Espessura = '+(depth>=1?'descida máxima do programa':'ilustrativa (programa sem descida)')+'. Informe o bruto real.'};
 }
 
+// Programa da OS: setup, peça e etapa já cadastrados no Processo (data/process.json). Nunca pela numeração do arquivo:
+// o vínculo é o SHA-256 do original e a etapa que o cadastro liga a esse programa.
+function processSetupFor(entry){
+ const os=entry&&(entry.os||(entry.parent&&entry.parent.os));if(!os||typeof PROCESS_CONFIG==='undefined')return null;
+ const R=PROCESS_CONFIG.runtime;
+ for(const op of R.operations){if(op.status==='pending')continue;
+  for(const id of op.phases){const ph=R.phases[id];const prog=ph&&ph.program!==null?DATA.programs[ph.program]:null;
+   if(prog&&prog.file===os.name){const inside=PROCESS_CONFIG.fixture.inner_clamps.stages.includes(id);const kind=ph.setup==='calcos'?'calcos':'mesa';
+    const n=PROCESS_CONFIG.fixture.support_count;
+    const fix=kind==='calcos'?(inside?'Peça sobre '+n+' calços · garras por dentro':'Peça sobre '+n+' calços · '+n+' garras de cima'):(inside?'Peça na mesa · garras por dentro':'Peça na mesa · '+n+' garras por fora');
+    return {phase:id,operation:op.id,opTitle:(op.id+1)+'ª operação',title:ph.title,kind,inside,fix,program:os.name}}}}
+ return null;
+}
+// Peça do Processo: dimensões e espessura cadastradas, X/Y no centro e Z no topo (como na vista 3D do Processo).
+function processStock(){const s=PROCESS_CONFIG.simulation.part_mm;return {w:s.width,h:s.depth,t:s.thickness,cx:0,cy:0,source:'peça do Processo: '+fmtN(s.width,1)+' × '+fmtN(s.depth,1)+' × '+fmtN(s.thickness)+' mm (contorno retangular aproximado do cadastro, X/Y no centro, Z no topo). Material removido é estimativa; programas anteriores da sequência não são somados.'}}
 function ready(){
- if(!settings.userStock)settings.stock=defaultStock();
+ cur.setup=processSetupFor(cur);
+ if(!settings.userStock)settings.stock=cur.parent&&cur.parent.stock?Object.assign({},cur.parent.stock):cur.setup?processStock():defaultStock();
  const r=P.res;const n=r.points.x.length;
  // tempo de animação acumulado (min)
  const t=new Float64Array(n);const p=r.points;
@@ -136,11 +164,17 @@ function ready(){
  const L=r.lines.length;P.first=new Int32Array(L).fill(-1);P.last=new Int32Array(L).fill(-1);
  for(let i=1;i<n;i++){const b=p.block[i];if(b<0)continue;if(P.first[b]<0)P.first[b]=i;P.last[b]=i}
  if(!scene)init3d();
- $('hud').hidden=$('player').hidden=$('side').hidden=$('layers').hidden=$('modes').hidden=$('zoomBar').hidden=false;
- if(matchMedia('(max-width:900px),(max-height:520px)').matches)$('layers').open=false; /* celular: camadas recolhidas */$('main').classList.remove('no-side');
- buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks();
+ $('player').hidden=$('side').hidden=$('layers').hidden=$('zoomBar').hidden=$('kpis').hidden=false;$('hud').hidden=!$('layerHud').checked;
+ $('main').classList.remove('no-side');
+ prepareCavities();prepareStops();
+ buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks(true);
  frame();setTime(0);renderTabs();renderSettings();resize();
- $('programTitle').textContent=cur.name+' · '+(cur.sha?'SHA-256 '+cur.sha.slice(0,12):'')+' · '+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
+ $('programName').textContent=cur.name;
+ $('osLabel').textContent=cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
+ $('programTitle').textContent=(cur.sha?'SHA-256 '+cur.sha.slice(0,12)+' · ':'')+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
+ $('setupTag').hidden=!cur.setup;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
+ cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
+ selectTab(cur.resume?(cur.resume.exportable?'code':'resume'):cur.kind==='pilot'||cur.kind==='rest'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');
 }
 
 // ---------- reprodução ----------
@@ -151,15 +185,21 @@ function ready(){
 let playing=false,lastTs=0,uiAt=0,effWin={t:0,sim:0};
 // Fatia de trabalho do material por pedido: acompanha o tempo do quadro (o Worker trabalha enquanto a página desenha).
 const UI_MS=100,matBudget=()=>Math.max(8,Math.min(60,frameEma*.9));
-function play(){if(!P.res)return;if(P.time>=P.total)setTime(0);playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=0;effWin={t:performance.now(),sim:P.time};$('effSpeed').textContent='';requestRender()}
-function pause(){if(playing){playing=false;updateUi(true)}$('play').textContent='▶ Play';$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','Play');$('effSpeed').textContent=''}
+function play(){if(!P.res)return;if(P.time>=P.total)setTime(0);hideStop();playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=0;effWin={t:performance.now(),sim:P.time};$('effSpeed').textContent='';requestRender()}
+function pause(){if(playing){playing=false;updateUi(true)}$('play').textContent='▶ Simular';$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','Simular');$('effSpeed').textContent=''}
 function matTarget(time,i){return P.t[i]<=time?i:i-1} // material até o segmento anterior completo
 function advanceClock(ts){
  if(!lastTs){lastTs=ts;return}
  const dt=Math.min(.25,(ts-lastTs)/1000);lastTs=ts;const speed=+$('speed').value;
  // Espera o material alcançar o ponto já mostrado antes de seguir (precisão acima de velocidade).
  const hold=materialMesh&&materialMesh.visible&&M.ready&&M.done<matTarget(P.time,P.idx);
- if(!hold)setClock(P.time+dt/60*speed,matBudget());
+ if(!hold){
+  let target=P.time+dt/60*speed;
+  // M0 (e M1 com a parada opcional ligada): o relógio nunca passa do bloco da parada, em qualquer velocidade.
+  const st=P.stops&&P.stops[P.stopCursor];
+  if(st&&st.t<=target){setClock(st.t,matBudget());P.stopCursor++;pause();showStop(st);updateUi(true);return}
+  setClock(target,matBudget());
+ }
  if(P.time>=P.total){pause();updateUi(true);return}
  if(ts-uiAt>=UI_MS){uiAt=ts;updateUi(false);
   const w=(ts-effWin.t)/60000;if(w>.75/60){const eff=(P.time-effWin.sim)/w;effWin={t:ts,sim:P.time};$('effSpeed').textContent=eff<speed*.9?'efetiva '+Math.round(eff).toLocaleString('pt-BR')+'×':''}}
@@ -173,17 +213,18 @@ function setClock(time,budget){
  toolPos.x=x;toolPos.y=y;toolPos.z=z;
  requestMaterial(matTarget(time,i),budget);
  const sv=2*(P.segOfPoint[i]||0);pathDone.geometry.setDrawRange(0,sv);pathAll.geometry.setDrawRange(sv,P.pathVerts-sv);
- setToolShape(p.tool[i]);
+ setToolShape(p.tool[i]);if(toolSpin)toolSpin.rotation.y=-(time*60*8)%(Math.PI*2); // giro ilustrativo pelo tempo da simulação
  if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)){W(x,y,z,toolObj.position);toolObj.visible=true}else toolObj.visible=false;
 }
-function setTime(time){setClock(time,0);updateUi(true);requestRender()}
+// Busca manual (linha do tempo, bloco a bloco, código): a próxima parada a respeitar é a primeira em ou depois do tempo.
+function setTime(time){setClock(time,0);if(P.stops){let k=0;while(k<P.stops.length&&P.stops[k].t<P.time-1e-12)k++;P.stopCursor=k}hideStop();updateUi(true);requestRender()}
 function updateUi(force){
  if(!P.res)return;const i=P.idx;const p=P.res.points;
  $('hudX').textContent=fmt(toolPos.x);$('hudY').textContent=fmt(toolPos.y);$('hudZ').textContent=fmt(toolPos.z);
  const line=p.block[i];updateHud(line,i);
  $('timeline').value=P.total?Math.round(P.time/P.total*1000):0;
  $('timeText').textContent=clock(P.time)+' / '+clock(P.total);
- setCurrentLine(line,force);updateModes();
+ setCurrentLine(line,force);updateModes();updateKpis(i);
 }
 function clock(min){const s=Math.round(min*60);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(ss).padStart(2,'0')}
 function modalAt(line){const K=P.res.modalKeys.length;for(let l=line;l>=0;l--){const v=P.res.modal[l*K];if(Number.isFinite(v)){const o={};P.res.modalKeys.forEach((k,j)=>o[k]=P.res.modal[l*K+j]);return o}}return null}
@@ -206,9 +247,16 @@ function updateModes(){
  if(unc===null)modes.push(`<div class="mode ok"><b>Interpretação CNC</b>: todos os códigos reconhecidos</div>`);
  else modes.push(`<div class="mode warn"><b>Interpretação CNC</b>: código não interpretado na linha ${unc}${line>=unc?'; daqui em diante só visualização nominal':''}</div>`);
  if(comp)modes.push(`<div class="mode limit"><b>Compensação de raio</b>: corretor D não cadastrado; percurso programado</div>`);
- modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':' sobre bruto estimado'}${M.hits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+M.hits[0]+'</span>':''}</div>`);
- modes.push(`<div class="mode limit"><b>Colisão</b>: não verificada (máquina, montagens e fixação não cadastradas)</div>`);
+ modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':cur&&cur.setup?' sobre a peça do Processo':' sobre bruto estimado'}${M.hits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+M.hits[0]+'</span>':''}</div>`);
+ modes.push(`<div class="mode limit"><b>Colisão</b>: não verificada (fixação ilustrativa do Processo; cursos e dimensões da máquina não cadastrados)</div>`);
  setHtml($('modes'),modes.join(''));
+ // Avisos críticos ficam sobre o 3D, sempre visíveis.
+ const alerts=[];
+ if(unc!==null)alerts.push(`<b>Código não interpretado na linha ${unc}</b> · ${line>=unc?'daqui em diante só visualização nominal':'a partir dela só visualização nominal'}`);
+ const inSeq=cur&&(cur.setup||cur.parent&&cur.parent.setup);
+ if(M.hits.length)alerts.push(inSeq?`<span class="info"><b>Rápido no material estimado</b> na linha ${M.hits[0]}: o material simulado não inclui os programas anteriores da sequência; conferir antes de concluir algo</span>`:`<b>Rápido dentro do material</b> na linha ${M.hits[0]}${M.hits.length>1?' (+'+(M.hits.length-1)+')':''}`);
+ if(cur&&cur.demo)alerts.push(`<b>Demonstração</b> · ${esc(cur.demo)}`);
+ const al=$('alerts');al.hidden=!alerts.length;setHtml(al,alerts.map(x=>x.startsWith('<span class="info">')?`<div class="alert info">${x}</div>`:`<div class="alert">${x}</div>`).join(''));
 }
 $('play').onclick=()=>playing?pause():play();
 $('toStart').onclick=()=>{pause();setTime(0)};
@@ -260,11 +308,19 @@ $('code').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefaul
 const keyActivate=root=>root.querySelectorAll('[data-id],[data-line].diag').forEach(n=>{n.tabIndex=0;n.setAttribute('role','button');n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();n.click()}}});
 
 // ---------- abas ----------
-SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>{SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==b.dataset.simTab);if(b.dataset.simTab==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}});
-function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume()}
+let activeTab='sim';
+function selectTab(name){
+ const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
+ SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.simTab===name));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
+ if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
+ if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção
+}
+SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>selectTab(b.dataset.simTab));
+function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume();renderPanels()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
  const e=g.extent;let h=`<p class="note"><b>Estimativa a partir dos percursos.</b> Não é desenho técnico: o TAP não define o bruto, o sobremetal nem a peça final.</p>`;
+ if(cur&&cur.parent)h+=`<p class="note"><b>Geometria do programa original preservada</b> (${esc(cur.parent.name)}): todas as cavidades continuam representadas; só os percursos deste programa são executados. Linhas citadas abaixo são do original.</p>`;
  h+=`<h3 class="sec">Envelope usinado</h3><p class="v">${fmtN(e.w)} × ${fmtN(e.h)} mm · Z de ${fmtN(e.minZ,3)} a ${fmtN(e.maxZ,3)}${g.centered?' · centrado no zero (compatível com X/Y no centro)':' · não centrado no zero'}</p>`;
  for(const n of g.notes)h+=`<p class="note">${esc(n)}</p>`;
  if(g.patterns.length){h+='<h3 class="sec">Padrões</h3>';for(const p of g.patterns)h+=`<div class="feat" data-ids="${p.ids.join(',')}"><div class="k">${esc(p.type)} × ${p.count}${p.grid?' · grade '+p.grid[0]+' × '+p.grid[1]:''}</div><div class="v">Envelope ${fmtN(p.envelope[0])} × ${fmtN(p.envelope[1])} mm · Z mín ${fmtN(p.zMin,3)}<br>Centros X: ${p.centersX.map(v=>fmtN(v)).join('; ')}<br>Centros Y: ${p.centersY.map(v=>fmtN(v)).join('; ')}${p.pitchX?'<br>Passo X '+fmtN(p.pitchX):''}${p.pitchY?' · Passo Y '+fmtN(p.pitchY):''}</div></div>`}
@@ -279,7 +335,7 @@ function renderGeom(){
 function selectFeature(id){
  selectedFeature=selectedFeature===id?null:id;const g=P.geom;const f=g.features.find(x=>x.id===id)||g.holes.find(x=>x.id===id);
  selRange=selectedFeature&&f?(f.lines||[f.line,f.line]):null;
- buildFeatures();renderGeom();
+ if(selectedFeature)$('layerFeatures').checked=true;buildFeatures();renderGeom();
  if(selectedFeature&&f){const c=f.center||[f.x,f.y];W(c[0],c[1],f.zMin/2,view.target);view.radius=Math.max(250,(f.envelope?Math.max(...f.envelope):60)*2.6);gotoLine(selRange[0]-1)}
  draw();
 }
@@ -315,6 +371,7 @@ function renderSettings(){
  for(const t of P.res.summary.tools){if(t.t<0)continue;const g=settings.tools[t.t]||{};h+=`<tr><td>T${t.t}</td><td><input type="number" data-t="${t.t}" data-k="diameter" value="${g.diameter??''}" min="0" step="0.01" placeholder="?"></td><td><input type="number" data-t="${t.t}" data-k="tipRadius" value="${g.tipRadius??''}" min="0" step="0.01" placeholder="?"></td><td><small>${esc(g.source||'não informado')}</small></td></tr>`}
  h+=`</tbody></table>
   <h3 class="sec">Programa</h3><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sim-sSkip" ${settings.blockSkip?'checked':''}> Pular blocos com “/” (salto de bloco ligado)</label>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="sim-sM1" ${settings.optionalStop?'checked':''}> Parada opcional (M1) ligada</label>
   <p style="margin-top:12px"><button class="btn btn-primary" id="sim-applySettings">Aplicar e recalcular</button></p>
   <p class="src">Máquina: FANUC Series 0i-MF Plus (3 eixos). Cursos, mesa, cone, velocidade de rápido e corretores reais não estão cadastrados; por isso limites e colisão não são verificados.</p>`;
  $('settingsBody').innerHTML=h;
@@ -327,6 +384,7 @@ function applySettings(){
  $('settingsMsg').textContent='';
  settings.stock=s;settings.userStock=true;settings.zero.topZ=Number.isFinite(num('sTop'))?num('sTop'):0;
  $('settingsBody').querySelectorAll('input[data-t]').forEach(inp=>{const t=+inp.dataset.t,k=inp.dataset.k;const v=parseFloat(inp.value);settings.tools[t]=settings.tools[t]||{source:'informado no simulador'};if(Number.isFinite(v)){if(settings.tools[t][k]!==v)settings.tools[t].source='informado no simulador';settings.tools[t][k]=v}});
+ const opt=$('sM1').checked;if(opt!==settings.optionalStop){settings.optionalStop=opt;prepareStops();renderSimPanel()}
  const skip=$('sSkip').checked;
  if(skip!==settings.blockSkip){settings.blockSkip=skip;const keepStock=settings.stock,keepTools=settings.tools;openProgram(cur);settings.stock=keepStock;settings.userStock=true;settings.tools=keepTools;return}
  toolShapeFor=undefined;busy('Recalculando…');post({type:'infer',tools:settings.tools});
@@ -337,6 +395,7 @@ $('layerPath').onchange=e=>{pathAll.visible=pathDone.visible=e.target.checked;dr
 $('layerMaterial').onchange=e=>{materialMesh.visible=e.target.checked;stockEdges.visible=e.target.checked;draw()};
 $('layerFeatures').onchange=e=>{featureGroup.visible=e.target.checked;draw()};
 $('layerMachine').onchange=e=>{machineGroup.visible=e.target.checked;draw()};
+$('layerHud').onchange=e=>{$('hud').hidden=!e.target.checked||!P.res};
 $('exportGeom').onclick=()=>{
  if(!P.geom)return;const g=P.geom;
  const data={tipo:'geometria reconhecida a partir do programa CNC',aviso:'ESTIMATIVA derivada dos percursos. Não é desenho técnico; o programa não define bruto, sobremetal nem peça final.',
@@ -393,7 +452,7 @@ addEventListener('hashchange',route);
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
-window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState()}},loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
+window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState(),...panelState()}},selectTab,cavityScreen,loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
  // Testes: espera o material alcançar o tempo mostrado; impressão digital do material no Worker.
  view:()=>view?{yaw:view.yaw,pitch:view.pitch,radius:view.radius,tx:view.target.x,ty:view.target.y,tz:view.target.z}:null,
  materialIdle:whenMaterialIdle,materialHash:()=>whenMaterialIdle().then(()=>new Promise(r=>{hashWaiters.push(r);post({type:'mat-hash',gen:M.gen})}))};

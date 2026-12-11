@@ -93,6 +93,16 @@ Como o programa é montado (`cavity_resume.js`):
 
 Programas reais: o repositório é público, então o O003 de 07/12/2026 não entra nele. Os testes usam um **programa sintético** com a mesma forma (12 cavidades, cavidade 6 em N11335 e 8 em N16003, encerramento com ou sem X/Y, `tests/fixtures/simulador/sintetico_retomada.cjs`) e o O003 que já está no repositório (cavidade 6 em N53517; nele N11335 fica dentro da cavidade 2). O caso real roda em `npm run check` quando o arquivo está em `data/cnc/privados/` (ignorada pelo Git) ou em `COLUMBIA_O003_REAL`.
 
+## Apresentação ISO 9001 (11/12/2026)
+
+- Tela principal: 3D dominante, OS e programa, ferramenta ativa, avanço, rotação, decorrido/restante, cavidades. Código, geometria, ferramentas e avisos do interpretador ficam em "Detalhes"; bruto, zero e M1 em "Configurações avançadas".
+- Setup do Processo: o programa aberto é reconhecido pelo SHA-256 e recebe a montagem da etapa (calços ou mesa, garras de cima, laterais ou por dentro) com os mesmos modelos do Processo (`app/simulation/setup_models.js`). T3 aparece como cabeçote com 3 insertos (`tool_inserts` em `data/process.json`).
+- Cavidades físicas: regiões do mesmo contorno em passes diferentes (O005: 36 regiões = 12 cavidades × 3 passes) viram uma cavidade numerada na ordem de execução; clique direto no 3D.
+- Programas derivados (retomada, paradas, piloto, demais) desenham a geometria e o setup do original; só as cavidades escolhidas são executadas.
+- M0: para no bloco em qualquer velocidade (inclusive 1000×), mostra motivo, cavidades concluídas na simulação, próximo passo e "Continuar simulação". M1 só com a parada opcional ligada.
+- Aba Paradas: plano de virar/trocar insertos a cada N cavidades ou manual, replanejar o restante, tempo estimado até cada parada, consumo planejado × confirmado. "Simular com as paradas" gera `_PARADAS_DEMO.TAP` (só comentário + M0 depois da cavidade; não exportável).
+- Aba Calibração (O005 T8 Ø25 e O007 T6 Ø10): 9 passos da cavidade piloto, registros independentes por programa/ferramenta, compensação e correção de desgaste só registradas.
+
 ## Limitações desta versão
 
 - O bruto, quando não informado, é a **menor caixa que contém os cortes**, centrada no zero quando o programa é centrado, com espessura igual à descida máxima. Por isso a mesa ilustrativa aparece logo abaixo dessa espessura.

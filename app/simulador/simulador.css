@@ -22,19 +22,6 @@
 .cnc-sim .sim-sub{font-size:13px;color:var(--ink-muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cnc-sim .sim-toolbar select{max-width:260px}
 .cnc-sim .sim-toolbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cnc-sim .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
-.cnc-sim .btn:hover{border-color:var(--columbia-blue);background:var(--columbia-blue-tint)}
-.cnc-sim .btn:focus-visible,.cnc-sim select:focus-visible,.cnc-sim input:focus-visible,.cnc-sim summary:focus-visible,.cnc-sim .code:focus-visible{outline:var(--focus-ring) solid var(--columbia-cyan);outline-offset:2px}
-.cnc-sim .btn-primary{background:var(--columbia-blue);border-color:var(--columbia-blue);color:var(--ink-inverse)}
-.cnc-sim .btn-primary:hover{background:var(--columbia-blue-strong);border-color:var(--columbia-blue-strong)}
-.cnc-sim .btn-ghost{background:transparent;border-color:transparent;color:inherit}
-.cnc-sim .btn-icon{min-width:40px;padding:0 8px}
-.cnc-sim .btn-big{min-height:56px;padding:0 32px;font-size:18px}
-.cnc-sim .btn-play{min-width:120px;background:var(--status-done);border-color:var(--status-done);color:#fff;font-size:16px}
-.cnc-sim .btn-play:hover{background:#155c39;border-color:#155c39}
-.cnc-sim .btn-play[aria-pressed=true]{background:var(--status-confirm);border-color:var(--status-confirm)}
-.cnc-sim select,.cnc-sim input[type=number]{min-height:40px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:0 8px;font:inherit;background:var(--surface-panel);color:var(--ink)}
-.cnc-sim input[type=number]{width:100%}
 
 
 .cnc-sim .sim-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);min-height:0}
@@ -222,3 +209,134 @@
  .cnc-sim .sim-toolbar-actions{width:100%}
  .cnc-sim .sim-toolbar-actions select{flex:1;min-width:0;max-width:none}
 }
+
+/* ===== Redesign 11/12/2026: industrial, branco e azul Columbia, 3D dominante, detalhes recolhidos ===== */
+.cnc-sim{background:#f3f6f9}
+.cnc-sim .sim-toolbar{gap:14px;padding:10px 18px;flex-wrap:nowrap;box-shadow:0 1px 0 var(--line)}
+.cnc-sim .sim-title{flex:0 1 auto;min-width:170px;max-width:300px}
+.cnc-sim .sim-eyebrow{display:block;font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnc-sim .sim-title h2{font-size:20px;line-height:26px;color:var(--columbia-navy);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnc-sim .sim-sub{font-size:12px}
+.cnc-sim .sim-kpis{flex:1;display:flex;margin:0;min-width:0;border-left:1px solid var(--line)}
+.cnc-sim .kpi{flex:1 1 0;min-width:0;padding:0 14px;border-right:1px solid var(--line)}
+.cnc-sim .kpi dt{font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnc-sim .kpi dd{margin:2px 0 0;font-size:18px;font-weight:700;color:var(--columbia-navy);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnc-sim .kpi dd small{font-size:12px;font-weight:500;color:var(--ink-muted)}
+.cnc-sim .kpi-cav{flex:1.1 1 0}.cnc-sim .kpi:first-child{flex:1.6 1 0}
+.cnc-sim .kpi-bar{display:block;height:5px;border-radius:3px;background:#dde6ee;margin-top:5px;overflow:hidden}
+.cnc-sim .kpi-bar i{display:block;height:100%;width:0;background:var(--columbia-blue);transition:width .2s}
+.cnc-sim .sim-main{grid-template-columns:minmax(0,1fr) minmax(340px,410px)}
+.cnc-sim .sim-stage{background:#eef3f7}
+.cnc-sim .sim-setup-tag{position:absolute;left:14px;top:14px;z-index:3;display:flex;flex-direction:column;gap:3px;pointer-events:none}
+.cnc-sim .sim-setup-tag b{background:var(--columbia-navy);color:#fff;padding:5px 11px;border-radius:6px;font-size:14px;width:max-content;max-width:100%}
+.cnc-sim .sim-setup-tag span{background:#ffffffeb;border:1px solid var(--line);color:var(--ink);padding:3px 10px;border-radius:6px;font-size:13px;width:max-content;max-width:100%}
+.cnc-sim .sim-alerts{position:absolute;right:14px;top:14px;z-index:4;display:flex;flex-direction:column;gap:4px;max-width:min(420px,45%)}
+.cnc-sim .sim-alerts .alert{background:var(--status-confirm-tint);border:1px solid var(--status-confirm-line);border-left:5px solid var(--status-confirm-line);color:var(--ink);padding:6px 11px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0a325018}
+.cnc-sim .sim-hud{top:auto;bottom:62px;left:14px}
+.cnc-sim .hud-coords{background:#ffffffef;color:var(--ink);border:1px solid var(--line)}
+.cnc-sim .hud-coords div{font-size:16px}
+.cnc-sim .ax-x{color:#c0392b}.cnc-sim .ax-y{color:#1f7a4d}.cnc-sim .ax-z{color:#1d5fbf}
+.cnc-sim .sim-layers{left:14px;bottom:14px;padding:0}
+.cnc-sim .sim-layers summary{display:block;padding:0 12px;min-height:36px;line-height:36px;cursor:pointer;font-weight:600;color:var(--columbia-heading)}
+.cnc-sim .sim-layers[open]{padding-bottom:8px}
+.cnc-sim .sim-layer-list{padding:0 12px;flex-direction:column;gap:4px}
+.cnc-sim .sim-legend{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;background:#ffffffef;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;max-width:calc(100% - 330px)}
+.cnc-sim .sim-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cnc-sim .lg{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid}
+.cnc-sim .lg-base{background:#fff;border-color:#0066b3}.cnc-sim .lg-sel{background:#0066b3;border-color:#0066b3}.cnc-sim .lg-done{background:#5b6b78;border-color:#5b6b78}
+.cnc-sim .lg-sim{background:#d6e7f7;border-color:#0066b3}.cnc-sim .lg-pilot,.cnc-sim .lg-stop{background:#fff;border-color:#c77700;border-width:3px}.cnc-sim .lg-wait,.cnc-sim .lg-off{background:#eef2f5;border-color:#9aa8b3}
+.cnc-sim .lg-hint{color:var(--ink-muted);white-space:normal!important}
+/* parada M0 */
+.cnc-sim .sim-stop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(440px,calc(100% - 32px));background:#fff;border:1px solid var(--line);border-top:5px solid var(--columbia-blue);border-radius:10px;padding:18px 20px;box-shadow:0 12px 40px #0a325033;display:flex;flex-direction:column;gap:8px}
+.cnc-sim .sim-stop-code{font-size:12px;font-weight:700;color:var(--columbia-blue);letter-spacing:.02em}
+.cnc-sim .sim-stop h3{font-size:20px;color:var(--columbia-navy)}
+.cnc-sim .sim-stop p{font-size:14px;color:var(--ink)}
+.cnc-sim .sim-stop-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}
+.cnc-sim .sim-stop-facts dt{font-size:12px;color:var(--ink-muted)}.cnc-sim .sim-stop-facts dd{margin:2px 0 0;font-weight:700;font-size:15px}
+.cnc-sim .sim-stop-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cnc-sim .sim-stop .btn-big{min-height:50px;font-size:17px;flex:1}
+/* painel lateral */
+.cnc-sim .sim-tabs{flex-direction:column;background:var(--surface-panel);overflow:visible}
+.cnc-sim .tab-main{display:flex;padding:8px 10px 0;gap:4px;border-bottom:1px solid var(--line)}
+.cnc-sim .tab-main button{flex:1 1 0;min-height:42px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;font-size:14px;margin-bottom:-1px}
+.cnc-sim .tab-main button[aria-selected=true]{background:var(--surface-panel);border-color:var(--line);border-bottom:3px solid var(--columbia-blue);color:var(--columbia-blue)}
+.cnc-sim .tab-main button:not([aria-selected=true]):hover{background:var(--columbia-blue-tint);color:var(--columbia-blue)}
+.cnc-sim .tab-sec{display:flex;align-items:center;gap:2px;padding:4px 10px;background:var(--surface-sunken);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.cnc-sim .tab-sec>span{font-size:12px;color:var(--ink-subtle);margin-right:6px}
+.cnc-sim .tab-sec button{flex:0 0 auto;min-height:34px;font-size:13px;font-weight:500;padding:0 9px;border-bottom:2px solid transparent}
+.cnc-sim .tab-sec button[aria-selected=true]{background:transparent;color:var(--columbia-blue);border-bottom-color:var(--columbia-blue)}
+.cnc-sim .panel-body{padding:14px 16px}
+.cnc-sim .panel-foot{flex:none;border-top:1px solid var(--line);background:var(--surface-sunken);padding:10px 16px}
+.cnc-sim .sim-modes{position:static;display:flex;flex-direction:column;gap:4px;align-items:stretch;max-width:none}
+.cnc-sim .mode{font-size:12px;line-height:17px;padding:3px 8px}
+.cnc-sim .card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.cnc-sim .card h3{font-size:15px;color:var(--columbia-heading);margin-bottom:6px}
+.cnc-sim .card.tip{background:var(--columbia-blue-tint);border-color:#bcd5ec;border-left:4px solid var(--columbia-blue)}
+.cnc-sim .card .v,.cnc-sim .v{font-size:14px;margin:3px 0}
+.cnc-sim .lead{font-size:14px;color:var(--ink);margin:0 0 10px}
+.cnc-sim .big-progress{display:flex;align-items:baseline;gap:8px}
+.cnc-sim .big-progress b{font-size:30px;color:var(--columbia-navy);font-variant-numeric:tabular-nums}
+.cnc-sim .big-progress span{color:var(--ink-muted);font-size:14px}
+.cnc-sim .big-progress em{margin-left:auto;font-style:normal;font-size:20px;font-weight:700;color:var(--columbia-blue)}
+.cnc-sim .bar{height:8px;border-radius:4px;background:#dde6ee;margin:8px 0;overflow:hidden}.cnc-sim .bar i{display:block;height:100%;background:var(--columbia-blue)}
+.cnc-sim .cav-chip[aria-pressed=true]{background:var(--columbia-blue);border-color:var(--columbia-blue-strong);color:#fff}
+.cnc-sim .cav-chip[aria-pressed=true] small{color:#dcebf8}
+.cnc-sim .cav-chip.done{background:#5b6b78;border-color:#5b6b78;color:#fff}.cnc-sim .cav-chip.done small{color:#e3e9ee}
+.cnc-sim .cav-chip.done[aria-pressed=true]{background:var(--columbia-blue)}
+.cnc-sim .cav-chip.pilot{border-color:#c77700;box-shadow:inset 0 0 0 2px #c77700;background:#fff7ea;color:#8a5200}
+.cnc-sim .cav-grid.small .cav-chip{min-height:44px}
+.cnc-sim .seg{display:flex;gap:0;margin:8px 0}
+.cnc-sim .seg .btn{flex:1;border-radius:0}.cnc-sim .seg .btn:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}.cnc-sim .seg .btn:last-child{border-radius:0 var(--radius-md) var(--radius-md) 0;margin-left:-1px}
+.cnc-sim .seg .btn.on{background:var(--columbia-blue);border-color:var(--columbia-blue);color:#fff}
+.cnc-sim .row-field{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.cnc-sim .row-field label{flex:1 1 160px;font-size:13px;color:var(--ink-muted)}
+.cnc-sim .row-field input{width:80px}.cnc-sim .row-field select{min-width:70px}
+.cnc-sim .plan-steps{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.cnc-sim .plan-steps li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:8px;font-size:14px}
+.cnc-sim .plan-steps li>span{flex:1 1 auto}
+.cnc-sim .plan-steps small{color:var(--ink-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.cnc-sim .seg-cav{background:var(--columbia-blue-tint);border-left:4px solid var(--columbia-blue)}
+.cnc-sim .seg-stop{background:#fff7ea;border-left:4px solid #c77700;flex-wrap:nowrap!important}.cnc-sim .seg-stop select{min-height:34px;font-size:13px;max-width:132px}.cnc-sim .seg-stop .btn-icon{min-height:34px;min-width:34px}
+.cnc-sim .seg-end{background:var(--surface-sunken);border-left:4px solid var(--line-strong);color:var(--ink-muted)}
+.cnc-sim table.kv th{width:58%;font-weight:500}
+.cnc-sim table.kv input{width:100px;min-height:32px}
+.cnc-sim .badge-line{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink-muted);margin-bottom:6px;flex-wrap:wrap}
+.cnc-sim .badge{background:#fff7ea;color:#8a5200;border:1px solid #e9c98f;border-radius:999px;padding:1px 9px;font-weight:700}
+.cnc-sim h3.title{font-size:17px;color:var(--columbia-navy);margin-bottom:4px}
+.cnc-sim .stepper{list-style:none;margin:10px 0;padding:0;display:grid;gap:3px;counter-reset:s}
+.cnc-sim .stepper li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-muted);padding:3px 0}
+.cnc-sim .stepper li span{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--line-strong);background:#fff}
+.cnc-sim .stepper li.done{color:var(--ink)}.cnc-sim .stepper li.done span{background:var(--status-done);border-color:var(--status-done);color:#fff}
+.cnc-sim .stepper li.now{color:var(--columbia-navy);font-weight:700}.cnc-sim .stepper li.now span{background:var(--columbia-blue);border-color:var(--columbia-blue);color:#fff}
+.cnc-sim .field-grid.two{grid-template-columns:repeat(2,1fr)}
+.cnc-sim .field-grid input,.cnc-sim .field-grid select{min-height:36px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:0 8px;font:inherit;background:#fff;width:100%}
+.cnc-sim table.meas input,.cnc-sim table.meas select{width:92px;min-height:34px}
+.cnc-sim .res{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}
+.cnc-sim .res-conforme{background:var(--status-done-tint);color:var(--status-done)}.cnc-sim .res-nao_conforme{background:#fde4e1;color:#a3261b}.cnc-sim .res-sem_limite,.cnc-sim .res-pendente{background:var(--surface-sunken);color:var(--ink-muted)}
+.cnc-sim .compare .cmp{margin:8px 0}
+.cnc-sim .dots{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.cnc-sim .dots i{width:18px;height:14px;border-radius:3px;display:block}
+.cnc-sim .d-bad{background:#e9a39b}.cnc-sim .d-ok{background:#9cc6e8}.cnc-sim .d-pilot{background:#c77700}
+.cnc-sim .btn-play{background:var(--columbia-blue);border-color:var(--columbia-blue);min-width:140px}
+.cnc-sim .btn-play:hover{background:var(--columbia-blue-strong);border-color:var(--columbia-blue-strong)}
+.cnc-sim .btn-play[aria-pressed=true]{background:#fff;color:var(--columbia-blue);border-color:var(--columbia-blue)}
+.cnc-sim .sim-player{padding:10px 18px;gap:12px;box-shadow:0 -1px 0 var(--line)}
+.cnc-sim .settings summary{font-size:14px}
+@media(max-width:1280px){.cnc-sim .kpi{padding:0 9px}.cnc-sim .kpi dd{font-size:16px}.cnc-sim .sim-title{min-width:150px;max-width:240px}.cnc-sim .sim-main{grid-template-columns:minmax(0,1fr) 340px}.cnc-sim .sim-legend{max-width:calc(100% - 300px)}}
+@media(max-width:1100px){.cnc-sim .sim-toolbar{flex-wrap:wrap}.cnc-sim .sim-kpis{order:3;flex-basis:100%;border-left:0;border-top:1px solid var(--line);padding-top:6px}.cnc-sim .kpi:first-child{padding-left:0}}
+@media (max-width:900px),(max-height:520px){
+ .cnc-sim .sim-toolbar{flex-wrap:wrap}
+ .cnc-sim .sim-title{max-width:none;flex:1}
+ .cnc-sim .sim-title h2{display:block;font-size:16px;line-height:20px}
+ .cnc-sim .sim-eyebrow{font-size:11px}
+ .cnc-sim .sim-kpis{order:3;flex-basis:100%;overflow-x:auto;scrollbar-width:none;padding-top:4px}
+ .cnc-sim .kpi{flex:0 0 auto;padding:0 10px}.cnc-sim .kpi dd{font-size:14px}.cnc-sim .kpi dt{font-size:11px}
+ .cnc-sim .sim-legend{max-width:calc(100% - 70px);bottom:56px;font-size:12px;gap:8px}
+ .cnc-sim .sim-setup-tag b{font-size:12px}.cnc-sim .sim-setup-tag span{font-size:11px}
+ .cnc-sim .sim-alerts{max-width:calc(100% - 24px);top:auto;bottom:100px}
+ .cnc-sim .sim-hud{bottom:56px}
+ .cnc-sim .tab-main{padding:6px 6px 0}.cnc-sim .tab-main button{font-size:13px;min-height:44px}
+}
+.cnc-sim .sim-toolbar-actions select{max-width:150px}
+.cnc-sim .kpi-time{flex:1.3 1 0}.cnc-sim .kpi-left{font-weight:500;color:var(--ink-muted);font-size:15px}
+.cnc-sim .sim-alerts .alert.info{background:#fff;border-color:var(--line);border-left-color:var(--columbia-blue);color:var(--ink-muted)}

@@ -30,3 +30,10 @@ Pedido do Gustavo: menos coisa grande e desalinhada, mais limpo, sem tirar conte
 - Cartões de etapa com nome em até duas linhas; campo "Sobremetal desta face" com dica menor para caber.
 - Recebimento mostra a tabela "Ferramentas do trabalho".
 
+
+## Apresentação ISO 9001 (11/12/2026)
+
+- Simulador: fundo claro (#eef3f7), peça em azul Columbia, cortes em cinza claro; KPIs na barra superior; avisos críticos no canto superior direito do 3D; cartão de parada M0 no centro com "Continuar simulação" em destaque; abas principais (Simulação, Retomada, Paradas, Calibração) separadas de "Detalhes".
+- Estados de cavidade no 3D (número discreto na ordem de execução): base, selecionada, já usinada, concluída na simulação, piloto, parada depois, fora desta simulação.
+- Inspeção da etapa: cartão `.sp-inspection` com etiqueta "Demonstração ISO 9001", linha de estados e tabela de cotas; não conforme em vermelho e nunca com botão de liberar.
+- Melhoria contínua (`.ci-view`): etiquetas Funcional / Demonstração / Fase futura; nenhum percentual de ganho.

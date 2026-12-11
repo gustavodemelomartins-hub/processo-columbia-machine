@@ -6,7 +6,7 @@ let scene,camera,renderer,view,root3d,pathAll,pathDone,toolObj,materialMesh,feat
 const tmp=new THREE.Vector3();
 function mat(color,metal=.2,rough=.6,extra={}){return new THREE.MeshStandardMaterial(Object.assign({color,metalness:metal,roughness:rough},extra))}
 function init3d(){
- scene=new THREE.Scene();scene.background=new THREE.Color('#e6edf2');
+ scene=new THREE.Scene();scene.background=new THREE.Color('#eef3f7');
  camera=new THREE.PerspectiveCamera(38,1,1,20000);
  // Tela de toque com alta densidade: sem MSAA (a própria densidade suaviza) e no máximo 1,5× de pixels.
  renderer=new THREE.WebGLRenderer({antialias:!(TOUCH&&devicePixelRatio>=2)});renderer.setPixelRatio(PR_MAX);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -57,13 +57,28 @@ function render(){
 }
 function frame(){
  const s=settings.stock;if(!s)return;
- const span=Math.max(s.w,s.h,200);view.radius=span*1.45;view.target.set(s.cx+settings.zero.dx*0,-s.t/2,-s.cy);view.yaw=.75;view.pitch=.62;
+ const span=Math.max(s.w,s.h,200);view.radius=span*(cur&&(cur.setup||cur.parent&&cur.parent.setup)?1.6:1.45);view.target.set(s.cx+settings.zero.dx*0,-s.t/2,-s.cy);view.yaw=.75;view.pitch=.62;
 }
 function disposeObj(o){if(!o)return;o.parent&&o.parent.remove(o);o.traverse(c=>{c.geometry&&c.geometry.dispose();if(c.material){(Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose())}})}
 
-// Mesa e pórtico ilustrativos do 3D da jornada (Mini Portal); dimensões físicas não cadastradas.
+// Programa da OS: a mesma montagem da vista 3D do Processo (MiniPortalSetup), na etapa que o cadastro liga ao programa.
+// Cena do Processo: peça com fundo em y=plateBottom; aqui o topo da peça é o Z0 do programa.
+function buildProcessSetup(setup){
+ const cfg=PROCESS_CONFIG;const g=new THREE.Group();g.name='setup-do-processo';
+ const S=MiniPortalSetup.build(g,cfg,{shadows:false});
+ const onCalcos=setup.kind==='calcos',inside=setup.inside;const plateBottom=onCalcos?cfg.simulation.support_top_y:cfg.simulation.table_top_y;const top=plateBottom+cfg.simulation.part_mm.thickness;
+ S.supports.visible=onCalcos;S.clamps.visible=!onCalcos&&!inside;S.strapClamps.visible=onCalcos&&!inside;S.innerClamps.visible=inside;
+ const studLength=top+40-cfg.simulation.table_top_y;S.innerClamps.children.forEach(c=>{c.position.y=top;const stud=c.getObjectByName('inner-stud');stud.scale.y=studLength;stud.position.y=40-studLength/2});
+ // Cabeçote e carro fixos da ilustração saem: aqui o cabeçote acompanha a ferramenta.
+ S.machine.children.filter(m=>m.name==='machine-head'||m.name==='machine-carriage').forEach(m=>m.visible=false);
+ g.position.y=settings.zero.topZ-top;g.userData={setup,plateBottom,top};return g;
+}
+// Sem programa da OS: mesa e pórtico ilustrativos (Mini Portal); dimensões físicas não cadastradas.
 function buildMachine(){
- disposeObj(machineGroup);machineGroup=new THREE.Group();machineGroup.name='mini-portal-ilustrativa';
+ disposeObj(machineGroup);
+ const setup=cur&&(cur.setup||(cur.parent&&cur.parent.setup));
+ if(setup&&typeof MiniPortalSetup!=='undefined'){machineGroup=buildProcessSetup(setup);machineGroup.visible=$('layerMachine').checked;root3d.add(machineGroup);return}
+ machineGroup=new THREE.Group();machineGroup.name='mini-portal-ilustrativa';
  const s=settings.stock;const metal=mat(0x8094a3,.55,.5),steel=mat(0x526878,.65,.4),dark=mat(0x455661,.55,.5),caseMat=mat(0xe5e9e8,.05,.7);
  const tw=Math.max(1840,s.w+400),td=Math.max(1060,s.h+300);const top=-s.t; // mesa sob o bruto (calços não cadastrados)
  const box=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);machineGroup.add(b);return b};
@@ -80,7 +95,7 @@ function buildMachine(){
 // e cor só nos blocos alterados e envia à GPU só esses blocos.
 const TILE=64;
 const M={gen:0,ready:false,done:0,want:0,inflight:false,tiles:[],dirtyTiles:new Set(),walls:null,removed:0,hits:[]};
-const C_RAW=new THREE.Color('#8e9ba5'),C_CUT=new THREE.Color('#c9d6df'),C_THRU=new THREE.Color('#3c4a55');
+const C_RAW=new THREE.Color('#4a86c5'),C_CUT=new THREE.Color('#c3cfd8'),C_THRU=new THREE.Color('#33414c'); // peça azul como no Processo; usinado em aço claro
 let matMaterial=null;
 function buildMaterial(){
  disposeObj(materialMesh);disposeObj(stockEdges);
@@ -91,7 +106,7 @@ function buildMaterial(){
   top:new Float32Array(nx*ny).fill(settings.zero.topZ),bottom:new Float32Array(nx*ny).fill(settings.zero.topZ-s.t),touch:new Uint8Array(nx*ny)});
  carveLaser();
  materialMesh=new THREE.Group();materialMesh.name='material-estimado';
- matMaterial=mat(0xffffff,.35,.45,{vertexColors:true,side:THREE.DoubleSide});
+ matMaterial=mat(0xffffff,0,.72,{vertexColors:true,side:THREE.DoubleSide});
  M.tiles=[];M.dirtyTiles.clear();lodOn=false;
  const tx=Math.ceil((nx-1)/TILE),ty=Math.ceil((ny-1)/TILE);M.tx=tx;M.ty=ty;
  for(let b=0;b<ty;b++)for(let a=0;a<tx;a++){
@@ -100,12 +115,12 @@ function buildMaterial(){
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const v=(j*w+i)*3;pos[v]=x0+(i0+i+.5)*cell;pos[v+2]=-(y0+(j0+j+.5)*cell)}
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(w*h*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(w*h*3),3));
   const idx=new (w*h>65535?Uint32Array:Uint16Array)((w-1)*(h-1)*6);let q=0;
-  for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const p0=j*w+i,p1=p0+1,p2=p0+w,p3=p2+1;idx[q++]=p0;idx[q++]=p2;idx[q++]=p1;idx[q++]=p1;idx[q++]=p2;idx[q++]=p3}
+  for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const p0=j*w+i,p1=p0+1,p2=p0+w,p3=p2+1;idx[q++]=p0;idx[q++]=p1;idx[q++]=p2;idx[q++]=p1;idx[q++]=p3;idx[q++]=p2} // frente para cima (antes a face de cima era desenhada de costas e escurecia)
   const full=new THREE.BufferAttribute(idx,1);g.setIndex(full);
   // nível de detalhe só visual (play pesado): uma célula a cada duas, bordas do bloco mantidas
   const cols=[],rows=[];for(let i=0;i<w;i+=2)cols.push(i);if(cols[cols.length-1]!==w-1)cols.push(w-1);for(let j=0;j<h;j+=2)rows.push(j);if(rows[rows.length-1]!==h-1)rows.push(h-1);
   const li=new (w*h>65535?Uint32Array:Uint16Array)((cols.length-1)*(rows.length-1)*6);q=0;
-  for(let b2=0;b2<rows.length-1;b2++)for(let a2=0;a2<cols.length-1;a2++){const p0=rows[b2]*w+cols[a2],p1=rows[b2]*w+cols[a2+1],p2=rows[b2+1]*w+cols[a2],p3=rows[b2+1]*w+cols[a2+1];li[q++]=p0;li[q++]=p2;li[q++]=p1;li[q++]=p1;li[q++]=p2;li[q++]=p3}
+  for(let b2=0;b2<rows.length-1;b2++)for(let a2=0;a2<cols.length-1;a2++){const p0=rows[b2]*w+cols[a2],p1=rows[b2]*w+cols[a2+1],p2=rows[b2+1]*w+cols[a2],p3=rows[b2+1]*w+cols[a2+1];li[q++]=p0;li[q++]=p1;li[q++]=p2;li[q++]=p1;li[q++]=p3;li[q++]=p2}
   const m=new THREE.Mesh(g,matMaterial);m.userData={i0,j0,w,h,full,lod:new THREE.BufferAttribute(li,1)};materialMesh.add(m);M.tiles.push(m);M.dirtyTiles.add(M.tiles.length-1);
  }
  // paredes laterais: anel do contorno (topo e fundo)
@@ -193,7 +208,9 @@ function buildTool(){
  disposeObj(toolObj);toolObj=new THREE.Group();toolObj.name='ferramenta';
  root3d.add(toolObj);setToolShape(null);
 }
-let toolShapeFor=undefined;
+let toolShapeFor=undefined,toolSpin=null;
+// Insertos cadastrados no Processo (ex.: T3 = cabeçote Ø32 R3 com 3 insertos, Gustavo 11/12/2026).
+function toolInserts(t){const c=typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.tool_inserts;return c&&c[t]?c[t]:null}
 function setToolShape(t){
  if(toolShapeFor===t)return;toolShapeFor=t;
  while(toolObj.children.length)disposeObj(toolObj.children[0]);
@@ -201,12 +218,35 @@ function setToolShape(t){
  const zMin=P.res?.summary.tools.find(x=>x.t===t)?.zMin;
  // Comprimento exposto mostrado = descida programada + 10 mm (regra usual de montagem; sugestão, não medida).
  const L=Math.max(30,(Number.isFinite(zMin)?Math.abs(Math.min(0,zMin)):20)+10);
+ const steel=mat(0x8796a1,.7,.32),dark=mat(0x34424d,.6,.4),gold=mat(0xd6a24c,.7,.32),carbide=mat(0x23292e,.35,.45),housing=mat(0xe8ecef,.08,.6),blueTrim=mat(0x0066b3,.3,.5);
+ toolSpin=new THREE.Group();toolSpin.name='corpo-da-ferramenta';toolObj.add(toolSpin);
+ const add=(geo,m,y,parent=toolObj)=>{const o=new THREE.Mesh(geo,m);o.position.y=y;parent.add(o);return o};
+ const ins=toolInserts(t);let R=6;
  if(g.known){
-  const cutter=new THREE.Mesh(new THREE.CylinderGeometry(g.R,g.R,L,40),mat(0xd8a24a,.7,.35));cutter.position.y=L/2;toolObj.add(cutter);
-  const holder=new THREE.Mesh(new THREE.CylinderGeometry(Math.max(g.R*1.3,25),Math.max(g.R*1.3,25),60,32),mat(0x5d6e7b,.6,.4,{transparent:true,opacity:.75}));holder.position.y=L+30;toolObj.add(holder);
+  R=g.R;
+  if(ins&&ins.inserts){
+   // Cabeçote de insertos: corpo de aço e os insertos na ponta (quantidade cadastrada; forma ilustrativa).
+   add(new THREE.CylinderGeometry(R*.8,R*.8,L,36),steel,L/2,toolSpin);
+   for(let k=0;k<ins.inserts;k++){const a=k/ins.inserts*Math.PI*2;const pl=new THREE.Mesh(new THREE.BoxGeometry(R*.42,Math.max(4,R*.28),Math.max(2.5,R*.16)),carbide);
+    pl.position.set(Math.cos(a)*R*.72,Math.max(2,R*.14),Math.sin(a)*R*.72);pl.rotation.y=-a+Math.PI/2;toolSpin.add(pl)}
+  }else{
+   // Fresa: região de corte dourada e haste de aço (corte útil não cadastrado: altura só ilustrativa).
+   const cut=Math.min(L,Math.max(R*2.5,20));add(new THREE.CylinderGeometry(R,R,cut,32),gold,cut/2,toolSpin);
+   if(L>cut)add(new THREE.CylinderGeometry(R*.92,R*.92,L-cut,32),steel,cut+(L-cut)/2,toolSpin);
+   for(let f=0;f<3;f++){const pts=[];for(let i=0;i<=24;i++){const an=f*Math.PI*2/3+i/24*Math.PI*1.2;pts.push(new THREE.Vector3(Math.cos(an)*(R+.2),i/24*cut,Math.sin(an)*(R+.2)))}toolSpin.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x6c532e})))}
+  }
  }else{
-  const cone=new THREE.Mesh(new THREE.ConeGeometry(6,30,20),mat(0xd8a24a,.4,.5));cone.rotation.x=Math.PI;cone.position.y=15;toolObj.add(cone);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(6,30,20),gold);cone.rotation.x=Math.PI;cone.position.y=15;toolObj.add(cone);
  }
+ // Porta-ferramenta, nariz do eixo e cabeçote: ilustrativos (dimensões da máquina não cadastradas).
+ const hr=Math.max(R*1.15,24);
+ add(new THREE.CylinderGeometry(hr,hr,26,32),dark,L+13);
+ add(new THREE.CylinderGeometry(34,hr,46,32),dark,L+26+23);
+ add(new THREE.CylinderGeometry(46,46,12,32),blueTrim,L+72+6);
+ add(new THREE.CylinderGeometry(62,62,90,40),steel,L+84+45);
+ housing.transparent=true;housing.opacity=.82;housing.depthWrite=false;
+ const head=new THREE.Mesh(new THREE.BoxGeometry(170,240,190),housing);head.position.y=L+174+120;head.renderOrder=1;toolObj.add(head);
+ const edge=new THREE.LineSegments(new THREE.EdgesGeometry(head.geometry),new THREE.LineBasicMaterial({color:0xb4c0c9}));edge.position.copy(head.position);toolObj.add(edge);
 }
 
 // ---------- geometria reconhecida ----------

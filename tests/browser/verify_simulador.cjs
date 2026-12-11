@@ -26,6 +26,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.waitForTimeout(400);assert.equal((await p.evaluate(()=>CNCSim.state)).time,paused,'pausa congela o relógio');
  await p.click('#sim-play');await p.waitForTimeout(600);await p.click('#sim-play');assert.ok((await p.evaluate(()=>CNCSim.state)).time>paused,'retoma de onde parou');
  // 3. Bloco a bloco: avança para a próxima linha com movimento e destaca o código.
+ await p.click('#cncSim .sim-tabs button[data-sim-tab=code]'); // código CNC fica em Detalhes desde o redesenho de 11/12/2026
  const before=(await p.evaluate(()=>CNCSim.state)).line;await p.click('#sim-stepFwd');await p.click('#sim-stepFwd');s=await p.evaluate(()=>CNCSim.state);assert.ok(s.line>before,'bloco a bloco avança');
  assert.equal(await p.locator('#cncSim .code-row.cur .ln').textContent(),String(s.line));
  // 4. Clicar numa linha do código posiciona a simulação nela.

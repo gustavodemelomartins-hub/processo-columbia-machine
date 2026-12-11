@@ -79,3 +79,13 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 28. Transição entre cavidades não seguidas: o gerado sobe com o bloco do próprio programa (`G53G0Z0H0`), vai ao XY de entrada em Z de máquina e desce com o mesmo `G43 ... Z H D` do início do programa, com a refrigeração ligada. Esse padrão é aceito na Mini Portal ou preferem desligar M8 na subida?
 29. Programa gerado começa com comentários de identificação (`(RETOMADA GERADA NO SIMULADOR ...)`) depois do cabeçalho do CAM. O DNC/CIMNET aceita comentários nessa posição e o nome `O003_RETOMADA_C6-12.TAP`?
 
+
+## Apresentação ISO 9001 (11/12/2026)
+
+30. Posição de manutenção para virar/trocar insertos na Mini Portal (e nas Eurotech): coordenada G53 validada por máquina. Hoje o simulador só planeja e mostra o M0 depois da cavidade; nenhum movimento é gerado. Nas Eurotech o costume é Y negativo, mas fim de curso não pode ser destino programado.
+31. T3 (cabeçote Ø32 R3, 3 insertos virados juntos): quantas arestas úteis por inserto e quantas cavidades por jogo de arestas? Hoje só existe a referência aproximada do operador (revisar a cada 5 cavidades), sem durabilidade presumida.
+32. Plano de inspeção do O005 usa 105,7 ±0,1 e 243,4 ±0,1 (desenho p.1, detalhe B, leitura visual já usada na proposta in-process). A qualidade confirma essas cotas, os limites e o instrumento?
+33. O007 (T6 Ø10, raios): qual cota e limites a qualidade quer medir no raio de canto? Hoje só a concordância T8/T6 sem degrau (atributo) e o raio sem limite cadastrado.
+34. Compensação real de raio (D8 para T8, D6 para T6) e método de correção de desgaste na Mini Portal: o registro da calibração não altera nada no comando.
+35. Revisão dos programas: os TAPs não trazem número de revisão; a ficha de inspeção mostra "rev. não informada". Como o Rafael identifica revisões?
+36. Preset padronizado: método de medição (presetador fora da máquina? apalpador?) e tempos medidos hoje × proposto para o cálculo da tela Melhoria contínua.

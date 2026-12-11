@@ -2094,5 +2094,139 @@
       13,
       2
     ]
+  },
+  "tool_inserts": {
+    "3": {
+      "inserts": 3,
+      "edges_per_insert": null,
+      "turned_together": true,
+      "head": "cabeçote alto avanço Ø32 R3",
+      "source": "Gustavo, 11/12/2026: T3 usa cabeçote Ø32 R3 com três insertos, normalmente virados juntos",
+      "edges_source": "não informado; não presumir arestas nem durabilidade"
+    }
+  },
+  "quality_demo": {
+    "status": "demonstração",
+    "storage": "somente neste navegador; não é evidência de auditoria nem registro oficial",
+    "defined_by": "proposta: engenharia/qualidade define quais cotas e em quais etapas; nada aqui altera TAP ou corretor",
+    "decision": "Gustavo, 11/12/2026: inspeção dimensional por operação e calibração da cavidade piloto para a apresentação ISO 9001 (substitui, só nestas etapas, a regra antiga de não mostrar inspeção formal)"
+  },
+  "inspection_plans": {
+    "8": {
+      "program": "O005.TAP",
+      "title": "Acabamento das cavidades · T8 Ø25",
+      "after": "todas as cavidades concluídas",
+      "items": [
+        {
+          "id": "cav-b-105",
+          "label": "Cavidade · detalhe B · 105,7",
+          "nominal_mm": 105.7,
+          "tolerance_plus_minus_mm": 0.1,
+          "source": "desenho p.1, detalhe B (leitura visual, já usada na proposta in-process do O005)",
+          "drawing": {
+            "page": 1,
+            "detail": "B"
+          }
+        },
+        {
+          "id": "cav-b-243",
+          "label": "Cavidade · detalhe B · 243,4",
+          "nominal_mm": 243.4,
+          "tolerance_plus_minus_mm": 0.1,
+          "source": "desenho p.1, detalhe B (leitura visual, já usada na proposta in-process do O005)",
+          "drawing": {
+            "page": 1,
+            "detail": "B"
+          }
+        }
+      ]
+    },
+    "10": {
+      "program": "O007.TAP",
+      "title": "Acabamento dos raios · T6 Ø10",
+      "after": "todas as cavidades concluídas",
+      "items": [
+        {
+          "id": "raio-degrau",
+          "label": "Concordância T8/T6 sem degrau",
+          "type": "atributo",
+          "source": "proposta in-process existente do O007 (conferir a concordância com o acabamento de T8)"
+        },
+        {
+          "id": "raio-canto",
+          "label": "Raio de canto da cavidade",
+          "nominal_mm": null,
+          "tolerance_plus_minus_mm": null,
+          "required": false,
+          "source": "cota e limites a definir pela engenharia/qualidade (não cadastrados)"
+        }
+      ]
+    }
+  },
+  "calibration_plans": {
+    "O005.TAP": {
+      "phase": 8,
+      "tool_id": 8,
+      "title": "Acabamento das cavidades com a fresa Ø25",
+      "tool_text": "T8 · 8-TOPO D25MM LONGA · Ø25, raio de ponta 0,0 no cabeçalho do CAM",
+      "compensation": "G41 com D#1 (#1=8, D8), linha N15 do O005",
+      "passes": "ACABAMENTO 0,3 / 0,1 / 0,0 com G41 (comentários do programa)",
+      "allowance_mm": 0.2,
+      "allowance_source": "proposta in-process existente: 0,2 mm de sobremetal para calibração",
+      "items": [
+        {
+          "id": "cav-b-105",
+          "label": "Cavidade · detalhe B · 105,7",
+          "nominal_mm": 105.7,
+          "tolerance_plus_minus_mm": 0.1,
+          "source": "desenho p.1, detalhe B (leitura visual, já usada na proposta in-process do O005)",
+          "drawing": {
+            "page": 1,
+            "detail": "B"
+          }
+        },
+        {
+          "id": "cav-b-243",
+          "label": "Cavidade · detalhe B · 243,4",
+          "nominal_mm": 243.4,
+          "tolerance_plus_minus_mm": 0.1,
+          "source": "desenho p.1, detalhe B (leitura visual, já usada na proposta in-process do O005)",
+          "drawing": {
+            "page": 1,
+            "detail": "B"
+          }
+        }
+      ]
+    },
+    "O007.TAP": {
+      "phase": 10,
+      "tool_id": 6,
+      "title": "Acabamento dos raios com a fresa Ø10",
+      "tool_text": "T6 · 6-TOPO D10MM LONGA · Ø10, raio de ponta 0,0 no cabeçalho do CAM",
+      "compensation": "G41 com D#1 (#1=6, D6), linha N155 do O007",
+      "passes": "RAIO 0,2 / 0,1 / 0,0 L1 com G41 (comentários do programa)",
+      "items": [
+        {
+          "id": "raio-degrau",
+          "label": "Concordância T8/T6 sem degrau",
+          "type": "atributo",
+          "source": "proposta in-process existente do O007 (conferir a concordância com o acabamento de T8)"
+        },
+        {
+          "id": "raio-canto",
+          "label": "Raio de canto da cavidade",
+          "nominal_mm": null,
+          "tolerance_plus_minus_mm": null,
+          "required": false,
+          "source": "cota e limites a definir pela engenharia/qualidade (não cadastrados)"
+        }
+      ],
+      "not_applicable": [
+        {
+          "tool_id": 5,
+          "why": "T5 (Ø12) só aparece em ciclo de furação G81 no O006 e no O007, sem contorno com G41: não há raio para calibrar"
+        }
+      ]
+    }
   }
 }

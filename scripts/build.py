@@ -26,7 +26,7 @@ values={
  'TOOL_REFERENCE_PHOTOS':json.dumps({tool:{'dataUrl':data_uri(photo['file'],'image/jpeg'),'origin':'Gustavo, '+'/'.join(reversed(config['tool_reference_photos']['received'].split('-')[1:]))+' · '+photo['original'].rsplit('/',1)[1],'reference':True} for tool,photo in config['tool_reference_photos']['tools'].items()}),
 }
 files={
- 'THREE':'vendor/three/three.min.js','GVIEWER':'app/simulation/gviewer-precomputed.js',
+ 'THREE':'vendor/three/three.min.js','GVIEWER':'app/simulation/gviewer-precomputed.js','SETUP_MODELS':'app/simulation/setup_models.js','QUALITY_DOMAIN':'app/quality/quality_domain.js','QUALITY_STORE':'app/quality/quality_store.js','INSPECTION_UI':'app/quality/inspection_ui.js','CI_VIEW':'app/quality/melhorias-view.html',
  'CNC_PAYLOAD':'data/derived/cnc_payload.b64','DRAWING_PAGES':'assets/drawings/drawing_pages.json',
  'STORAGE':'app/storage.js','OPERATOR_LAYER':'app/operator_layer.js','OPERATOR_CSS':'app/operator.css',
  'COLUMBIA_BRAND_CSS':'app/columbia_brand.css','THREE_INTERACTION':'app/simulation/three_interaction.js',
@@ -45,9 +45,9 @@ files={
 }
 values.update({key:read(path) for key,path in files.items()})
 SIM_DIR='app/simulador/'
-values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','geometry_inference.js','material_engine.js'))
+values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','plan_domain.js','geometry_inference.js','material_engine.js'))
 # three_interaction.js entra também aqui: na jornada ele fica dentro de init3d (escopo local).
-values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n})();'
+values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n'+read(SIM_DIR+'sim_panels.js')+'\n})();'
 values['DS_TOKENS_CSS']=compile_css(ROOT)
 token=re.compile(r'__([A-Z_]+)__')
 expanding=[]

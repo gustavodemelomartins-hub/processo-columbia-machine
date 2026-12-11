@@ -1,0 +1,56 @@
+<section class="ci-view" id="melhorias" hidden aria-labelledby="ciTitle">
+ <header class="ci-head">
+  <span class="qi-tag">Proposta · implantação da ISO 9001</span>
+  <h2 id="ciTitle">Melhoria contínua</h2>
+  <p>Como o Processo e o Simulador CNC apoiam a padronização da usinagem da OS 10-713. O sistema é uma ferramenta de apoio: não garante certificação ISO 9001. Nenhum ganho é estimado aqui sem dado medido na fábrica.</p>
+ </header>
+ <section class="ci-card" aria-labelledby="ciIsoTitle">
+  <h3 id="ciIsoTitle">Apoio à ISO 9001 no protótipo</h3>
+  <p class="ci-legend"><span class="ci-st" data-s="ok">Funcional</span> usado hoje no protótipo · <span class="ci-st" data-s="demo">Demonstração</span> fluxo completo, registros só neste navegador · <span class="ci-st" data-s="future">Fase futura</span> depende de banco de dados, acesso ou validação</p>
+  <div class="ci-table-wrap"><table class="ds-table ci-iso">
+   <thead><tr><th scope="col">Tema</th><th scope="col">O que existe</th><th scope="col">Situação</th><th scope="col">Requisito relacionado (referência)</th></tr></thead>
+   <tbody>
+    <tr><td>Padronização do processo</td><td>Sequência O001 → O0021 com setups, garras e "Como fazer" por etapa; mesmo 3D no Processo e no Simulador.</td><td><span class="ci-st" data-s="ok">Funcional</span></td><td>8.5.1 Controle de produção</td></tr>
+    <tr><td>Controle de revisão de programas</td><td>Cada TAP identificado por arquivo e SHA-256 conferido; originais imutáveis; matriz de programas recebidos. Revisão formal aprovada: fase futura.</td><td><span class="ci-st" data-s="ok">Funcional</span> <span class="ci-st" data-s="future">Aprovação: futura</span></td><td>7.5.3 Controle de informação documentada</td></tr>
+    <tr><td>Instruções de trabalho</td><td>Etapa com programa, ferramentas, montagem, desenho e simulação do mesmo programa.</td><td><span class="ci-st" data-s="ok">Funcional</span></td><td>7.5 Informação documentada · 8.5.1</td></tr>
+    <tr><td>Inspeção dimensional por operação</td><td>Folha de cotas após o acabamento O005 e O007, classificação automática pelos limites cadastrados, liberação por responsável.</td><td><span class="ci-st" data-s="demo">Demonstração</span></td><td>8.6 Liberação · 7.1.5 Monitoramento e medição</td></tr>
+    <tr><td>Calibração da cavidade piloto</td><td>Proposta de controle dimensional durante a usinagem: piloto, M0, medição, compensação registrada, validação e liberação das demais (só O005/T8 Ø25 e O007/T6 Ø10).</td><td><span class="ci-st" data-s="demo">Demonstração</span></td><td>8.5.1 · 7.1.5</td></tr>
+    <tr><td>Rastreabilidade</td><td>Registro da peça com início/fim de cada etapa, inspeções e calibrações; exportação em JSON.</td><td><span class="ci-st" data-s="demo">Demonstração</span></td><td>8.5.2 Identificação e rastreabilidade</td></tr>
+    <tr><td>Controle de não conformidade</td><td>Medida fora do limite bloqueia a liberação e fica encaminhada para avaliação, com disposição registrada.</td><td><span class="ci-st" data-s="demo">Demonstração</span></td><td>8.7 Controle de saídas não conformes</td></tr>
+    <tr><td>Redução de retrabalho</td><td>Retomada só das cavidades que faltam, conferida contra o programa original; paradas planejadas para insertos.</td><td><span class="ci-st" data-s="ok">Funcional no simulador</span> <span class="ci-st" data-s="future">Validação industrial: futura</span></td><td>10.3 Melhoria contínua</td></tr>
+    <tr><td>Gestão de ferramentas</td><td>Vida do insert por aresta, consumo planejado × confirmado pelo operador, cadastro de ferramentas e fotos.</td><td><span class="ci-st" data-s="demo">Parcial</span></td><td>7.1.3 Infraestrutura · 8.5.1</td></tr>
+    <tr><td>Acompanhamento de produtividade</td><td>Tempos do TAP são estimativas (+20%); tempos reais registrados por etapa. Indicadores reais: fase futura.</td><td><span class="ci-st" data-s="future">Fase futura</span></td><td>9.1 Monitoramento e análise</td></tr>
+   </tbody>
+  </table></div>
+  <p class="ci-note">Referências de requisito para orientar a conversa com a qualidade; a aderência é avaliada pela organização e pela auditoria, não pelo sistema.</p>
+ </section>
+ <section class="ci-card" aria-labelledby="ciPresetTitle">
+  <h3 id="ciPresetTitle">Padronização de preset · proposta técnica</h3>
+  <p>Proposta sujeita a validação por máquina, comando CNC e método de medição. Nada aqui altera corretores ou programas.</p>
+  <div class="ci-compare">
+   <div class="ci-col"><h4>Hoje</h4><ul>
+    <li>Cada ferramenta que entra pela primeira vez numa operação é presetada no topo da peça.</li>
+    <li>Na OS 10-713 isso acontece <b id="ciPresetCount">—</b> vezes (<span id="ciPresetDetail">—</span>), contado a partir do próprio processo.</li>
+    <li>Referência e medição dependem do operador e da montagem do dia.</li>
+   </ul></div>
+   <div class="ci-col ci-proposed"><h4>Proposto</h4><ul>
+    <li>Comprimento das ferramentas pré-referenciado fora do ciclo de usinagem, numa referência comum.</li>
+    <li>Tabela de corretores controlada (comprimento e raio) por máquina.</li>
+    <li>Zero peça definido por setup, conferido uma vez por montagem.</li>
+    <li>Menos medições repetitivas e o mesmo método para todos os operadores.</li>
+   </ul></div>
+  </div>
+  <div class="ci-calc">
+   <h4>Cálculo de tempo (preencher com tempos medidos na fábrica)</h4>
+   <div class="ci-calc-row">
+    <label>Tempo medido por preset hoje<span><input id="ciNow" type="number" min="0" step="0.5" inputmode="decimal" placeholder="medir"> min</span></label>
+    <label>Tempo medido com o método proposto<span><input id="ciNew" type="number" min="0" step="0.5" inputmode="decimal" placeholder="medir"> min</span></label>
+    <output id="ciResult" for="ciNow ciNew">Sem tempos medidos: nenhuma economia é estimada.</output>
+   </div>
+  </div>
+ </section>
+ <section class="ci-card ci-links" aria-label="Ver no protótipo">
+  <h3>Ver no protótipo</h3>
+  <p><button type="button" class="ds-btn" id="ciOpenInspection">Inspeção do acabamento O005</button> <button type="button" class="ds-btn" id="ciOpenCalib">Calibração da cavidade piloto</button> <button type="button" class="ds-btn" id="ciOpenStops">Paradas para insertos no O003</button></p>
+ </section>
+</section>
