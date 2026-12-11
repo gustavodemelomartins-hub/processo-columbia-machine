@@ -43,6 +43,29 @@ assert.equal(P.findStops(L).filter(s=>s.code==='M0').length>=2,true);
 const pilot=P.insertStops(res.lines,det.cavities,[{after:12,action:'piloto'}],{allowLast:true});
 assert.equal(pilot.inserted.length,1,'piloto: M0 também depois da última cavidade quando pedido');
 
+// 3b. Uma demonstração M0 nunca vira TAP exportável pela geração de uma retomada.
+const demoRes=C.interpret(out.text),demoDet=R.detect(demoRes);
+for(const ids of [[1,2,3,4,5,6,7,8,9,10,11,12],[8]]){
+ const g=R.generate(demoRes,demoDet,ids,{name:'PLANO_DEMO.TAP'});
+ assert.equal(g.candidate,true,'demonstração continua disponível para análise virtual');
+ assert.equal(g.exportable,false,'retomada de demonstração permanece bloqueada');
+ assert.match(g.blocked.join(' '),/demonstração.*produção/i,'motivo de bloqueio explícito');
+}
+// Selecionar uma cavidade sem o comentário M0 não apaga a proveniência demonstrativa.
+const bodyDemo=C.interpret(P.insertStops(res.lines,det.cavities,P.everyN(12,4)).text);
+const firstDemo=R.generate(bodyDemo,R.detect(bodyDemo),[12],{name:'DEMO.TAP'});
+const secondSource=C.interpret(firstDemo.text);
+assert.equal(R.generate(secondSource,R.detect(secondSource),[1],{name:'DERIVADO.TAP'}).exportable,false,'restrição acompanha derivações sucessivas');
+for(const marker of ['Demonstração','NAO USAR NA MAQUINA']){
+ const marked=C.interpret(text.replace('%','%\r\n('+marker+')'));
+ const g=R.generate(marked,R.detect(marked),[8],{name:'DEMO.TAP'});
+ assert.equal(g.exportable,false,'marca de origem preserva restrição: '+marker);
+}
+// M0 já presente em um original, sem marca demonstrativa, não é bloqueio global de retomada.
+const withOriginalStop=C.interpret(text.replace('(PERCURSO - CAVIDADES)','(PERCURSO - CAVIDADES)\r\nM0'));
+assert.equal(P.findStops(withOriginalStop.lines).length,1);
+assert.equal(R.generate(withOriginalStop,R.detect(withOriginalStop),[8],{name:'ORIGINAL.TAP'}).exportable,true);
+
 // 4. Inspeção: classificação pelos limites; sem limite não classifica; não conforme nunca libera.
 const plans=JSON.parse(fs.readFileSync(path.join(root,'data/process.json'),'utf8')).inspection_plans;
 const p8=plans['8'];

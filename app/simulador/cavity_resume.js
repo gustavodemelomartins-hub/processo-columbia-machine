@@ -130,6 +130,9 @@ function generate(res,det,ids,opt={}){
   if(jumps.length&&(!det.g43||!Number.isFinite(det.g43.z)))hard.push('O programa não tem um bloco G43 com Z de aproximação: a entrada na cavidade não pode ser montada sem inventar altura.');
   if(jumps.some((c,i)=>i>0||c!==sel[0])&&!det.home)hard.push('O programa não tem retorno em Z de máquina (G53) antes da primeira cavidade: a transição entre cavidades não seguidas não pode ser montada.');
   if(hard.length)return done();
+  // A equivalência de cortes não valida uma posição de manutenção; a restrição acompanha a origem.
+  const demonstration=res.lines.some(line=>/\bDEMONSTRACAO\b|\bNAO USAR NA MAQUINA\b/.test(line.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()));
+  if(demonstration)issues.push({msg:'Programa de origem marcado como demonstração: a retomada não é liberada para produção. A posição de manutenção, a parada e a retomada precisam de validação específica por máquina.',line:null});
   const origIssues=[]; // {msg, lines:[linhas do original, 0-based]}
   const flaggedRelevant=det.flagged.filter(l=>l-1<=lastSel.lines.end||l-1>=det.footer);
   if(flaggedRelevant.length)origIssues.push({msg:'Código não interpretado antes ou dentro das cavidades escolhidas, ou no fim do programa (linha '+flaggedRelevant.slice(0,6).join(', ')+' do original): o estado da máquina não está confirmado.',lines:flaggedRelevant.map(l=>l-1)});
@@ -167,6 +170,7 @@ function generate(res,det,ids,opt={}){
     let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
     copy(0,h-1,'cabecalho');
     emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
+    if(demonstration)emit('(DEMONSTRACAO - NAO USAR NA MAQUINA)');
     emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
     emit('(CAVIDADES '+rangeLabel(sel.map(c=>c.id)).join(' ')+' DE '+det.cavities.length+')');
     emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');

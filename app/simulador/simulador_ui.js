@@ -21,39 +21,39 @@ self.onmessage=async e=>{
  try{
   if(m.type==='run'){
    const text=CNCInterpreter.decodeBytes(new Uint8Array(m.bytes));
-   self.postMessage({type:'progress',text:'Interpretando '+m.name+'…'});
+   self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Interpretando '+m.name+'…'});
    const res=CNCInterpreter.interpret(text,m.options||{});
    self._cav=CNCResume.detect(res); // cavidades e referências para "Retomar usinagem"
    self._text=text;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
    const p={};for(const k in res.points)p[k]=res.points[k].slice(); // cópia: o original fica no Worker para a geometria
-   self.postMessage({type:'interp',res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary,resume:self._cav}},
+   self.postMessage({type:'interp',sourceEpoch:m.sourceEpoch,res:{lines:res.lines,points:p,modal,modalKeys:res.modalKeys,flagged:res.flagged,executed:res.executed,diagnostics:res.diagnostics,camTools:res.camTools,operations:res.operations,firstUncertainLine:res.firstUncertainLine,summary:res.summary,resume:self._cav}},
      [p.x.buffer,p.y.buffer,p.z.buffer,p.block.buffer,p.kind.buffer,p.tool.buffer,p.feed.buffer,p.rpm.buffer,p.comp.buffer,modal.buffer]);
    self._last=res;
   }
   if(m.type==='infer'){
-   self.postMessage({type:'progress',text:'Reconhecendo a geometria…'});
+   self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Reconhecendo a geometria…'});
    const g=CNCGeometry.infer(self._last,{tools:m.tools});
    const out=Object.assign({},g);delete out.depth;delete out.touch;
-   self.postMessage({type:'geom',geom:out},out.islandOwner?[out.islandOwner.buffer]:[]);
+   self.postMessage({type:'geom',sourceEpoch:m.sourceEpoch,geom:out},out.islandOwner?[out.islandOwner.buffer]:[]);
   }
   if(m.type==='resume'){
-   self.postMessage({type:'progress',text:'Gerando e conferindo o programa…'});
+   self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
-   const g=CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});delete g.map;delete g.role;
+   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
    // Cavidade piloto (demonstração): o candidato é interpretado de novo e recebe M0 depois da última cavidade.
-   if(m.stopAfterLast&&g.candidate){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
+   if(m.stopAfterLast&&g.candidate&&!m.inprocess){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
     if(k)g.text=CNCPlan.insertStops(r2.lines,d2.cavities,[{after:k,action:'piloto'}],{sep,allowLast:true,header:m.header,label:()=>m.stopLabel||'CAVIDADE PILOTO - MEDIR'}).text;
     g.demo=true;g.exportable=false;g.ok=false}
-   if(m.tag)g.tag=m.tag;if(m.physIds)g.physIds=m.physIds;
+   if(m.tag)g.tag=m.tag;else delete g.tag;if(m.physIds)g.physIds=m.physIds;
    self.postMessage({type:'resume',result:g});
   }
   // Paradas planejadas (demonstração): comentário + M0 depois das cavidades escolhidas; nenhum movimento criado.
   if(m.type==='plan'){
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
    const out=CNCPlan.insertStops(self._last.lines,self._cav.cavities,m.stops,{sep,tool:m.tool,header:m.header});
-   self.postMessage({type:'plan',result:{text:out.text,inserted:out.inserted,stops:out.stops,tag:m.tag}});
+   self.postMessage({type:'plan',result:{text:out.text,inserted:out.inserted,stops:out.stops,tag:m.tag,sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch}});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
@@ -65,14 +65,18 @@ self.onmessage=async e=>{
    self.postMessage({type:'mat',gen:m.gen,done:e.done,removed:e.removed,hits:e.hits.slice(),swept:e.swept,region:r},r?[r.top.buffer,r.touch.buffer]:[]);
   }
   if(m.type==='mat-hash'&&m.gen===self._matGen)self.postMessage({type:'mat-hash',gen:m.gen,hash:self._mat.hash(),done:self._mat.done,swept:self._mat.swept,removed:self._mat.removed});
- }catch(err){self.postMessage({type:'error',message:String(err&&err.message||err)})}
+ }catch(err){self.postMessage({type:'error',sourceEpoch:m.sourceEpoch,message:String(err&&err.message||err)})}
 };`;
 // Worker criado só no primeiro uso, para não pesar a abertura da jornada.
 let worker=undefined;
 function ensureWorker(){if(worker!==undefined)return;try{worker=new Worker(URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'})));worker.onmessage=e=>onWorker(e)}catch(e){worker=null}}
 // Sem Worker (navegador restrito): executa na própria página.
 let pageWorker=null;
+let programEpoch=0,generationEpoch=0;
 function post(msg){
+ if(['run','infer','resume','plan'].includes(msg.type))msg.sourceEpoch=programEpoch;
+ if(msg.type==='resume'||msg.type==='plan')msg.requestEpoch=generationEpoch;
+ if(msg.type==='resume'&&cur&&!cur.parent&&cur.os?.name==='O007.TAP'){msg.inprocess=true;msg.contours=DATA.contours}
  ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
  if(!pageWorker){pageWorker={self:{postMessage:d=>onWorker({data:d})}};new Function('self',workerSource.slice(coreSource.length))(pageWorker.self)}
@@ -103,13 +107,14 @@ function refreshProgramSelect(active){
 $('programSelect').onchange=e=>openProgram(programs[+e.target.value]);
 function busy(text){$('busy').hidden=!text;if(text)$('busyText').textContent=text}
 function openProgram(entry){
- pause();cur=entry;P.geom=null;busy('Interpretando '+entry.name+'…');$('emptyState').hidden=true;
+ cancelMaintenanceDemo();programEpoch++;generationEpoch++;pause();$('actions').hidden=true;$('side').hidden=true;$('main').classList.add('no-panel');cur=entry;P.geom=null;busy('Interpretando '+entry.name+'…');$('emptyState').hidden=true;
  settings.userStock=false;settings.tools={};selectedFeature=null;resetResume();resetPanels();
  const copy=entry.bytes.slice().buffer;
  post({type:'run',bytes:copy,name:entry.name,options:{blockSkip:settings.blockSkip}});
 }
 function onWorker(e){
  const m=e.data;
+ if(m.sourceEpoch!==undefined&&m.sourceEpoch!==programEpoch||m.requestEpoch!==undefined&&m.requestEpoch!==generationEpoch)return;
  if(m.type==='progress')busy(m.text);
  else if(m.type==='error'){busy(null);alertBox('Falha ao interpretar: '+m.message)}
  else if(m.type==='interp'){
@@ -119,8 +124,8 @@ function onWorker(e){
  }
  else if(m.type==='geom'){busy(null);P.geom=cur.parent&&cur.parent.geom?cur.parent.geom:m.geom;ready()}
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
- else if(m.type==='resume'){busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
- else if(m.type==='plan'){busy(null);onTaggedResult(m.result)}
+ else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
+ else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
@@ -165,7 +170,7 @@ function ready(){
  for(let i=1;i<n;i++){const b=p.block[i];if(b<0)continue;if(P.first[b]<0)P.first[b]=i;P.last[b]=i}
  if(!scene)init3d();
  $('player').hidden=$('side').hidden=$('layers').hidden=$('zoomBar').hidden=$('kpis').hidden=false;$('hud').hidden=!$('layerHud').checked;
- $('main').classList.remove('no-side');
+ $('main').classList.remove('no-side');$('actions').hidden=false;
  prepareCavities();prepareStops();
  buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks(true);
  frame();setTime(0);renderTabs();renderSettings();resize();
@@ -173,8 +178,9 @@ function ready(){
  $('osLabel').textContent=cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
  $('programTitle').textContent=(cur.sha?'SHA-256 '+cur.sha.slice(0,12)+' · ':'')+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
  $('setupTag').hidden=!cur.setup;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
+ $('programDetails').textContent=$('programTitle').textContent;
  cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
- selectTab(cur.resume?(cur.resume.exportable?'code':'resume'):cur.kind==='pilot'||cur.kind==='rest'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');
+ selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='pilot'||cur.kind==='rest'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
 }
 
 // ---------- reprodução ----------
@@ -185,7 +191,7 @@ function ready(){
 let playing=false,lastTs=0,uiAt=0,effWin={t:0,sim:0};
 // Fatia de trabalho do material por pedido: acompanha o tempo do quadro (o Worker trabalha enquanto a página desenha).
 const UI_MS=100,matBudget=()=>Math.max(8,Math.min(60,frameEma*.9));
-function play(){if(!P.res)return;if(P.time>=P.total)setTime(0);hideStop();playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=0;effWin={t:performance.now(),sim:P.time};$('effSpeed').textContent='';requestRender()}
+function play(){if(!P.res||P.stopShown||maintenanceDemo)return;if(P.time>=P.total)setTime(0);hideStop();playing=true;$('play').textContent='❚❚ Pausa';$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','Pausa');lastTs=0;effWin={t:performance.now(),sim:P.time};$('effSpeed').textContent='';requestRender()}
 function pause(){if(playing){playing=false;updateUi(true)}$('play').textContent='▶ Simular';$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','Simular');$('effSpeed').textContent=''}
 function matTarget(time,i){return P.t[i]<=time?i:i-1} // material até o segmento anterior completo
 function advanceClock(ts){
@@ -217,7 +223,7 @@ function setClock(time,budget){
  if(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)){W(x,y,z,toolObj.position);toolObj.visible=true}else toolObj.visible=false;
 }
 // Busca manual (linha do tempo, bloco a bloco, código): a próxima parada a respeitar é a primeira em ou depois do tempo.
-function setTime(time){setClock(time,0);if(P.stops){let k=0;while(k<P.stops.length&&P.stops[k].t<P.time-1e-12)k++;P.stopCursor=k}hideStop();updateUi(true);requestRender()}
+function setTime(time){cancelMaintenanceDemo();setClock(time,0);if(P.stops){let k=0;while(k<P.stops.length&&P.stops[k].t<P.time-1e-12)k++;P.stopCursor=k}hideStop();updateUi(true);requestRender()}
 function updateUi(force){
  if(!P.res)return;const i=P.idx;const p=P.res.points;
  $('hudX').textContent=fmt(toolPos.x);$('hudY').textContent=fmt(toolPos.y);$('hudZ').textContent=fmt(toolPos.z);
@@ -260,9 +266,9 @@ function updateModes(){
 }
 $('play').onclick=()=>playing?pause():play();
 $('toStart').onclick=()=>{pause();setTime(0)};
-$('timeline').oninput=e=>{pause();setTime(P.total*e.target.value/1000)};
+$('timeline').oninput=e=>{if(P.stopShown||maintenanceDemo){updateUi(true);return}pause();setTime(P.total*e.target.value/1000)};
 function stepBlock(dir){
- pause();const p=P.res.points;let line=p.block[P.idx];const L=P.res.lines.length;
+ if(P.stopShown||maintenanceDemo)return;pause();const p=P.res.points;let line=p.block[P.idx];const L=P.res.lines.length;
  if(dir>0){
   // se o bloco atual ainda não terminou, termina-o; senão vai ao próximo bloco com movimento
   if(line>=0&&P.last[line]>=0&&P.time<P.t[P.last[line]]-1e-12){setTime(P.t[P.last[line]]);return}
@@ -275,12 +281,13 @@ function stepBlock(dir){
 }
 $('stepFwd').onclick=()=>stepBlock(1);$('stepBack').onclick=()=>stepBlock(-1);
 document.addEventListener('keydown',e=>{
- if(SIM.hidden||!P.res||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(SIM.hidden||!P.res||/INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY|A/.test(e.target.tagName)||e.target.isContentEditable)return;
  if(e.key===' '){e.preventDefault();playing?pause():play()}
  else if(e.key==='.'||e.key==='PageDown'){e.preventDefault();stepBlock(1)}
  else if(e.key===','||e.key==='PageUp'){e.preventDefault();stepBlock(-1)}
 });
 function gotoLine(line){
+ if(P.stopShown||maintenanceDemo)return;
  // linha sem movimento: vai ao fim do bloco com movimento anterior
  let l=line;while(l>=0&&P.last[l]<0)l--;pause();setTime(l>=0?P.t[P.last[l]]:0);
 }
@@ -288,15 +295,15 @@ function gotoLine(line){
 // ---------- painel de código (virtual) ----------
 // Lista virtual: só as linhas visíveis existem, e os mesmos nós são reaproveitados.
 const ROW=22;let curLine=-1,selRange=null,codeRange='';const codeRows=[];
-function setCurrentLine(line,force){if(line===curLine&&!force)return;const changed=line!==curLine;curLine=line;const c=$('code');if(!c.offsetParent)return;if(changed){const top=line*ROW;if(top<c.scrollTop||top>c.scrollTop+c.clientHeight-ROW*2)c.scrollTop=Math.max(0,top-c.clientHeight/3)}renderCode()}
+function setCurrentLine(line,force){if(line===curLine&&!force)return;const changed=line!==curLine;curLine=line;const c=$('code');if(!c.offsetParent)return;$('codeSpacer').style.height=P.res.lines.length*ROW+'px';if(changed){const top=line*ROW;if(top<c.scrollTop||top>c.scrollTop+c.clientHeight-ROW*2)c.scrollTop=Math.max(0,top-c.clientHeight/3)}renderCode()}
 function renderCode(){
  const c=$('code');if(!P.res||!c.offsetParent)return;const lines=P.res.lines;const sp=lines.length*ROW+'px';if($('codeSpacer').style.height!==sp)$('codeSpacer').style.height=sp;
  const a=Math.max(0,Math.floor(c.scrollTop/ROW)-5),b=Math.min(lines.length,a+Math.ceil(c.clientHeight/ROW)+10);
- const key=a+'|'+b+'|'+curLine+'|'+(selRange||'')+'|'+P.res.lines.length;if(key===codeRange)return;codeRange=key;
+ const key=programEpoch+'|'+a+'|'+b+'|'+curLine+'|'+(selRange||'')+'|'+P.res.lines.length;if(key===codeRange)return;codeRange=key;
  for(let i=a,r=0;i<b;i++,r++){
   let n=codeRows[r];if(!n){n=document.createElement('div');n.append(document.createElement('span'),document.createElement('span'));n.firstChild.className='ln';c.append(n);codeRows.push(n)}
   const txt=lines[i];let cls='code-row';if(i===curLine)cls+=' cur';if(P.res.flagged[i]||(cur&&cur.resume&&cur.resume.issueLines.has(i+1)))cls+=' bad';if(/^\s*\(/.test(txt))cls+=' cmt';if(selRange&&i+1>=selRange[0]&&i+1<=selRange[1])cls+=' sel';
-  if(n.dataset.line!==String(i)){n.dataset.line=i;n.style.top=i*ROW+'px';n.firstChild.textContent=i+1;n.lastChild.textContent=txt}
+  if(n.dataset.line!==String(i)||n.dataset.source!==String(programEpoch)){n.dataset.source=programEpoch;n.dataset.line=i;n.style.top=i*ROW+'px';n.firstChild.textContent=i+1;n.lastChild.textContent=txt}
   n.className=cls;n.hidden=false;
  }
  for(let r=b-a;r<codeRows.length;r++)codeRows[r].hidden=true;
@@ -309,13 +316,17 @@ const keyActivate=root=>root.querySelectorAll('[data-id],[data-line].diag').forE
 
 // ---------- abas ----------
 let activeTab='sim';
-function selectTab(name){
+function selectTab(name,open=name!=='sim'){
  const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
- SIM.querySelectorAll('.sim-tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.simTab===name));SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
+ $('side').hidden=!open;$('main').classList.toggle('no-panel',!open);
+ $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Planejar paradas',calib:'Calibração piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
+ SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.simTab===name&&open)});SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
  if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
  if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção
 }
-SIM.querySelectorAll('.sim-tabs button').forEach(b=>b.onclick=()=>selectTab(b.dataset.simTab));
+SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(b=>b.onclick=()=>{selectTab(b.dataset.simTab,true);$('detailsNav').open=false});
+ $('closePanel').onclick=()=>{selectTab('sim',false);$('resumeTab').focus({preventScroll:true})};
+ $('exportTap').onclick=exportResume;
 function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume();renderPanels()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
@@ -392,7 +403,7 @@ function applySettings(){
 
 // ---------- camadas, exportação ----------
 $('layerPath').onchange=e=>{pathAll.visible=pathDone.visible=e.target.checked;draw()};
-$('layerMaterial').onchange=e=>{materialMesh.visible=e.target.checked;stockEdges.visible=e.target.checked;draw()};
+$('layerMaterial').onchange=()=>{syncMaterialVisibility();draw()};
 $('layerFeatures').onchange=e=>{featureGroup.visible=e.target.checked;draw()};
 $('layerMachine').onchange=e=>{machineGroup.visible=e.target.checked;draw()};
 $('layerHud').onchange=e=>{$('hud').hidden=!e.target.checked||!P.res};
@@ -435,6 +446,7 @@ $('quickExamples').querySelectorAll('button').forEach(b=>b.onclick=()=>loadExamp
 // ---------- vista no site: Processo | Simulador CNC ----------
 // Troca de vista no mesmo documento: a jornada fica intacta (nada é recarregado nem apagado).
 function showSimulator(on){
+ if(embedded){if(!on)return;closeInProcess()}
  if(on===!SIM.hidden)return;
  if(!on)pause();
  if(on&&typeof stopAnimation==='function')stopAnimation(); // play da jornada não corre por trás
@@ -446,7 +458,7 @@ function showSimulator(on){
 // Altura da barra do site (muda com a largura e a orientação do celular).
 function measureTop(){const top=document.querySelector('.topbar');if(top)document.documentElement.style.setProperty('--sim-top',top.offsetHeight+'px')}
 addEventListener('resize',()=>{if(!SIM.hidden)measureTop()});
-function route(){showSimulator(location.hash==='#simulador')}
+function route(){if(embedded&&location.hash==='#processo')return;if(embedded)closeInProcess();showSimulator(location.hash==='#simulador')}
 addEventListener('hashchange',route);
 // Abre o programa da etapa atual da jornada no simulador.
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}

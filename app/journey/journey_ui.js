@@ -293,11 +293,14 @@ function renderStageHow(){
  if(jMode()!=='operation'){host.hidden=true;host.innerHTML='';return}
  host.hidden=false;
  const cfg=stageConfig(),fx=OPERATOR_CONFIG.fixture,refs=engineeringReferences(),file=displayedProgramFile(),prog=DATA.programs.find(p=>p.file===file),meta=cncData?.[file]?.meta;
+ if(window.CNCSim&&CNCSim.syncProcessPhase)CNCSim.syncProcessPhase(file);
  const onSupports=(cfg?.setup||'').includes('calcos')||state.operation===1;
  const proposal=OPERATOR_CONFIG.inprocess_proposals?.[file];
  const wasOpen=!!host.querySelector('details[open]');
  const position=cfg?.orientation?.label||(cfg?.orientation?.rotation_x_degrees===180?'Invertida — '+fx.orientation_sequence.first_face:state.operation===0?'Tombada — '+fx.orientation_sequence.after_tumble:'Sobre calços — '+fx.orientation_sequence.after_tumble);
  const fresh=jSetHTML(host,'<h3>Como fazer</h3><ol class="how-list">'+stepsNow().map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
+  (file?'<div class="process-cnc-actions"><button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Planejar paradas</button></div>':'')+
+  (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-process · proposta</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+'</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Calibrar cavidade piloto</button></section>':'')+
   '<details class="op-details"><summary>Ver detalhes da operação</summary><dl class="op-details-list">'+
    jDetailRow('Posição da peça',esc(position))+
    jDetailRow('Montagem',esc(onSupports?fx.supports:'Sobre a mesa'))+
@@ -309,6 +312,7 @@ function renderStageHow(){
    (proposal?jDetailRow('Proposta in-process','<b>Proposta</b> · '+esc(proposal.title)+'<br><small>Para avaliação; o TAP não foi alterado.</small>'):'')+
   '</dl><div class="op-details-actions"><button type="button" class="ds-btn" data-variant="secondary" data-how-drawing>Abrir desenho</button><button type="button" class="ds-btn" data-variant="secondary" data-how-details>Detalhes do programa</button></div></details>');
  if(!fresh)return;
+ host.querySelectorAll('[data-process-cnc]').forEach(b=>b.onclick=()=>window.CNCSim?.openInProcess(b.dataset.program,b.dataset.processCnc));
  if(wasOpen)host.querySelector('details').open=true;
  host.querySelector('[data-how-drawing]').onclick=()=>{state.visualMode='drawing';persist();applyVisualMode();$('view3DPanel').closest('.viewer').scrollIntoView({block:'nearest'});};
  host.querySelector('[data-how-details]').onclick=()=>{tab('details');document.querySelector('.sidebar').scrollIntoView({block:'nearest'});};

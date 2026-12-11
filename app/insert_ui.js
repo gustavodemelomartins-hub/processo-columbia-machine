@@ -88,7 +88,7 @@ function renderCavityConsultation(){
 function installCavityPicking(){
  for(let i=0;i<DATA.contours.length;i++){
   const shape=new THREE.Shape();DATA.contours[i].forEach((p,n)=>n?shape.lineTo(...p):shape.moveTo(...p));shape.closePath();
-  const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=97;mesh.userData.cavityId=i+1;mesh.name='cavity-pick-'+(i+1);
+  const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xd89126,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=97;mesh.userData.cavityId=i+1;mesh.name='cavity-pick-'+(i+1);
   const ring=DATA.contours[i].map(p=>new THREE.Vector3(p[0],p[1],0.5));ring.push(ring[0].clone());const outline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring),new THREE.LineBasicMaterial({color:0x0a3250,depthTest:false}));outline.renderOrder=8;outline.visible=false;mesh.add(outline);
   part.add(mesh);cavityMeshes.push(mesh);
  }

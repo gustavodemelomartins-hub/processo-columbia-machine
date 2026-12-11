@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const url=process.env.COLUMBIA_LIVE_URL||'file:///'+process.cwd().replaceAll('\\','/')+'/index.html';
 (async()=>{const b=await chromium.launch({executablePath:process.env.COLUMBIA_CHROMIUM_PATH||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});try{
  const ctx=await b.newContext({offline:!process.env.COLUMBIA_LIVE_URL,viewport:{width:1440,height:900}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
- const load=async()=>{await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo&&window.columbiaJourney);await p.evaluate(()=>columbiaDemo.cncReady);};await load();
+ const load=async()=>{p.setDefaultNavigationTimeout(120000);await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo&&window.columbiaJourney);await p.evaluate(()=>columbiaDemo.cncReady);};await load();
  const journey=()=>p.evaluate(()=>columbiaJourney.state()),text=s=>p.locator(s).textContent(),action=()=>p.locator('#stageAction');
  const body=await p.evaluate(()=>document.body.innerText);
  // No discovery questions, divergence, confirmations, controls or inspection flow in the operator UI.

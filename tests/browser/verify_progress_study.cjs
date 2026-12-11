@@ -1,8 +1,8 @@
 const{chromium}=require('../../scripts/browser_runtime.cjs');
 const fs=require('fs'),assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch({executablePath:process.env.COLUMBIA_CHROMIUM_PATH||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});try{
- const ctx=await b.newContext({offline:true,viewport:{width:1920,height:1080},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack)});
- const url='file:///'+process.cwd().replaceAll('\\','/')+'/index.html';await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo?.getCNC().rows.length);await p.evaluate(()=>columbiaJourney.openOperationView());
+ const ctx=await b.newContext({offline:!process.env.COLUMBIA_LIVE_URL,viewport:{width:1920,height:1080},acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack)});
+ const url=process.env.COLUMBIA_LIVE_URL||'file:///'+process.cwd().replaceAll('\\','/')+'/index.html';p.setDefaultNavigationTimeout(120000);await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo?.getCNC().rows.length);await p.evaluate(()=>columbiaJourney.openOperationView());
  const timing=()=>p.evaluate(()=>columbiaDemo.jobTiming());const missing=await timing();assert.equal(missing.totalSeconds,null);assert.equal(missing.groups[0].unknownStages,2);for(const id of[0,2]){await p.click(`[data-step="${id}"]`);const input=p.locator(`[data-face-stock="${id}"]`);await input.fill('0.7');await input.press('Tab');}const initial=await timing();
  assert.equal(initial.totalStages,22);assert.equal(initial.percent,0);assert.equal(initial.groups[0].stages.length,2);assert.equal(initial.groups[1].stages.length,16);assert.equal(initial.groups[2].stages.length,4);assert.equal(initial.groups[2].totalSeconds,14548);
  const data=JSON.parse(fs.readFileSync('data/derived/strategy_data.json','utf8')),expected=Object.entries(data).reduce((sum,[file,s])=>sum+Math.ceil(s.time_header_seconds*1.2)*(file==='O001.TAP'?2:1),0);

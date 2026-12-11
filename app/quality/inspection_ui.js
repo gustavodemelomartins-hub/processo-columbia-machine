@@ -28,7 +28,7 @@ function renderStageInspection(host){
  const states=['aguardando_usinagem','em_execucao','aguardando_inspecao','aguardando_liberacao','liberada'];
  let h='<header class="qi-head"><div><span class="qi-tag">Demonstração ISO 9001</span><h3>Inspeção dimensional · '+esc(plan.title)+'</h3><p>Prevista com '+esc(plan.after)+', antes de liberar a próxima etapa. Plano definido pela engenharia/qualidade.</p></div>'+
   '<ol class="qi-states">'+states.map(s=>'<li data-on="'+(s===st||(st==='nao_conforme'&&s==='aguardando_liberacao')?'1':'')+'"'+(st==='nao_conforme'&&s==='aguardando_liberacao'?' data-bad="1"':'')+'>'+esc(st==='nao_conforme'&&s==='aguardando_liberacao'?QD.STATE_LABEL.nao_conforme:QD.STATE_LABEL[s])+'</li>').join('')+'</ol></header>';
- if(calib)h+='<p class="qi-cal">Calibração da cavidade piloto (proposta): '+(cal&&cal.validated?'piloto '+esc(String(cal.pilot))+' validada por '+esc(cal.validated.by):cal&&Number.isInteger(cal.pilot)?'em andamento · piloto '+cal.pilot:'não registrada')+' · <button type="button" class="ds-link" id="qiCalib">Abrir no simulador</button></p>';
+ if(calib)h+='<p class="qi-cal">Calibração da cavidade piloto (proposta): '+(cal&&cal.validated?'piloto '+esc(String(cal.pilot))+' validada por '+esc(cal.validated.by):cal&&Number.isInteger(cal.pilot)?'em andamento · piloto '+cal.pilot:'não registrada')+' · <button type="button" class="ds-link" id="qiCalib">Calibrar no Processo</button></p>';
  if(!t.completed){h+='<p class="qi-wait">As cotas abaixo serão pedidas ao concluir a etapa.</p>'+qTable(plan,null,true);jSetHTML(box,h);qBind(box,id,plan);return}
  if(st==='liberada'){h+='<p class="qi-ok">Liberada por <b>'+esc(rec.released.by)+'</b> às '+esc(J.formatClock(rec.released.at)||'—')+(rec.released.note?' · '+esc(rec.released.note):'')+'.</p>'+qTable(plan,ev,true);jSetHTML(box,h);qBind(box,id,plan);return}
  const ctx=[['OS',OPERATOR_CONFIG.part.order_display],['Peça',OPERATOR_CONFIG.part.name],['Operação',jOrdinal(jStageIndex(id).op.id)+' · '+phases[id].title],['Programa e revisão',prog+' · rev. '+(step&&step.program_revision?esc(step.program_revision):'não informada')]];
@@ -53,7 +53,7 @@ function qTable(plan,ev,readonly,prefill){
 }
 function qBind(box,id,plan){
  const on=(k,f)=>{const n=box.querySelector('#'+k);if(n)n.onclick=f};
- on('qiCalib',()=>{if(window.CNCSim){CNCSim.openFromProcess(plan.program).then(()=>setTimeout(()=>CNCSim.selectTab('calib'),0))}});
+ on('qiCalib',()=>{if(window.CNCSim){CNCSim.openInProcess(plan.program,'calib')}});
  on('qiSave',()=>{const values={};box.querySelectorAll('[data-qi]').forEach(i=>{if(i.value!=='')values[i.dataset.qi]=i.tagName==='SELECT'?i.value:QD.num(i.value)});
   if(!Object.keys(values).length){qMsg='Informe ao menos uma medida.';renderStageInspection($('stagePanel'));return}
   const round={at:new Date().toISOString(),values,instrument:$('qiInstr').value,instrumentId:$('qiInstrId').value.trim(),by:$('qiBy').value.trim(),note:$('qiNote').value.trim()};
@@ -68,7 +68,7 @@ function qBind(box,id,plan){
 function qualityHistory(){
  const ins=QualityStore.load().inspections,cal=QualityStore.load().calibrations;
  return {schema:'columbia-quality-demo/1',aviso:'Registros de demonstração; não são evidência de auditoria.',inspecoes:Object.entries(ins).map(([phase,r])=>({etapa:Number(phase),programa:r.program||null,peca:r.partId||null,medicoes:r.rounds||[],naoConformidades:r.nc||[],avaliacao:r.ncNote||null,liberacao:r.released||null})),
-  calibracoes:Object.entries(cal).map(([k,r])=>({programaFerramenta:k,piloto:r.pilot??null,medicoes:r.rounds||[],compensacaoAtualMm:r.compensation??null,correcaoDesgasteMm:r.wear??null,autorizadoPor:r.wearBy||null,validacao:r.validated||null,liberacaoDasDemais:r.released||null}))};
+  calibracoes:Object.entries(cal).map(([k,r])=>({programaFerramenta:k,piloto:r.pilot??null,medicoes:r.rounds||[],compensacaoAtualMm:r.compensation??null,correcaoDesgasteMm:r.wear??null,autorizadoPor:r.wearBy||null,validacao:r.validated||null,liberacaoDasDemais:r.released||null,reconhecimentoAnterior:r.archivedCalibrations||[]}))};
 }
 function renderQualityHistory(){
  const host=$('passportBody');if(!host)return;let box=host.querySelector('.qi-history');if(!box){box=document.createElement('div');box.className='qi-history';host.append(box)}

@@ -45,7 +45,7 @@ const TAP_M1=['%','O9999','(PARADAS DEMO)','G90G54G17G40G80','T1M6','S1000M3','G
  await p.waitForFunction(()=>CNCSim.state.geom&&CNCSim.state.program==='O9999.TAP',null,{timeout:60000});
  s=await state();assert.deepEqual(s.stops.map(x=>x.code),['M0'],'M1 desligado por padrão');assert.equal(s.stops[0].reason,'MEDIR');
  await playAt(1000);await p.waitForFunction(()=>CNCSim.state.stopped,null,{timeout:60000});assert.equal((await state()).stopped.code,'M0');
- await p.evaluate(()=>{CNCSim.pause();document.getElementById('sim-settings').open=true});await p.check('#sim-sM1');await p.click('#sim-applySettings');await p.waitForFunction(()=>document.getElementById('sim-busy').hidden&&CNCSim.state.geom,null,{timeout:60000});await p.waitForTimeout(300);
+ await p.locator('#sim-detailsNav').evaluate(e=>e.open=true);await p.click('[data-sim-tab=sim]');await p.evaluate(()=>{CNCSim.pause();document.getElementById('sim-settings').open=true});await p.check('#sim-sM1');await p.click('#sim-applySettings');await p.waitForFunction(()=>document.getElementById('sim-busy').hidden&&CNCSim.state.geom,null,{timeout:60000});await p.waitForTimeout(300);
  s=await state();assert.deepEqual(s.stops.map(x=>x.code),['M1','M0'],'M1 ligado');
  await p.evaluate(()=>CNCSim.setTime(0));await playAt(1000);await p.waitForFunction(()=>CNCSim.state.stopped,null,{timeout:60000});
  assert.equal((await state()).stopped.code,'M1');
@@ -78,6 +78,9 @@ const TAP_M1=['%','O9999','(PARADAS DEMO)','G90G54G17G40G80','T1M6','S1000M3','G
  await p.click('#sim-calibBack');await p.waitForFunction(()=>CNCSim.state.program==='O005.TAP'&&CNCSim.state.geom,null,{timeout:90000});
  await p.click('#sim-cRelease');await p.waitForFunction(()=>CNCSim.state.kind==='rest'&&CNCSim.state.geom,null,{timeout:90000});
  s=await state();assert.equal(s.execIds.length,11);assert.ok(!s.execIds.includes(3),'demais cavidades sem a piloto');
+ await p.click('[data-sim-tab=resume]');await p.click('#sim-cavAll');await p.click('#sim-resumeGen');await p.waitForFunction(()=>CNCSim.state.resume.ok!==null,null,{timeout:90000});
+ assert.equal((await state()).resume.exportable,false,'retomada das demais continua demonstrativa');assert.equal(await p.locator('#sim-resumeExport').count(),0);assert.equal(await p.locator('#sim-exportTap').isDisabled(),true);
+ await p.click('#sim-resumeSim');await p.waitForFunction(()=>CNCSim.state.kind==='resume'&&CNCSim.state.geom,null,{timeout:90000});assert.equal(await p.locator('#sim-exportTap').isDisabled(),true,'simular não remove a proveniência demonstrativa');
  await open('O007.TAP');assert.equal((await state()).calibTab,true,'O007: calibração dos raios (registro independente)');
  // 8. Inspeção dimensional na sequência do Processo: não conforme não libera; conforme + responsável libera.
  await p.click('.ds-sitenav a[data-site-view=processo]');await p.waitForFunction(()=>document.getElementById('cncSim').hidden);

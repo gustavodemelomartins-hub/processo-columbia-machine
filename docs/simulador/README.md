@@ -95,7 +95,7 @@ Programas reais: o repositório é público, então o O003 de 07/12/2026 não en
 
 ## Apresentação ISO 9001 (11/12/2026)
 
-- Tela principal: 3D dominante, OS e programa, ferramenta ativa, avanço, rotação, decorrido/restante, cavidades. Código, geometria, ferramentas e avisos do interpretador ficam em "Detalhes"; bruto, zero e M1 em "Configurações avançadas".
+- Tela principal: 3D em largura total, OS e programa, ferramenta ativa, decorrido/restante e cavidades. Avanço e rotação permanecem nos detalhes técnicos/HUD opcional. Código, geometria, ferramentas e avisos do interpretador abrem pelo menu "Detalhes"; nenhum painel fica aberto inicialmente. Retomar e Planejar paradas abrem só o painel da ação; Fechar devolve o foco ao 3D. Percursos ficam opcionais em Camadas; bruto, zero, identificação completa do arquivo e M1 ficam em "Avançado".
 - Setup do Processo: o programa aberto é reconhecido pelo SHA-256 e recebe a montagem da etapa (calços ou mesa, garras de cima, laterais ou por dentro) com os mesmos modelos do Processo (`app/simulation/setup_models.js`). T3 aparece como cabeçote com 3 insertos (`tool_inserts` em `data/process.json`).
 - Cavidades físicas: regiões do mesmo contorno em passes diferentes (O005: 36 regiões = 12 cavidades × 3 passes) viram uma cavidade numerada na ordem de execução; clique direto no 3D.
 - Programas derivados (retomada, paradas, piloto, demais) desenham a geometria e o setup do original; só as cavidades escolhidas são executadas.
@@ -112,3 +112,39 @@ Programas reais: o repositório é público, então o O003 de 07/12/2026 não en
 - Ferramenta na tela: Ø do cabeçalho do CAM; comprimento exposto = descida + 10 mm (regra usual de montagem, não medida). Sem Ø, aparece um marcador e as medidas vêm do centro da ferramenta.
 - Mapa de alturas: um intervalo [fundo, topo] por célula. Serve para fresamento vertical de 3 eixos e para tombar a peça (função `flip`, testada), mas não representa rebaixo negativo (ferramenta T). O encadeamento entre programas e o tombamento ainda não estão na tela.
 - Colisão, limites de curso e comparação de programas ainda não implementados (ver plano). Retomada: ver a seção acima.
+
+## Simplificação para apresentação ao Edemir (11/12/2026)
+
+- **Exportar TAP** permanece na barra de ações e só habilita quando há retomada com equivalência conferida. Baixa os bytes do candidato, com nome `_RETOMADA_C...TAP`; o original é preservado. Simular o derivado conferido fecha o painel e mantém todas as cavidades originais e o setup cadastrado.
+- Origem marcada como demonstração, seja pelo cabeçalho do programa ou pelos metadados locais, continua bloqueada em derivações sucessivas. A conferência de cortes não valida manutenção nem transforma uma demonstração em programa de produção.
+- **Exportar relatório de planejamento** baixa `_PLANEJAMENTO_NAO_EXECUTAVEL.json`: origem/hash, paradas, `executavel:false` e `perfilMaquina:null`. Não contém G-code nem coordenadas de manutenção. Nunca renomear o relatório para TAP.
+- M0/M1 mostrado não é liberado por Simular, espaço, passos, timeline ou clique em código. Somente **Continuar simulação** libera aquela parada. Voltar ao início é uma ação explícita de reinício; busca programática de tempo é interface de teste, não comando de produção.
+- A calibração e a inspeção existentes continuam demonstrativas e independentes por operação/ferramenta. A calibração continua restrita aos vínculos cadastrados de O005/T8 Ø25 e O007/T6; não foi estendida a outras ferramentas, incluindo as declaradas não aplicáveis no cadastro.
+- Perfil de máquina e condição para futura produção: [perfil-maquina.md](perfil-maquina.md).
+
+Validação de navegador inclui `verify_cnc_desktop.cjs`: 3D amplo com painel fechado, download real, relatório sem código CNC, geometria completa em seleção não consecutiva, bloqueio M0 e viewport retrato/paisagem.
+
+Resultados de geração e geometria carregam a identidade da abertura; resultados de geração também carregam a versão da seleção/plano. Respostas atrasadas são descartadas após troca de programa ou alteração de cavidades/paradas, sem liberar um TAP de uma escolha anterior.
+
+## O007 e controles no Processo — rodada de 11/12/2026
+
+O007 não tem 168 cavidades. Os 168 ciclos preparatórios (T5/T6) são separados dos 224 trechos T6 de acabamento, que são classificados pelos doze polígonos de `DATA.contours`. O vínculo só é usado no TAP reconhecido por SHA/cadastro. `physical_cavities.js` mantém a primeira ocorrência como ordem física: contornos 6, 7, 8, 5, 2, 1, 3, 4, 9, 10, 11 e 12. Conclusão multipasse usa a última passagem de cada cavidade, sem presumir ordem de conclusão.
+
+A vista O007 usa a mesma extrusão de contornos e espessura do Processo e o mesmo setup cadastrado. A estimativa dexel continua separada da referência visual; esta vista não pretende reconstruir a remoção anterior da sequência. Os percursos permanecem opcionais. Seleção laranja e o botão Números funcionam independentemente: ocultar rótulos não apaga a seleção nem os alvos clicáveis.
+
+Em Como fazer, Recortar/retomar, Planejar paradas e a proposta In-process abrem a mesma instância do simulador dentro do Processo, mantendo `#processo` e os registros. Voltar ao 3D do Processo restaura a referência nativa. As etapas/ferramentas da calibração ficam recolhidas.
+
+Animar manutenção faz somente uma transformação visual relativa da ferramenta: sobe, avança à frente e retorna pelo botão. Não adiciona coordenadas, blocos, limites ou posição de manutenção ao TAP; não altera relógio, ponto CNC ou material. A identificação ilustrativa permanece à vista. A ferramenta ativa é preservada inclusive após G53; fechar/trocar programa cancela e restaura. Durante M0, Continuar aguarda o retorno visual antes de liberar a reprodução.
+
+O007 ainda não tem recorte produtivo conferido: contém ciclos e troca T5/T6, com diferenças modais detectadas pelo gerador. Não liberar o TAP nem simular um piloto como se tivesse equivalência. Seleção física correta e animação de manutenção estão disponíveis; a calibração O005 e os demais fluxos continuam como antes. Testes: `test_physical_cavities.cjs` e `verify_process_cnc.cjs`.
+
+Registros O007/T6 sem `cavityMapping=o007-contornos-v1` são migrados de forma aditiva para `archivedCalibrations`; a piloto/aprovação atual é reiniciada, sem apagar o histórico. Novas escritas recebem essa revisão. O histórico exportável inclui `reconhecimentoAnterior`; O005 e inspeções permanecem independentes.
+
+
+### Atualização: demonstração do último repasse O007
+
+Decisão do Gustavo: por enquanto, somente simulação in-process; o repasse executa apenas a última estratégia RAIO 0,0 L1_G41 com T6. O programa completo continua disponível intacto. A piloto e as demais selecionadas usam blocos do original reconhecido, excluindo ciclos T5/T6 e passes 0,2/0,1.
+
+`inprocess_demo.js` exige vínculo SHA do cadastro e assinatura integral normalizada do original. Restabelece o avanço modal extraído do original, compara todos os cortes e seus estados modais com o último passe, depois exige a conferência do gerador existente para a seleção. Falha de estrutura, geometria ou equivalência não gera texto utilizável. Os IDs físicos são mapeados pelo contorno, pois a ordem do último repasse difere da primeira visita.
+
+O resultado é sempre marcado DEMONSTRACAO / NAO USAR NA MAQUINA, sem exportação TAP de produção. A piloto recebe M0 depois do último trecho e exige o botão Continuar mesmo a1000x. A animação de manutenção continua apenas visual: sobe e avança sem inserir coordenadas no programa.

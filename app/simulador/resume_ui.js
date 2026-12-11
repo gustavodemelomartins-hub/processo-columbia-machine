@@ -10,7 +10,7 @@ function resumeState(){const r=RS.result;return P.res?{cavities:cavities().lengt
 const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join(', ');
 
 // ---------- 3D: número discreto de cada cavidade, contorno pelo estado e percurso das escolhidas ----------
-const CAV_STYLE={base:{fill:'#ffffff',ring:'#0066b3',text:'#0a3250'},sel:{fill:'#0066b3',ring:'#ffffff',text:'#ffffff'},done:{fill:'#5b6b78',ring:'#ffffff',text:'#ffffff'},sim:{fill:'#d6e7f7',ring:'#0066b3',text:'#004f8c'},
+const CAV_STYLE={base:{fill:'#ffffff',ring:'#0066b3',text:'#0a3250'},sel:{fill:'#d89126',ring:'#ffffff',text:'#132d40'},done:{fill:'#5b6b78',ring:'#ffffff',text:'#ffffff'},sim:{fill:'#d6e7f7',ring:'#0066b3',text:'#004f8c'},
  pilot:{fill:'#ffffff',ring:'#c77700',text:'#8a5200'},wait:{fill:'#eef2f5',ring:'#9aa8b3',text:'#5b6b78'},stop:{fill:'#ffffff',ring:'#c77700',text:'#0a3250'},off:{fill:'#f3f5f7',ring:'#b8c3cc',text:'#8796a1'}};
 const OUTLINE={sel:0x0066b3,done:0x5b6b78,pilot:0xc77700,wait:0x9aa8b3,off:0xb8c3cc,base:0x7fa7cf,sim:0x0066b3,stop:0xc77700};
 const spriteCache=new Map();
@@ -41,14 +41,16 @@ let cavStyleKey='';
 function buildCavityMarks(force){
  const list=cavities();if(cur&&cur.resume&&!RS.sel.size)RS.sel=new Set(list.map(c=>c.id)); // programa gerado: tudo em destaque
  const geo=P.cavGeo||[];const styles=cavityStyles();
- const outlines=activeTab==='resume'||activeTab==='stops'||activeTab==='calib'||!!P.execIds;
- const key=[...styles].map(e=>e.join(':')).join(',')+'|'+outlines+'|'+activeTab+'|'+[...RS.sel].join(',');
+ const outlines=false; // numeração e cor bastam; caixas em volta de cada cavidade poluíam a peça
+ const key=[...styles].map(e=>e.join(':')).join(',')+'|'+outlines+'|'+activeTab+'|'+[...RS.sel].join(',')+'|'+$('layerNumbers').checked;
  if(!force&&key===cavStyleKey&&cavityGroup&&cavityGroup.parent)return;cavStyleKey=key;
  disposeObj(cavityGroup);cavityGroup=new THREE.Group();cavityGroup.name='cavidades';
  if(!P.res||geo.length<2&&!(cur&&cur.resume)){root3d.add(cavityGroup);return}
- const s=settings.stock;const size=Math.max(14,Math.min(30,Math.max(s.w,s.h)*.026));const top=settings.zero.topZ;
+ const s=settings.stock;const size=Math.max(12,Math.min(22,Math.max(s.w,s.h)*.020));const top=settings.zero.topZ;
  for(const c of geo){
   const style=styles.get(c.id);
+  if(['sel','pilot','stop'].includes(style))addCavityTint(c,style);
+  if(!$('layerNumbers').checked)continue;
   const l=labelSprite(String(c.id),style);W(c.center[0],c.center[1],Math.max(Number.isFinite(c.zMax)?c.zMax:top,top)+size*.9,l.position);l.scale.set(size,size,1);l.userData={cavity:c.id};cavityGroup.add(l);
   if(outlines&&style!=='base'||outlines&&activeTab!=='sim'){const [x0,y0,x1,y1]=c.bbox;const pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>W(x,y,top+1.2,new THREE.Vector3()));
    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:OUTLINE[style]||OUTLINE.base,transparent:style==='base'||style==='off'||style==='wait',opacity:style==='base'?.55:style==='off'||style==='wait'?.7:1}));ln.renderOrder=5;cavityGroup.add(ln)}
@@ -65,8 +67,17 @@ function renderLegend(styles){
  else if(P.execIds)h=item('sel','Executada nesta simulação')+item('sim','Concluída na simulação')+item('off','Não executada (geometria preservada)');
  el.hidden=!h;setHtml(el,h);
 }
+function addCavityTint(c,style){
+ let outline=c.outline;
+ if(!outline&&cur&&(cur.setup||cur.parent&&cur.parent.setup)&&typeof DATA!=='undefined'&&DATA.contours.length===12&&P.cavGeo.length===12){
+  outline=DATA.contours.slice().sort((a,b)=>{const distance=points=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return Math.hypot((Math.min(...xs)+Math.max(...xs))/2-c.center[0],(Math.min(...ys)+Math.max(...ys))/2-c.center[1])};return distance(a)-distance(b)})[0];
+ }
+ if(!outline){const [x0,y0,x1,y1]=c.bbox;outline=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}
+ const shape=new THREE.Shape();outline.forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));shape.closePath();
+ const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xd89126,transparent:true,opacity:style==='sel'?.55:.35,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=settings.zero.topZ+.8;mesh.renderOrder=5;mesh.name='selecao-cavidade-'+c.id;cavityGroup.add(mesh);
+}
 // ---------- aba Retomar ----------
-function setSelection(ids){RS.sel=new Set(ids);RS.result=null;buildCavityMarks();renderResume()}
+function setSelection(ids){generationEpoch++;busy(null);RS.sel=new Set(ids);RS.result=null;buildCavityMarks();renderResume()}
 function toggleCavity(id,shift){
  if(shift&&RS.anchor!==null){const a=Math.min(RS.anchor,id),b=Math.max(RS.anchor,id);const s=new Set(RS.sel);for(let k=a;k<=b;k++)s.add(k);RS.anchor=id;setSelection(s);return}
  const s=new Set(RS.sel);s.has(id)?s.delete(id):s.add(id);RS.anchor=id;setSelection(s);
@@ -76,30 +87,32 @@ function renderResume(){
  let h='';
  if(cur&&cur.resume){
   const r=cur.resume;
-  h+=r.exportable?`<div class="resume-card ok" role="status"><b>Programa gerado e conferido</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>${resumeVerifyText(r)}</div>`
+  h+=r.exportable?`<div class="resume-card ok" role="status"><b>Programa gerado e conferido</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>Equivalência conferida.</div>`
    :`<div class="resume-card bad" role="alert"><b>Candidato para análise: exportação bloqueada.</b> Gerado a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}. As linhas com problema estão marcadas no código.${resumeIssuesHtml(r.issues)}</div>`;
   h+=`<p class="resume-actions">${r.exportable?'<button class="btn btn-primary" id="sim-resumeExport">Exportar TAP</button>':''}<button class="btn" id="sim-resumeCode">Ver código</button><button class="btn" id="sim-resumeBack">Voltar ao original</button></p>`;
   h+=`<p class="src">Arquivo: <b>${esc(cur.name)}</b>. É este programa, gerado e interpretado de novo, que está na tela.</p>`;
-  h+=resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+  h+='<details class="resume-table"><summary>Conferência técnica</summary><p class="src">'+resumeVerifyText(r)+'</p>'+resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings)+'</details>';
  }else if(!list.length){
   h+='<p class="note">Nenhuma cavidade reconhecida neste programa: não há trechos de corte separados por reposicionamento em rápido.</p>';
  }else{
   const ids=[...RS.sel].sort((a,b)=>a-b);
-  h+=`<p class="lead">Escolha as cavidades a usinar <b>direto no modelo 3D</b> ou na lista. Toque liga e desliga<span class="desk">; Shift + clique marca um intervalo</span>. Numeração = ordem de execução do programa.</p>`;
+  h+='<p class="lead">Clique nas cavidades que faltam, no 3D ou abaixo.</p>';
   h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip${RS.done.has(c.id)?' done':''}" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${c.id}: N${c.n.entry??'—'} a N${c.n.end??'—'}${RS.done.has(c.id)?' · já usinada (confirmada)':''}"><b>${c.id}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
   h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Limpar seleção</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${RS.anchor} até a ${list.length}</button>`:''}${RS.done.size?`<button class="btn" id="sim-cavMissing">Só as faltantes (${list.length-RS.done.size})</button>`:''}</p>`;
   if(RS.confirmDone)h+=`<div class="resume-card warn" role="alertdialog"><b>Confirmar na peça real:</b> as cavidades ${esc(rangeText(ids))} já foram usinadas? Isto só marca a seleção para a retomada; não registra produção.<p class="resume-actions"><button class="btn btn-primary" id="sim-cavDoneYes">Confirmo, já usinadas</button><button class="btn" id="sim-cavDoneNo">Cancelar</button></p></div>`;
   else h+=`<p class="resume-quick"><button class="btn btn-ghost" id="sim-cavDoneAsk" ${ids.length?'':'disabled'}>Marcar selecionadas como já usinadas…</button>${RS.done.size?`<button class="btn btn-ghost" id="sim-cavDoneClear">Desmarcar usinadas (${RS.done.size})</button>`:''}</p>`;
-  if(ids.length){const f=list[ids[0]-1];const tm=selectionCutMin(ids);h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} · início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</p><p class="src">Corte estimado da seleção: <b>${tm>0?clock(tm):'—'}</b> (comprimento ÷ F programado; rápidos e trocas não incluídos).</p>`}
-  h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>Gerar programa</button></p>`;
+  if(ids.length){const f=list[ids[0]-1];const tm=selectionCutMin(ids);h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} <span class="resume-tech">· início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</span></p><p class="src">Corte estimado da seleção: <b>${tm>0?clock(tm):'—'}</b> (rápidos e trocas não incluídos).</p>`}
+  h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>${cur.os?.name==='O007.TAP'?'Simular repasse · raio 0,0':'Gerar retomada'}</button></p>`;
   const r=RS.result;
   if(r&&r.exportable){
-   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular e exportar.</b> ${resumeVerifyText(r)}</div>`;
-   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular e ver código</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
-   h+=resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings);
+   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular e exportar.</b> Equivalência conferida.</div>`;
+   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular retomada</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
+   h+='<details class="resume-table"><summary>Conferência técnica</summary><p class="src">'+resumeVerifyText(r)+'</p>'+resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings)+'</details>';
+  }else if(r&&r.candidate&&r.demo&&!r.issues?.length){
+   h+=`<div class="resume-card ok" role="status"><b>Repasse in-process · raio 0,0 · T6.</b> Cortes da seleção conferidos com o original. Demonstração sem TAP de produção.</div><p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular repasse</button></p>`;
   }else if(r&&r.candidate){
    h+=`<div class="resume-card bad" role="alert"><b>Candidato gerado, exportação bloqueada.</b> Dá para simular e ver o código; o problema fica marcado.${resumeIssuesHtml(r.issues)}</div>`;
-   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular e ver código</button></p>`+resumeNotesHtml(r)+resumeWarningsHtml(r.warnings);
+   h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular retomada</button></p>`+resumeNotesHtml(r)+resumeWarningsHtml(r.warnings);
   }else if(r){
    h+=`<div class="resume-card bad" role="alert"><b>Não foi possível montar o programa.</b><ul>${r.hard.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>`;
   }
@@ -107,7 +120,7 @@ function renderResume(){
    <p class="src">Ordem de execução do programa. Cavidade = trecho de corte entre reposicionamentos em rápido; centro e Z do centro da ferramenta. Faixa de blocos: do reposicionamento até a subida.${det&&det.g43?' Aproximação do programa: G43 Z'+fmtN(det.g43.z,3)+' H'+det.g43.h+' (linha '+(det.g43.line+1)+').':''}${det&&det.home?' Retorno em Z de máquina: '+esc(det.home.text.trim())+'.':''}</p></details>`;
  }
  h+=`<p class="src">A validação virtual não substitui a conferência de fixação, offsets, folgas e a execução supervisionada na máquina.</p>`;
- el.innerHTML=h;
+ el.innerHTML=h;updateExportAction();
  el.querySelectorAll('.cav-chip').forEach(b=>b.onclick=e=>toggleCavity(+b.dataset.cav,e.shiftKey));
  const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
  on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>{RS.confirmDone=false;setSelection([])});
@@ -123,15 +136,23 @@ function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="
 function resumeIssuesHtml(list){return `<ul>${(list||[]).map(i=>`<li>${esc(i.msg)}${i.line&&cur&&cur.resume?` <button class="btn btn-link" data-issue-line="${i.line}">ver linha ${i.line}</button>`:i.line?` <small>(linha ${i.line} do candidato)</small>`:''}</li>`).join('')}</ul>`}
 function resumeNotesHtml(r){const n=[...(r.notes||[])];n.unshift(r.exit==='original'?'Encerramento: o do programa original, copiado como está (estado e posição antes dele conferidos).':'Encerramento: reconstruído; sobe com o retorno em Z de máquina do próprio programa e segue o encerramento original (conferido: sem movimento lateral fora da altura de máquina).');return `<h3 class="sec">Saída do programa</h3>${n.map(x=>`<p class="src">${esc(x)}</p>`).join('')}`}
 function resumeWarningsHtml(w){return w&&w.length?`<div class="resume-card warn">${w.map(x=>esc(x)).join('<br>')}</div>`:''}
-function onResume(r){if(r.physIds){r.regionIds=r.ids;r.ids=r.physIds;r.fileName=CNCResume.fileName(cur.name,r.physIds)}RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-selected')!=='true')t.click()}
+function onResume(r){if(exportBlockedDemo()){r.ok=r.exportable=false;const msg='Origem demonstrativa: posição de manutenção, parada e retomada não validadas por máquina.';r.issues.push({msg,line:null});r.blocked.push(msg)}if(r.physIds){r.regionIds=r.ids;r.ids=r.physIds;r.fileName=CNCResume.fileName(cur.name,r.physIds)}RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-pressed')!=='true')t.click()}
 function textBytes(text){return bytesFromLines([text],'')}
 async function simulateResume(){
  const r=RS.result;if(!r||!r.candidate)return;const source=cur;
  await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+'), '+(r.exportable?'equivalência conferida':'candidato para análise, exportação bloqueada'),
-  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},parent:source.parent||source,kind:'resume',ids:r.ids});
- SIM.querySelector('.sim-tabs button[data-sim-tab='+(r.exportable?'code':'resume')+']').click(); // código completo à vista; com pendência, a lista que aponta as linhas
+  {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},demo:r.demo?'repasse in-process raio 0,0; somente simulação':source.demo||(source.parent&&source.parent.demo)||null,parent:source.parent||source,kind:'resume',ids:r.ids});
+ selectTab(r.exportable?'sim':'resume',!r.exportable); // 3D livre quando conferido; com pendência, mostrar os motivos
+}
+function exportBlockedDemo(){return !!(cur&&(cur.demo||cur.parent&&cur.parent.demo))}
+function updateExportAction(){
+ const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
+ const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
+ $('exportTap').title=ok?'Baixar o TAP derivado com equivalência conferida':'Exportação depende da validação do programa derivado';
+ $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Retomada conferida · arquivo pronto':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
 }
 function exportResume(){
+ if(exportBlockedDemo())return;
  let bytes,name;if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }

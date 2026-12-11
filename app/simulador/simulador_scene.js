@@ -2,6 +2,7 @@
  * Fragmento concatenado com simulador_ui.js pelo build (mesmo escopo).
  */
 // ---------- 3D ----------
+let processPartMesh=null;
 let scene,camera,renderer,view,root3d,pathAll,pathDone,toolObj,materialMesh,featureGroup,machineGroup,stockEdges,axesGroup;
 const tmp=new THREE.Vector3();
 function mat(color,metal=.2,rough=.6,extra={}){return new THREE.MeshStandardMaterial(Object.assign({color,metalness:metal,roughness:rough},extra))}
@@ -38,9 +39,10 @@ function frameLoop(ts){
   if(frameEma>33){if(pr>PR_MIN)setPixelRatio(pr*.8);else setLod(true);frameEma=24}else if(frameEma<18&&pr<PR_MAX)setPixelRatio(pr*1.1);
   advanceClock(ts);
  }else if(pr<PR_MAX||lodOn){clearTimeout(sharpTimer);sharpTimer=setTimeout(()=>{setPixelRatio(PR_MAX);setLod(false);requestRender()},250)}
+ if(maintenanceDemo)animateMaintenance(ts);
  flushTiles();render();
  if(MEASURE)measure(ts,dtMs);
- if(playing)requestRender();else lastFrameTs=0;
+ if(playing||maintenanceDemo&&maintenanceDemo.phase!=='acesso')requestRender();else lastFrameTs=0;
 }
 // Medição no próprio computador (index.html?medir#simulador): quadros por segundo e tempo de quadro.
 const MEASURE=/[?&]medir\b/.test(location.search);let measureBox=null,measureFrames=[],measureAt=0;
@@ -50,15 +52,23 @@ function measure(ts,dtMs){
  if(!measureBox){measureBox=document.createElement('output');measureBox.className='sim-measure';$('stage').append(measureBox)}
  measureBox.textContent=Math.round(1000/avg)+' quadros/s · quadro p95 '+Math.round(f[Math.floor(f.length*.95)])+' ms · resolução '+Math.round(pr*100)+'%'+(lodOn?' · detalhe leve':'');
 }
-function render(){
+function updateCameraView(){
  const {radius,yaw,pitch,target}=view;
  camera.position.set(target.x+radius*Math.cos(pitch)*Math.sin(yaw),target.y+radius*Math.sin(pitch),target.z+radius*Math.cos(pitch)*Math.cos(yaw));
- camera.lookAt(target);renderer.render(scene,camera);
+ camera.lookAt(target);camera.updateMatrixWorld(true);
 }
+function render(){updateCameraView();renderer.render(scene,camera)}
 function frame(){
- const s=settings.stock;if(!s)return;
- const span=Math.max(s.w,s.h,200);view.radius=span*(cur&&(cur.setup||cur.parent&&cur.parent.setup)?1.6:1.45);view.target.set(s.cx+settings.zero.dx*0,-s.t/2,-s.cy);view.yaw=.75;view.pitch=.62;
+ const s=settings.stock,stage=$('stage');if(!s||!stage.clientWidth||!stage.clientHeight)return;
+ const span=Math.max(s.w,s.h,200);view.radius=span*(cur&&(cur.setup||cur.parent&&cur.parent.setup)?1.6:1.45);view.target.set(s.cx,settings.zero.topZ-s.t/2,-s.cy);view.yaw=.75;view.pitch=.62;
+ camera.aspect=stage.clientWidth/stage.clientHeight;camera.updateProjectionMatrix();
+ const ref=processGeometryReference()?PROCESS_CONFIG.simulation.outline_mm:null,w=ref?ref.width:s.w,h=ref?ref.depth:s.h;
+ // Ajusta o enquadramento por projeção dos limites visuais, independentemente da orientação da tela.
+ const corners=[];for(const x of [-w/2,w/2])for(const y of [-s.t,0])for(const z of [-h/2,h/2])corners.push(new THREE.Vector3(s.cx+x,settings.zero.topZ+y,-s.cy+z));
+ for(let n=0;n<8;n++){updateCameraView();let extent=0;for(const corner of corners){const q=corner.clone().project(camera);extent=Math.max(extent,Math.abs(q.x),Math.abs(q.y))}if(extent<=.9)break;view.radius*=extent/.9}
+ updateCameraView();
 }
+
 function disposeObj(o){if(!o)return;o.parent&&o.parent.remove(o);o.traverse(c=>{c.geometry&&c.geometry.dispose();if(c.material){(Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose())}})}
 
 // Programa da OS: a mesma montagem da vista 3D do Processo (MiniPortalSetup), na etapa que o cadastro liga ao programa.
@@ -134,8 +144,24 @@ function buildMaterial(){
  const eg=new THREE.BoxGeometry(s.w,s.t,s.h);stockEdges=new THREE.LineSegments(new THREE.EdgesGeometry(eg),new THREE.LineBasicMaterial({color:0x526571}));eg.dispose();
  stockEdges.position.set(s.cx,settings.zero.topZ-s.t/2,-s.cy);stockEdges.visible=$('layerMaterial').checked;root3d.add(stockEdges);
  flushTiles();
+ buildProcessPart();
  post({type:'mat-init',gen:M.gen,grid:{x0,y0,cell,nx,ny},top:M.top.slice(),bottom:M.bottom.slice(),tools:settings.tools});
 }
+// O007 representa os cantos de uma peça já aberta. Reutiliza os mesmos contornos do Processo;
+// o dexel e a interpretação continuam disponíveis, separados da referência visual cadastrada.
+function processGeometryReference(){const setup=cur&&(cur.setup||cur.parent&&cur.parent.setup);return !!(setup&&setup.program==='O007.TAP'&&typeof DATA!=='undefined'&&DATA.contours.length===12)}
+function buildProcessPart(){
+ disposeObj(processPartMesh);processPartMesh=null;P.processReference=processGeometryReference();
+ if(P.processReference){
+  const shape=new THREE.Shape(),o=PROCESS_CONFIG.simulation.outline_mm,w=o.width/2,h=o.depth/2;
+  shape.moveTo(-w,-h);shape.lineTo(w,-h);shape.lineTo(w,h);shape.lineTo(-w,h);shape.closePath();
+  for(const points of DATA.contours){const hole=new THREE.Path();points.forEach((p,i)=>i?hole.lineTo(p[0],p[1]):hole.moveTo(p[0],p[1]));hole.closePath();shape.holes.push(hole)}
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:PROCESS_CONFIG.simulation.part_mm.thickness,bevelEnabled:false,curveSegments:8});
+  processPartMesh=new THREE.Mesh(geometry,mat(0x3978b4,0,.72));processPartMesh.rotation.x=-Math.PI/2;processPartMesh.position.y=settings.zero.topZ-PROCESS_CONFIG.simulation.part_mm.thickness;processPartMesh.name='peca-do-processo';processPartMesh.userData.cavities=shape.holes.length;root3d.add(processPartMesh);
+ }
+ syncMaterialVisibility();
+}
+function syncMaterialVisibility(){const visible=$('layerMaterial').checked;if(materialMesh)materialMesh.visible=visible&&!P.processReference;if(stockEdges)stockEdges.visible=visible&&!P.processReference;if(processPartMesh)processPartMesh.visible=visible}
 // Vazio interno das cavidades em contorno: tratado como já aberto no laser (processo usual informado), editável.
 function carveLaser(){
  const g=P.geom;if(!settings.laserOpen||!g||!g.islandOwner)return;const G=g.grid;const ids=new Set(g.features.filter(f=>f.type==='Cavidade (contorno)').map(f=>f.id));if(!ids.size)return;

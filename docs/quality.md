@@ -62,3 +62,28 @@ Ao fim de cada ciclo de implementação ou correção, sugerir de 3 a 8 ciclos d
 ## Manutenção
 
 Atualize este documento junto de scripts, regras de lint e suítes que mudarem.
+
+## Execução local de navegador (11/12/2026)
+
+Os testes legados aceitam `COLUMBIA_LIVE_URL` e mantêm o modo offline para `file://` quando a variável está ausente. Para Windows, servir a raiz somente em localhost e executar:
+
+```powershell
+# Terminal 1
+python -m http.server 4183 --bind 127.0.0.1
+# Terminal 2
+$env:COLUMBIA_LIVE_URL='http://127.0.0.1:4183/index.html'
+npm test
+```
+
+Recarregamentos da página de aproximadamente 15 MB atingiram 29,9 s no ambiente desta entrega; o prazo de navegação dos testes legados foi ampliado de 30 s para 120 s. Isso não muda a lógica do produto nem remove assertions. As suítes do CNC continuam cobrindo a abertura offline por arquivo.
+
+`verify_cnc_desktop.cjs` cobre a tela sem painel, download real de TAP, relatório JSON não executável, seleção não consecutiva com geometria completa, M0 sem liberação por play/espaço, respostas Worker atrasadas após troca de programa ou seleção, e enquadramento em retrato/paisagem. `verify_apresentacao.cjs` também protege a origem demonstrativa das demais cavidades após calibração.
+
+`npm audit` em 11/12/2026 apontou quatro alertas nas dependências de desenvolvimento (três moderados e um crítico em cross-spawn). São anteriores a esta mudança; versões não foram atualizadas nesta rodada. Não é evidência de vulnerabilidade do CNC estático, mas exige uma rodada própria de atualização e validação das ferramentas de desenvolvimento.
+
+No Chromium desta sessão, a sequência de multitoque CDP suprime o click seguinte até em um canvas vazio sem handlers. O teste de toque nativo do player é executado antes dos gestos CDP; as assertions de giro, pinça e pan permanecem separadas. Não foi adicionado handler alternativo de toque ao produto.
+
+A rodada O007 acrescenta `test_physical_cavities.cjs` (12 contornos/224 trechos/168 ciclos separados, SHA, seleção e conclusão multipasse) e `verify_process_cnc.cjs` (geometria do Processo, laranja/números, integração desktop/mobile, recorte O007 bloqueado e animação sem alteração do relógio/ponto, preservando T6).
+
+
+O teste `test_inprocess_demo.cjs` cobre o repasse demonstrativo O007: última estratégia raio 0,0, T6, 12 seleções individuais, pares, conjunto completo, comparação dos cortes e modais com o original, M0 e rejeição de fonte/geometria alteradas. O teste físico também confere IDs de conclusão quando a ordem do repasse difere da primeira visita. `verify_process_cnc.cjs` cobre o fluxo integrado, M0 a 1000x e bloqueio de exportação. Nenhum desses checks certifica movimentos de manutenção na máquina.

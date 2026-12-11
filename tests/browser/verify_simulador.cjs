@@ -26,13 +26,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.waitForTimeout(400);assert.equal((await p.evaluate(()=>CNCSim.state)).time,paused,'pausa congela o relógio');
  await p.click('#sim-play');await p.waitForTimeout(600);await p.click('#sim-play');assert.ok((await p.evaluate(()=>CNCSim.state)).time>paused,'retoma de onde parou');
  // 3. Bloco a bloco: avança para a próxima linha com movimento e destaca o código.
- await p.click('#cncSim .sim-tabs button[data-sim-tab=code]'); // código CNC fica em Detalhes desde o redesenho de 11/12/2026
+ await p.locator('#sim-detailsNav').evaluate(e=>e.open=true);await p.click('#cncSim .sim-tabs button[data-sim-tab=code]'); // código CNC fica em Detalhes desde o redesenho de 11/12/2026
  const before=(await p.evaluate(()=>CNCSim.state)).line;await p.click('#sim-stepFwd');await p.click('#sim-stepFwd');s=await p.evaluate(()=>CNCSim.state);assert.ok(s.line>before,'bloco a bloco avança');
  assert.equal(await p.locator('#cncSim .code-row.cur .ln').textContent(),String(s.line));
  // 4. Clicar numa linha do código posiciona a simulação nela.
  await p.locator('#cncSim .code-row[data-line="29"]').click();s=await p.evaluate(()=>CNCSim.state);assert.ok(s.line<=30&&s.line>=20,'linha clicada '+s.line);
  // 5. Aviso do M32 aparece na aba de avisos.
- await p.click('#cncSim .sim-tabs button[data-sim-tab=diag]');assert.match(await p.locator('#sim-diagPanel').textContent(),/M32/);
+ await p.locator('#sim-detailsNav').evaluate(e=>e.open=true);await p.click('#cncSim .sim-tabs button[data-sim-tab=diag]');assert.match(await p.locator('#sim-diagPanel').textContent(),/M32/);
  // 6. O003 histórico: 127.982 blocos prontos sem travar (Worker); texto do site conferido pelo SHA-256 do original.
  const t0=Date.now();await p.evaluate(()=>{CNCSim.loadExample('O003.TAP')});
  let maxGap=0,last=Date.now();while(!(await p.evaluate(()=>CNCSim.state.geom&&CNCSim.state.program==='O003.TAP'))){const now=Date.now();maxGap=Math.max(maxGap,now-last);last=now;await p.waitForTimeout(50);if(now-t0>90000)throw new Error('O003 não ficou pronto')}
@@ -50,7 +50,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.evaluate(()=>CNCSim.setTime(CNCSim.state.total*0.6));await p.evaluate(()=>CNCSim.materialIdle());
  s=await p.evaluate(()=>CNCSim.state);assert.ok(s.removed>0);
  await p.screenshot({path:'artifacts/screens/simulador-o003-1440.png'});
- await p.click('#cncSim .sim-tabs button[data-sim-tab=geom]');assert.match(await p.locator('#sim-geomPanel').textContent(),/Estimativa a partir dos percursos/);
+ await p.locator('#sim-detailsNav').evaluate(e=>e.open=true);await p.click('#cncSim .sim-tabs button[data-sim-tab=geom]');assert.match(await p.locator('#sim-geomPanel').textContent(),/Estimativa a partir dos percursos/);
  await p.screenshot({path:'artifacts/screens/simulador-geometria-1440.png'});
  // 8. Jornada intacta: escolher uma etapa, ir ao simulador e voltar mantém operação e etapa.
  await p.click('.ds-sitenav a[data-site-view=processo]');await p.waitForFunction(()=>location.hash==='#processo'&&document.getElementById('cncSim').hidden);
@@ -86,12 +86,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   await m.screenshot({path:`artifacts/screens/simulador-celular-${name}.png`});mobile[name]={stageH:Math.round(L.stageH)};
  }
  await m.setViewportSize({width:412,height:915});await m.waitForTimeout(300);
+ // Chromium/CDP suprime click após multitouch até em um canvas sem handlers; valide o tap nativo antes dos gestos injetados.
+ await m.locator('#sim-play').tap();await m.waitForFunction(()=>CNCSim.state.time>0,null,{timeout:10000});await m.locator('#sim-play').tap();assert.equal((await m.evaluate(()=>CNCSim.state)).playing,false,'toque pausa a reprodução');
  const cdp=await phone.newCDPSession(m);const box=await m.locator('#sim-stage canvas').boundingBox();const cx=box.x+box.width/2,cy=box.y+box.height/2;
  const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((q,i)=>({x:q[0],y:q[1],id:i}))});const view=()=>m.evaluate(()=>CNCSim.view());
  const v0=await view();await touch('touchStart',[[cx,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx+i*20,cy]]);await touch('touchEnd',[]);const v1=await view();assert.notEqual(v1.yaw,v0.yaw,'um dedo gira');
  await touch('touchStart',[[cx-40,cy],[cx+40,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx-40-i*15,cy],[cx+40+i*15,cy]]);await touch('touchEnd',[]);const v2=await view();assert.ok(v2.radius<v1.radius,'pinça aproxima');
  await touch('touchStart',[[cx-40,cy],[cx+40,cy]]);for(let i=1;i<=5;i++)await touch('touchMove',[[cx-40,cy+i*20],[cx+40,cy+i*20]]);await touch('touchEnd',[]);const v3=await view();assert.notEqual(v3.ty,v2.ty,'dois dedos deslocam');
- await m.locator('#sim-play').tap();await m.waitForTimeout(800);await m.locator('#sim-play').tap();assert.ok((await m.evaluate(()=>CNCSim.state.time))>0,'play por toque');
+
  await phone.close();
  assert.deepEqual(errors,[]);
  const report={o001:{m32Flagged:true,playPauseResume:true,blockStep:true,codeSync:true},o003:{blocks:127982,readyMs,maxPollGapMs:maxGap,features:12,sha256:sha,materialHash:direct.hash,segmentsSwept:direct.swept,sameAt1000x:true,sameAfterSeek:true},journeyPreserved:true,simulateFromStep:'O002.TAP',mobile,sizes,errors};

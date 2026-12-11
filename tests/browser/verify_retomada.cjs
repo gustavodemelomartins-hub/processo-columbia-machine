@@ -34,7 +34,7 @@ const {sinteticoRetomada}=require('../fixtures/simulador/sintetico_retomada.cjs'
  const out=fs.readFileSync(await dl.path(),'latin1');assert.match(out,/\r\nN11335G0X-87\.65Y22\.35\r\nG43G0Z10\.H3D3\r\nM8\r\nN11336G0Z1\.1\r\n/);assert.ok(!/\r\nN2283G/.test(out),'cavidade 2 fora');
  // 5. Simular o TAP gerado: ele vira o programa aberto, interpretado do zero.
  await p.click('#sim-resumeSim');await p.waitForFunction(()=>CNCSim.state.program==='O003_SINTETICO_RETOMADA_C6-12.TAP'&&CNCSim.state.geom,null,{timeout:60000});
- assert.equal(await p.locator('#cncSim .sim-tabs button[data-sim-tab=code]').getAttribute('aria-selected'),'true','código completo do gerado à vista');
+ assert.equal(await p.locator('#sim-side').isVisible(),false,'simulação do gerado com 3D livre');
  s=await state();assert.equal(s.resume.generated,true);assert.equal(s.resume.cavities,7);assert.deepEqual(s.resume.selected,[1,2,3,4,5,6,7],'todas em destaque');assert.equal(s.firstUncertainLine,null);
  assert.match(await p.locator('#sim-programTitle').textContent(),/gerado no simulador: retomada de O003_SINTETICO\.TAP/);
  await p.click('#cncSim .sim-tabs button[data-sim-tab=resume]');assert.match(await p.locator('#sim-resumePanel').textContent(),/Programa gerado e conferido a partir de O003_SINTETICO\.TAP · cavidades 6–12 de 12/);

@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const url=process.env.COLUMBIA_LIVE_URL||'file:///'+process.cwd().replaceAll('\\','/')+'/index.html';
 (async()=>{const b=await chromium.launch({executablePath:process.env.COLUMBIA_CHROMIUM_PATH||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});try{
  const ctx=await b.newContext({offline:!process.env.COLUMBIA_LIVE_URL,viewport:{width:1920,height:1080}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
- const load=async()=>{await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo?.getCNC().rows.length);await p.evaluate(()=>columbiaJourney.openOperationView());};await load();
+ const load=async()=>{p.setDefaultNavigationTimeout(120000);await p.goto(url);await p.waitForFunction(()=>window.columbiaDemo?.getCNC().rows.length);await p.evaluate(()=>columbiaJourney.openOperationView());};await load();
  const text=()=>p.locator('#doNow').textContent();
  assert.match(await text(),/desenho 3D/);assert.match(await text(),/X\/Y no centro/);assert.match(await text(),/Presetar T1 no topo da peça/);
  assert.equal(await p.locator('#legacyProcessRecords').isVisible(),false);assert.equal(await p.locator('#operationChecks').isVisible(),false);assert.equal(await p.locator('.drawing-reference').isVisible(),false);assert.equal(await p.locator('#toolHeightNotice').isVisible(),false);
