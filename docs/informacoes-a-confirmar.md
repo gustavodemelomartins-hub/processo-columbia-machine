@@ -82,7 +82,15 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 
 ## Apresentação ISO 9001 (11/12/2026)
 
-30. Posição de manutenção para virar/trocar insertos na Mini Portal (e nas Eurotech): coordenada G53 validada por máquina. Hoje o simulador só planeja e mostra o M0 depois da cavidade; nenhum movimento é gerado. Nas Eurotech o costume é Y negativo, mas fim de curso não pode ser destino programado.
+30. Posição de manutenção para virar/trocar insertos: **Portal 2 cadastrada em 12/12/2026** (Gustavo: G54 Z150 de retração, X mantém, G53 Y-1497.876, G53 Z-406.281, M00; levantada no painel com T1 e G49). Portal 1 e Mini Portal continuam sem posição (simulam, não exportam). Nunca usar fim de curso como destino nem copiar a posição de outra máquina.
+
+## Parada programada na Portal 2 (12/12/2026)
+
+36. Comando da Portal 2: o cadastro de máquina ainda traz Mitsubishi M80A como referência provisória e o simulador interpreta FANUC 0i-MF Plus. Qual é o comando físico da Portal 2?
+37. G53 com G43 ativo: o comando desconsidera o comprimento da ferramenta (H) no G53? (parâmetro do comando; a posição foi levantada com T1/G49 e o programa usa T3 com G43 H3).
+38. A posição G53 Y-1497.876 Z-406.281 serve para a T3 (Ø32, comprimento diferente da T1)? Validar em bloco a bloco e com rápido reduzido antes de produção.
+39. G05 P20000 (versão do O003 citada em 12/12/2026): a parada desliga com G05P0 antes de sair da peça e religa com o bloco do original na volta. Confirmar no manual se G53 e M00 têm restrição nesse modo. Esse O003 com G05 ainda não está no repositório; o teste real usou o O003 de 09/10/2026 (SHA-256 b013f402…, sem G05) e o caso G05 só no sintético.
+40. Retomada depois da troca usa `G53G0Z0H0` (bloco do próprio programa) e `G43G0Z10.H3D3`: conferir no bloco a bloco a altura da ponta antes de descer à peça.
 31. T3 (cabeçote Ø32 R3, 3 insertos virados juntos): quantas arestas úteis por inserto e quantas cavidades por jogo de arestas? Hoje só existe a referência aproximada do operador (revisar a cada 5 cavidades), sem durabilidade presumida.
 32. Plano de inspeção do O005 usa 105,7 ±0,1 e 243,4 ±0,1 (desenho p.1, detalhe B, leitura visual já usada na proposta in-process). A qualidade confirma essas cotas, os limites e o instrumento?
 33. O007 (T6 Ø10, raios): qual cota e limites a qualidade quer medir no raio de canto? Hoje só a concordância T8/T6 sem degrau (atributo) e o raio sem limite cadastrado.

@@ -11,8 +11,8 @@ const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join
 
 // ---------- 3D: número discreto de cada cavidade, contorno pelo estado e percurso das escolhidas ----------
 const CAV_STYLE={base:{fill:'#ffffff',ring:'#0066b3',text:'#0a3250'},sel:{fill:'#d89126',ring:'#ffffff',text:'#132d40'},done:{fill:'#5b6b78',ring:'#ffffff',text:'#ffffff'},sim:{fill:'#d6e7f7',ring:'#0066b3',text:'#004f8c'},
- pilot:{fill:'#ffffff',ring:'#c77700',text:'#8a5200'},wait:{fill:'#eef2f5',ring:'#9aa8b3',text:'#5b6b78'},stop:{fill:'#ffffff',ring:'#c77700',text:'#0a3250'},off:{fill:'#f3f5f7',ring:'#b8c3cc',text:'#8796a1'}};
-const OUTLINE={sel:0x0066b3,done:0x5b6b78,pilot:0xc77700,wait:0x9aa8b3,off:0xb8c3cc,base:0x7fa7cf,sim:0x0066b3,stop:0xc77700};
+ pilot:{fill:'#ffffff',ring:'#c77700',text:'#8a5200'},wait:{fill:'#eef2f5',ring:'#9aa8b3',text:'#5b6b78'},stop:{fill:'#ffd21f',ring:'#8a6d00',text:'#2b2200'},off:{fill:'#f3f5f7',ring:'#b8c3cc',text:'#8796a1'}};
+const OUTLINE={sel:0x0066b3,done:0x5b6b78,pilot:0xc77700,wait:0x9aa8b3,off:0xb8c3cc,base:0x7fa7cf,sim:0x0066b3,stop:0xf2b705};
 const spriteCache=new Map();
 function labelSprite(text,style){
  const st=CAV_STYLE[style]||CAV_STYLE.base;const key=text+'|'+style;let t=spriteCache.get(key);
@@ -29,7 +29,8 @@ function cavityStyles(){
   let s;
   if(exec&&!exec.has(c.id))s='off';
   else if(tab==='resume'&&!(cur&&cur.resume)){s=RS.sel.has(c.id)?'sel':RS.done.has(c.id)?'done':'base'}
-  else if(tab==='stops'){s=planStopAfter(c.id)?'stop':'base'}
+  else if(tab==='stops'&&!(cur&&cur.stopprog)){s=planStopAfter(c.id)?'stop':'base'}
+  else if(cur&&cur.stopprog&&cur.stopprog.stops.includes(c.id))s='stop';
   else if(tab==='calib'&&calibActive()){s=calibPilot()===c.id?'pilot':calibReleased()?'sim':'wait'}
   else if(exec){s=simDoneIds().has(c.id)?'sim':'sel'}
   else s=simDoneIds().has(c.id)?'sim':'base';
@@ -62,7 +63,8 @@ function renderLegend(styles){
  const item=(k,label)=>counts[k]?`<span><i class="lg lg-${k}"></i>${label} (${counts[k]})</span>`:'';
  let h='';
  if(tab==='resume'&&!(cur&&cur.resume))h=item('done','Já usinada (confirmada)')+item('sel','Selecionada')+item('base','Não selecionada')+'<span class="lg-hint">Clique nas cavidades do modelo: Shift = intervalo</span>';
- else if(tab==='stops')h=item('stop','Parada depois desta')+'<span class="lg-hint">Clique numa cavidade para pôr ou tirar uma parada depois dela</span>';
+ else if(cur&&cur.stopprog)h=item('stop','Parada programada depois desta')+item('sim','Concluída na simulação')+'<span class="lg-hint">Tracejado amarelo: ida à troca (fora de escala)</span>';
+ else if(tab==='stops')h=item('stop','Parada depois desta')+'<span class="lg-hint">Toque numa cavidade para pôr ou tirar uma parada depois dela</span>';
  else if(tab==='calib'&&calibActive())h=item('pilot','Cavidade piloto')+item('wait','Aguardam liberação')+item('sim','Liberadas')+'<span class="lg-hint">Clique para escolher a piloto</span>';
  else if(P.execIds)h=item('sel','Executada nesta simulação')+item('sim','Concluída na simulação')+item('off','Não executada (geometria preservada)');
  el.hidden=!h;setHtml(el,h);
@@ -74,7 +76,7 @@ function addCavityTint(c,style){
  }
  if(!outline){const [x0,y0,x1,y1]=c.bbox;outline=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}
  const shape=new THREE.Shape();outline.forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));shape.closePath();
- const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xd89126,transparent:true,opacity:style==='sel'?.55:.35,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=settings.zero.topZ+.8;mesh.renderOrder=5;mesh.name='selecao-cavidade-'+c.id;cavityGroup.add(mesh);
+ const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:style==='stop'?0xf2b705:0xd89126,transparent:true,opacity:style==='sel'?.55:.35,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=settings.zero.topZ+.8;mesh.renderOrder=5;mesh.name='selecao-cavidade-'+c.id;cavityGroup.add(mesh);
 }
 // ---------- aba Retomar ----------
 function setSelection(ids){generationEpoch++;busy(null);RS.sel=new Set(ids);RS.result=null;buildCavityMarks();renderResume()}
@@ -144,8 +146,9 @@ async function simulateResume(){
   {resume:{source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},demo:r.demo?'repasse in-process raio 0,0; somente simulação':source.demo||(source.parent&&source.parent.demo)||null,parent:source.parent||source,kind:'resume',ids:r.ids});
  selectTab(r.exportable?'sim':'resume',!r.exportable); // 3D livre quando conferido; com pendência, mostrar os motivos
 }
-function exportBlockedDemo(){return !!(cur&&(cur.demo||cur.parent&&cur.parent.demo))}
+function exportBlockedDemo(){return !!(cur&&!cur.stopprog&&(cur.demo||cur.parent&&cur.parent.demo))}
 function updateExportAction(){
+ if(cur&&cur.stopprog){const sp=cur.stopprog;$('exportTap').disabled=!sp.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=sp.exportable?'Baixar o TAP de teste com a parada programada':'Exportação bloqueada: veja Parada programada';$('exportStatus').textContent=sp.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja Parada programada';return}
  const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
  const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
  $('exportTap').title=ok?'Baixar o TAP derivado com equivalência conferida':'Exportação depende da validação do programa derivado';
@@ -153,6 +156,6 @@ function updateExportAction(){
 }
 function exportResume(){
  if(exportBlockedDemo())return;
- let bytes,name;if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
+ let bytes,name;if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }

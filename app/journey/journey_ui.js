@@ -299,7 +299,7 @@ function renderStageHow(){
  const wasOpen=!!host.querySelector('details[open]');
  const position=cfg?.orientation?.label||(cfg?.orientation?.rotation_x_degrees===180?'Invertida — '+fx.orientation_sequence.first_face:state.operation===0?'Tombada — '+fx.orientation_sequence.after_tumble:'Sobre calços — '+fx.orientation_sequence.after_tumble);
  const fresh=jSetHTML(host,'<h3>Como fazer</h3><ol class="how-list">'+stepsNow().map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
-  (file?'<div class="process-cnc-actions"><button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Planejar paradas</button></div>':'')+
+  (file?'<div class="process-cnc-actions"><button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Parada programada</button></div>':'')+
   (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-process · proposta</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+'</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Calibrar cavidade piloto</button></section>':'')+
   '<details class="op-details"><summary>Ver detalhes da operação</summary><dl class="op-details-list">'+
    jDetailRow('Posição da peça',esc(position))+

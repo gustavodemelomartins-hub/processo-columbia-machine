@@ -55,6 +55,13 @@ self.onmessage=async e=>{
    const out=CNCPlan.insertStops(self._last.lines,self._cav.cavities,m.stops,{sep,tool:m.tool,header:m.header});
    self.postMessage({type:'plan',result:{text:out.text,inserted:out.inserted,stops:out.stops,tag:m.tag,sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch}});
   }
+  // Parada programada (troca/giro de insertos na posição cadastrada da máquina): cópia do original + blocos depois das cavidades.
+  if(m.type==='toolstop'){
+   self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo a parada programada…'});
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
+   const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep});delete g.map;
+   g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;self.postMessage({type:'toolstop',result:g});
+  }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
    self._matGen=m.gen;self._mat=CNCMaterial.create(Object.assign({},m.grid,{top:m.top,bottom:m.bottom,points:self._last.points,tools:m.tools}));
@@ -74,8 +81,8 @@ function ensureWorker(){if(worker!==undefined)return;try{worker=new Worker(URL.c
 let pageWorker=null;
 let programEpoch=0,generationEpoch=0;
 function post(msg){
- if(['run','infer','resume','plan'].includes(msg.type))msg.sourceEpoch=programEpoch;
- if(msg.type==='resume'||msg.type==='plan')msg.requestEpoch=generationEpoch;
+ if(['run','infer','resume','plan','toolstop'].includes(msg.type))msg.sourceEpoch=programEpoch;
+ if(['resume','plan','toolstop'].includes(msg.type))msg.requestEpoch=generationEpoch;
  if(msg.type==='resume'&&cur&&!cur.parent&&cur.os?.name==='O007.TAP'){msg.inprocess=true;msg.contours=DATA.contours}
  ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
@@ -119,6 +126,7 @@ function onWorker(e){
  else if(m.type==='error'){busy(null);alertBox('Falha ao interpretar: '+m.message)}
  else if(m.type==='interp'){
   P.res=m.res;P.geom=null;
+  P.trip=cur&&cur.stopprog?schematicTrip(m.res,cur.stopprog):null; // ida à troca: posição esquemática só na vista
   for(const t of m.res.camTools)if(!settings.tools[t.t])settings.tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius,source:'cabeçalho do CAM (linha '+t.line+')',name:t.name};
   post({type:'infer',tools:settings.tools});
  }
@@ -126,6 +134,7 @@ function onWorker(e){
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
  else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
  else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
+ else if(m.type==='toolstop'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onToolStopResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
@@ -172,7 +181,7 @@ function ready(){
  $('player').hidden=$('side').hidden=$('layers').hidden=$('zoomBar').hidden=$('kpis').hidden=false;$('hud').hidden=!$('layerHud').checked;
  $('main').classList.remove('no-side');$('actions').hidden=false;
  prepareCavities();prepareStops();
- buildMachine();buildMaterial();buildPath();buildTool();buildFeatures();buildAxes();buildCavityMarks(true);
+ buildMachine();buildMaterial();buildPath();buildStopTrip();buildTool();buildFeatures();buildAxes();buildCavityMarks(true);
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programName').textContent=cur.name;
  $('osLabel').textContent=cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
@@ -262,6 +271,7 @@ function updateModes(){
  const inSeq=cur&&(cur.setup||cur.parent&&cur.parent.setup);
  if(M.hits.length)alerts.push(inSeq?`<span class="info"><b>Rápido no material estimado</b> na linha ${M.hits[0]}: o material simulado não inclui os programas anteriores da sequência; conferir antes de concluir algo</span>`:`<b>Rápido dentro do material</b> na linha ${M.hits[0]}${M.hits.length>1?' (+'+(M.hits.length-1)+')':''}`);
  if(cur&&cur.demo)alerts.push(`<b>Demonstração</b> · ${esc(cur.demo)}`);
+ if(cur&&cur.stopprog)alerts.push(`<span class="info"><b>Programa de teste</b> · ${esc(cur.stopprog.machine.name)}: validar em bloco a bloco e com rápido reduzido. Ida à troca fora de escala no 3D.</span>`);
  const al=$('alerts');al.hidden=!alerts.length;setHtml(al,alerts.map(x=>x.startsWith('<span class="info">')?`<div class="alert info">${x}</div>`:`<div class="alert">${x}</div>`).join(''));
 }
 $('play').onclick=()=>playing?pause():play();
@@ -319,7 +329,7 @@ let activeTab='sim';
 function selectTab(name,open=name!=='sim'){
  const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
  $('side').hidden=!open;$('main').classList.toggle('no-panel',!open);
- $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Planejar paradas',calib:'Calibração piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
+ $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'Calibração piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
  SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.simTab===name&&open)});SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
  if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
  if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção

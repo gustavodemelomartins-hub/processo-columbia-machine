@@ -76,7 +76,7 @@ function showStop(st){
  $('stopDone').textContent=total?done+' de '+total+(P.execIds&&done?' (cavidades '+rangeText(ids.slice(0,done))+' da peça)':''):'—';
  const next=ids[done];
  $('stopNext').textContent=cur&&cur.kind==='pilot'?'Medir a cavidade piloto (aba Calibração)':st.t>=P.total-1e-12?'Encerramento do programa':next!==undefined?'Cavidade '+next+(nextPlanSegmentText(next)||''):'Continuação do programa';
- $('stopNote').textContent=cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade piloto antes de liberar as demais. Aqui: registre na aba Calibração.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
+ $('stopNote').textContent=cur&&cur.stopprog?'Na máquina: ferramenta na posição de troca da '+cur.stopprog.machine.name+', spindle e refrigeração desligados. Trocar ou girar os insertos; Cycle Start continua.':cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade piloto antes de liberar as demais. Aqui: registre na aba Calibração.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
  $('stopReplan').hidden=!(cur&&cur.kind==='plan');
  $('stopCard').hidden=false;$('continue').focus({preventScroll:true});
  if(cur&&cur.kind==='pilot')calibMark({stopReached:true});
@@ -162,62 +162,7 @@ function planOf(name){if(!PL[name]){const saved=QualityStore.get('plans',name);P
 function savePlan(name,pl){generationEpoch++;busy(null);PL[name]=pl;QualityStore.put('plans',name,pl)}
 function planStopAfter(id){if(!cur||activeTab!=='stops')return false;const name=cur.parent?cur.parent.name:cur.name;const pl=PL[name];return !!(pl&&pl.stops.some(s=>s.after===id))}
 function nextPlanSegmentText(next){if(!cur||cur.kind!=='plan'||!cur.parent)return '';const pl=PL[cur.parent.name];if(!pl)return '';const seg=CNCPlan.segments(cur.parent.cavGeo.length,pl.stops).find(s=>s.from===next);return seg?' (cavidades '+seg.from+(seg.to>seg.from?'–'+seg.to:'')+' até '+(seg.stop?'a próxima parada':'o fim')+')':''}
-function renderStops(){
- const el=$('stopsPanel');if(!el||!P.res)return;
- if(cur.kind==='plan'&&cur.parent){
-  const pl=PL[cur.parent.name]||planOf(cur.parent.name);
-  setHtml(el,`<div class="resume-card warn"><b>Programa de demonstração</b> · ${pl.stops.length} parada(s) M0 inseridas depois das cavidades ${esc(pl.stops.map(s=>s.after).join(', '))}. Nenhum movimento foi criado; não é programa de produção e não pode ser exportado.</div>
-   <p class="lead">Dê play: a simulação para em cada M0 e mostra a próxima etapa. Use <b>Continuar simulação</b> para seguir.</p>
-   <p class="resume-actions"><button class="btn" id="sim-planReport">Exportar relatório de planejamento</button><button class="btn" id="sim-planBack">Voltar ao original e editar o plano</button></p>${maintenanceNote()}`);
-  $('planReport').onclick=exportPlanReport;
-  $('planBack').onclick=()=>{const src=cur.parent;refreshProgramSelect(src);openProgram(src);setTimeout(()=>selectTab('stops'),0)};return}
- const own=P.ownCav||[];
- if(own.length<2){setHtml(el,'<p class="note">Este programa não tem cavidades separadas por reposicionamento: não há onde planejar paradas entre cavidades.</p>');return}
- if(cur.parent){setHtml(el,'<p class="note">Planeje as paradas no programa original (este é derivado).</p>');return}
- if(P.multiPass){setHtml(el,'<p class="note">Este programa faz os passes em voltas por todas as cavidades ('+P.res.resume.cavities.length+' trechos em '+own.length+' cavidades): parada entre cavidades não separa um conjunto de arestas. Planejamento de paradas por passe fica para depois.</p>');return}
- const pl=planOf(cur.name);const total=own.length;const tool=pl.tool;const ins=toolInserts(tool);const times=own.map(c=>c.cutMin);
- const segs=CNCPlan.segments(total,pl.stops,times);const ip=CNCPlan.insertPlan(pl.stops,total,ins&&ins.inserts);
- const real=insertRealUsage(tool);const totalCut=times.reduce((a,b)=>a+b,0);
- let h=`<p class="lead">Planeje <b>antes de iniciar</b> onde o programa para para virar ou trocar os insertos. Clique numa cavidade do modelo para pôr ou tirar uma parada depois dela.</p>`;
- h+=`<section class="card"><h3>T${tool} ${ins&&ins.head?'· '+esc(ins.head):''}</h3><p class="v">${ins&&ins.inserts?ins.inserts+' insertos'+(ins.turned_together?' · normalmente virados juntos':''):'Insertos não cadastrados'} · ${total} cavidades · corte estimado ${clock(totalCut)}</p>${ins?`<p class="src">${esc(ins.source)}</p>`:''}</section>`;
- h+=`<div class="seg" role="group" aria-label="Ação nas paradas novas"><button class="btn${pl.action==='virar'?' on':''}" data-act="virar" aria-pressed="${pl.action==='virar'}">Virar insertos</button><button class="btn${pl.action==='trocar'?' on':''}" data-act="trocar" aria-pressed="${pl.action==='trocar'}">Trocar insertos</button></div>`;
- h+=`<div class="row-field"><label for="sim-every">Cavidades por parada</label><input type="number" id="sim-every" min="1" max="${total}" step="1" value="${pl.every??''}" placeholder="—"><button class="btn" id="sim-everyApply">Aplicar</button></div>`;
- if(pl.everySource)h+=`<p class="src">Valor inicial: referência de revisão a cada ${planDefaults().every} cavidades (${esc(pl.everySource)}).</p>`;
- h+=`<h3 class="sec">Etapas do programa</h3><ol class="plan-steps">`;
- segs.forEach((s,k)=>{h+=`<li class="seg-cav"><span>Cavidades ${s.from}${s.to>s.from?'–'+s.to:''}</span><small>corte ~${clock(s.cutMin)} · até aqui ~${clock(s.untilMin)}</small></li>`;
-  if(s.stop)h+=`<li class="seg-stop"><span><b>Parada ${k+1}</b> · após a cavidade ${s.stop.after}</span><select data-stop="${s.stop.after}" aria-label="Ação da parada ${k+1}"><option value="virar"${s.stop.action==='virar'?' selected':''}>Virar insertos</option><option value="trocar"${s.stop.action==='trocar'?' selected':''}>Trocar insertos</option><option value="inspecao"${s.stop.action==='inspecao'?' selected':''}>Inspeção</option></select>${s.stop.action==='trocar'?`<select data-reason="${s.stop.after}" aria-label="Motivo da troca"><option value="">Motivo…</option>${['Fim das arestas','Quebra','Acabamento ruim','Outro'].map(r=>`<option${s.stop.reason===r?' selected':''}>${r}</option>`).join('')}</select>`:''}<button class="btn btn-icon" data-del="${s.stop.after}" aria-label="Remover parada ${k+1}" title="Remover">×</button></li>`;
-  else h+=`<li class="seg-end"><span>Fim do programa</span></li>`});
- h+=`</ol><div class="row-field"><label for="sim-addAfter">Parada após a cavidade</label><select id="sim-addAfter">${own.slice(0,-1).map(c=>`<option value="${c.id}">${c.id}</option>`).join('')}</select><button class="btn" id="sim-addStop">Adicionar</button></div>`;
- h+=`<div class="row-field"><label for="sim-replanAt">Desgaste antes? Replanejar a partir da cavidade</label><select id="sim-replanAt">${own.slice(0,-1).map(c=>`<option value="${c.id}"${c.id===Math.max(1,simDoneCount())?' selected':''}>${c.id}</option>`).join('')}</select><button class="btn" id="sim-replan">Replanejar</button></div>`;
- h+=`<p class="src">Tempos: comprimento de corte ÷ F programado; rápidos, trocas e a própria parada não entram.</p>`;
- h+=`<p><button class="btn btn-primary btn-wide" id="sim-planSim" ${pl.stops.length?'':'disabled'}>Simular com as paradas (M0)</button></p>`;
- // Consumo de insertos: planejado × confirmado pelo operador.
- h+=`<details class="resume-table"><summary>Consumo de insertos e custos</summary><section class="card"><h3>Consumo de insertos · T${tool}</h3><table class="mini kv"><tbody>
-  <tr><th>Insertos no cabeçote</th><td>${ins&&ins.inserts?ins.inserts+' (cadastro)':'não cadastrado'}</td></tr>
-  <tr><th>Arestas utilizáveis por inserto</th><td>não cadastrado</td></tr>
-  <tr><th>Cavidades por conjunto de arestas</th><td>${ip.minCavitiesPerSet===ip.maxCavitiesPerSet?ip.maxCavitiesPerSet:ip.minCavitiesPerSet+' a '+ip.maxCavitiesPerSet} (plano)</td></tr>
-  <tr><th>Viradas planejadas</th><td>${ip.flips}</td></tr>
-  <tr><th>Trocas planejadas</th><td>${ip.swaps}${ip.insertsReplaced!==null?' · '+ip.insertsReplaced+' insertos substituídos':''}</td></tr>
-  <tr><th>Tempo de corte estimado</th><td>${clock(totalCut)}</td></tr>
-  <tr><th><label for="sim-cost">Custo unitário do inserto (opcional)</label></th><td><input type="number" id="sim-cost" min="0" step="0.01" value="${pl.cost??''}" placeholder="R$"></td></tr>
-  ${Number.isFinite(pl.cost)&&ip.insertsReplaced?`<tr><th>Custo estimado das trocas</th><td>R$ ${fmtN(pl.cost*ip.insertsReplaced,2)} <small>(plano)</small></td></tr>`:''}
- </tbody></table>
- <h3 class="sec">Confirmado pelo operador</h3>${real?`<p class="v">${real.turns} virada(s), ${real.replacements} troca(s), ${real.cavities} cavidade(s) registradas no Processo › Vida do insert.</p>`:'<p class="src">Nenhum registro de vida do insert neste navegador. O consumo real é o que o operador registra no Processo, nunca o simulado.</p>'}
- <p class="src">Planejado = estimativa deste plano. Base para custo de ferramenta por molde, operação e OS (fase futura).</p></section></details>`;
- h+=maintenanceNote();
- h+='<p class="resume-actions"><button class="btn" id="sim-planReport">Exportar relatório de planejamento</button></p>';
- setHtml(el,h);$('planReport').onclick=exportPlanReport;
- el.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{pl.action=b.dataset.act;savePlan(cur.name,pl);renderStops()});
- $('everyApply').onclick=()=>{const v=parseInt($('every').value,10);if(!(v>=1))return;pl.every=v;pl.everySource=null;pl.stops=CNCPlan.everyN(total,v,pl.action);savePlan(cur.name,pl);renderStops();buildCavityMarks()};
- el.querySelectorAll('select[data-stop]').forEach(s=>s.onchange=()=>{const st=pl.stops.find(x=>x.after===+s.dataset.stop);if(st)st.action=s.value;savePlan(cur.name,pl);renderStops()});
- el.querySelectorAll('select[data-reason]').forEach(s=>s.onchange=()=>{const st=pl.stops.find(x=>x.after===+s.dataset.reason);if(st)st.reason=s.value;savePlan(cur.name,pl)});
- el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{pl.stops=pl.stops.filter(x=>x.after!==+b.dataset.del);savePlan(cur.name,pl);renderStops();buildCavityMarks()});
- $('addStop').onclick=()=>{pl.stops=CNCPlan.normalize([...pl.stops,{after:+$('addAfter').value,action:pl.action}],total);savePlan(cur.name,pl);renderStops();buildCavityMarks()};
- $('replan').onclick=()=>{pl.stops=CNCPlan.replanFrom(pl.stops,total,+$('replanAt').value,pl.every,pl.action);savePlan(cur.name,pl);renderStops();buildCavityMarks()};
- $('cost').onchange=e=>{const v=parseFloat(e.target.value);pl.cost=Number.isFinite(v)&&v>=0?v:null;savePlan(cur.name,pl);renderStops()};
- $('planSim').onclick=()=>{busy('Montando a demonstração com paradas…');post({type:'plan',stops:pl.stops,tool,tag:'plan',header:'DEMONSTRACAO - PARADAS PLANEJADAS - NAO USAR NA MAQUINA'})};
-}
-function maintenanceNote(){return `<div class="resume-card"><b>Posição de manutenção: não cadastrada.</b> No futuro, o programa conclui a cavidade, executa a sequência validada de posicionamento para manutenção, para em M0 e segue no Cycle Start. Essa posição precisa ser cadastrada e validada por máquina, sem usar fim de curso como destino. Enquanto isso, as paradas existem só no planejamento e no simulador: nenhum TAP de produção é liberado.</div>`}
+// renderStops e a parada programada por máquina: tool_stop_ui.js
 function insertRealUsage(tool){
  try{if(typeof InsertUsageDomain==='undefined'||typeof tooling==='undefined')return null;const s=InsertUsageDomain.statistics(tooling.store,tooling.jobMachineId,tool);const u=InsertUsageDomain.get(tooling.store,tooling.jobMachineId,tool);
   const cav=s.total+(u&&Number.isFinite(u.count)?u.count:0);if(!s.cycles&&!cav)return null;return {turns:s.turns,replacements:s.replacements,cavities:cav}}catch{return null}
@@ -316,5 +261,6 @@ function panelState(){
  if(!P.res)return {};
  return {setup:cur&&(cur.setup||cur.parent?.setup)?Object.assign({},cur.setup||cur.parent.setup):null,kind:cur&&cur.kind||null,parent:cur&&cur.parent?cur.parent.name:null,
   stops:(P.stops||[]).map(s=>({line:s.line+1,code:s.code,reason:s.reason})),stopTimes:(P.stops||[]).map(s=>s.t),stopped:P.stopShown?{line:P.stopShown.line+1,code:P.stopShown.code,reason:P.stopShown.reason}:null,
-  cavDone:P.ownCav?simDoneCount():0,cavTotal:P.cavGeo?P.cavGeo.length:0,execIds:P.execIds?[...P.execIds]:null,tab:activeTab,calibTab:!$('calibTab').hidden,done:[...RS.done]};
+  cavDone:P.ownCav?simDoneCount():0,cavTotal:P.cavGeo?P.cavGeo.length:0,execIds:P.execIds?[...P.execIds]:null,tab:activeTab,calibTab:!$('calibTab').hidden,done:[...RS.done],
+  toolStop:cur&&cur.stopprog?{machine:cur.stopprog.machine.id,stops:cur.stopprog.stops.slice(),exportable:cur.stopprog.exportable,pending:cur.stopprog.pending.length,trip:P.trip?P.trip.ranges.length:0,change:P.trip&&P.trip.change}:null,toolPos:{x:toolPos.x,y:toolPos.y,z:toolPos.z},stopMachine:(stopMachine()||{}).id||null};
 }

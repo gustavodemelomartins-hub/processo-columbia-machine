@@ -135,7 +135,7 @@ function interpret(text,options={}){
   // Estado modal.
   const S={motion:0,plane:17,abs:true,inch:false,wcs:54,comp:40,dReg:0,lenComp:49,hReg:0,cycle:80,retract:98,feedMode:94,
     F:null,S:null,spindle:5,coolant:9,tool:null,selTool:null,cycleR:null,cycleZ:null,cycleQ:null,cycleP:null,cycleInitZ:null,
-    shift:[0,0,0],rot:null};
+    shift:[0,0,0],rot:null,g05:0,g051:0};
   const pos=[NaN,NaN,NaN]; // posição programada no referencial de trabalho (sem deslocamentos)
   const vars=new Map();
   const wcsSeen=new Set();
@@ -152,7 +152,7 @@ function interpret(text,options={}){
   // ponto inicial
   emit(NaN,NaN,NaN,-1,KIND.RAPID);
 
-  const snapshot=()=>[S.motion,S.plane,S.abs?90:91,S.wcs,S.comp,S.dReg,S.lenComp,S.hReg,S.cycle,S.retract,S.feedMode,S.F,S.S,S.spindle,S.coolant,S.tool,S.inch?20:21,S.selTool];
+  const snapshot=()=>[S.motion,S.plane,S.abs?90:91,S.wcs,S.comp,S.dReg,S.lenComp,S.hReg,S.cycle,S.retract,S.feedMode,S.F,S.S,S.spindle,S.coolant,S.tool,S.inch?20:21,S.selTool,S.g05,S.g051];
 
   const toMm=v=>S.inch?v*25.4:v;
   const rotXY=(x,y)=>{if(!S.rot)return [x,y];const {cx,cy,a}=S.rot;const c=Math.cos(a),s=Math.sin(a);return [cx+(x-cx)*c-(y-cy)*s,cy+(x-cx)*s+(y-cy)*c]};
@@ -303,7 +303,7 @@ function interpret(text,options={}){
       else if(g===43||g===44||g===49)S.lenComp=g;
       else if(g===80){S.cycle=80;S.cycleInitZ=null}
       else if(CYCLES.has(g)){if(S.cycle===80)S.cycleInitZ=null;S.cycle=g;S.motion=-1;motionThisBlock=-1}
-      else if(g===98||g===99)S.retract=g;
+      else if(g===98||g===99)S.retract=g;else if(g===5||g===5.1){if(g===5&&words.has('P'))S.g05=words.get('P');if(g===5.1&&words.has('Q'))S.g051=words.get('Q')} // G05 P / G05.1 Q: estado guardado; tempo não modelado
       else if(g===68)nonModal=68;else if(g===69)S.rot=null;
       else if([4,28,30,52,53,92].includes(g))nonModal=g;
     }
@@ -367,7 +367,7 @@ function interpret(text,options={}){
   const points={x:PX.out(),y:PY.out(),z:PZ.out(),block:PB.out(),kind:PK.out(),tool:PT.out(),feed:PF.out(),rpm:PS.out(),comp:PC.out()};
   const summary=summarize(points,camTools,diagnostics,opt);
   return {lines,points,modalAt,executed,flagged,diagnostics,camTools:[...camTools.values()],operations,firstUncertainLine,summary,
-    modalKeys:['motion','plane','dist','wcs','comp','D','lenComp','H','cycle','retract','feedMode','F','S','spindle','coolant','tool','units','selTool']};
+    modalKeys:['motion','plane','dist','wcs','comp','D','lenComp','H','cycle','retract','feedMode','F','S','spindle','coolant','tool','units','selTool','g05','g051']};
 }
 
 function summarize(p,camTools,diagnostics,opt){

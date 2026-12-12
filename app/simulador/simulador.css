@@ -244,7 +244,7 @@
 .cnc-sim .sim-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .cnc-sim .lg{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid}
 .cnc-sim .lg-base{background:#fff;border-color:#0066b3}.cnc-sim .lg-sel{background:#0066b3;border-color:#0066b3}.cnc-sim .lg-done{background:#5b6b78;border-color:#5b6b78}
-.cnc-sim .lg-sim{background:#d6e7f7;border-color:#0066b3}.cnc-sim .lg-pilot,.cnc-sim .lg-stop{background:#fff;border-color:#c77700;border-width:3px}.cnc-sim .lg-wait,.cnc-sim .lg-off{background:#eef2f5;border-color:#9aa8b3}
+.cnc-sim .lg-sim{background:#d6e7f7;border-color:#0066b3}.cnc-sim .lg-pilot{background:#fff;border-color:#c77700;border-width:3px}.cnc-sim .lg-stop{background:#ffd21f;border-color:#8a6d00;border-width:2px}.cnc-sim .lg-wait,.cnc-sim .lg-off{background:#eef2f5;border-color:#9aa8b3}
 .cnc-sim .lg-hint{color:var(--ink-muted);white-space:normal!important}
 /* parada M0 */
 .cnc-sim .sim-stop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(440px,calc(100% - 32px));background:#fff;border:1px solid var(--line);border-top:5px solid var(--columbia-blue);border-radius:10px;padding:18px 20px;box-shadow:0 12px 40px #0a325033;display:flex;flex-direction:column;gap:8px}
@@ -296,7 +296,7 @@
 .cnc-sim .plan-steps li>span{flex:1 1 auto}
 .cnc-sim .plan-steps small{color:var(--ink-muted);font-size:12px;font-variant-numeric:tabular-nums}
 .cnc-sim .seg-cav{background:var(--columbia-blue-tint);border-left:4px solid var(--columbia-blue)}
-.cnc-sim .seg-stop{background:#fff7ea;border-left:4px solid #c77700;flex-wrap:nowrap!important}.cnc-sim .seg-stop select{min-height:34px;font-size:13px;max-width:132px}.cnc-sim .seg-stop .btn-icon{min-height:34px;min-width:34px}
+.cnc-sim .seg-stop{background:#fff8d6;border-left:4px solid #f2b705;flex-wrap:nowrap!important}.cnc-sim .seg-stop select{min-height:34px;font-size:13px;max-width:132px}.cnc-sim .seg-stop .btn-icon{min-height:34px;min-width:34px}
 .cnc-sim .seg-end{background:var(--surface-sunken);border-left:4px solid var(--line-strong);color:var(--ink-muted)}
 .cnc-sim table.kv th{width:58%;font-weight:500}
 .cnc-sim table.kv input{width:100px;min-height:32px}
@@ -433,3 +433,16 @@
 #processCncWorkspace{scroll-margin-top:96px}
 body.process-cnc-open .main{grid-template-columns:minmax(0,1fr)}
 body.process-cnc-open .main>.side-col{display:none}
+
+/* Parada programada (troca/giro de insertos): amarelo identifica as paradas. */
+.cnc-sim .stop-machine select{flex:1;min-width:0}
+.cnc-sim .stop-pos{margin:6px 0 4px;padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.4}
+.cnc-sim .stop-pos.ok{background:#fff8d6;border-left:4px solid #f2b705}.cnc-sim .stop-pos.warn{background:#fdecea;border-left:4px solid #c0392b}
+.cnc-sim .stop-pos small{color:var(--ink-muted)}
+.cnc-sim .stop-cfg{margin:4px 0 10px}.cnc-sim .stop-cfg summary{cursor:pointer;font-size:13px;color:var(--columbia-blue)}
+.cnc-sim .stop-cfg .wide{grid-column:1/-1}
+.cnc-sim .cav-chip.stop{background:#ffd21f;border-color:#8a6d00;color:#2b2200}
+.cnc-sim .stop-grid{margin-bottom:6px}
+.cnc-sim .stop-sum{margin:6px 0}
+.cnc-sim .stop-ok{border-left-color:#f2b705}
+.cnc-sim .stop-diff{font-family:Consolas,"Courier New",monospace;font-size:12px;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:8px;overflow:auto;white-space:pre;margin:4px 0 10px}

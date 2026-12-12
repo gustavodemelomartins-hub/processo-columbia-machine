@@ -23,6 +23,11 @@ def validate(root: Path, config: dict):
    require(steps[i]['group']==op['id']+1,'Operação divergente da etapa')
  profiles=json.loads((root/'data/machines.json').read_text(encoding='utf8'))
  require(config['machine_id'] in {m['id'] for m in profiles['machines']},'Máquina piloto inexistente')
+ # Parada programada: posição de troca só no cadastro da própria máquina (nunca no perfil base nem copiada).
+ require(all('toolChangeStop' not in b for b in profiles['baseProfiles'].values()),'Posição de troca não pode ficar no perfil base')
+ stops=[(m['id'],m.get('toolChangeStop')) for m in profiles['machines'] if m.get('toolChangeStop')]
+ for mid,st in stops:require(st.get('stopCode')=='M00' and all(isinstance(st.get(k),(int,float)) for k in ('retractZ','changeY','changeZ')) and st.get('confirmedBy'),'Parada programada incompleta: '+mid)
+ coords=[(st['changeY'],st['changeZ']) for _,st in stops];require(len(coords)==len(set(coords)),'Posição de troca repetida entre máquinas')
  require(config['fixture']['support_count']==len(config['fixture']['schematic_coordinates_mm']),'Número de calços divergente')
  require(config['simulation']['part_mm']['thickness']==config['fixture']['face_method']['pre_heat_target_mm'],'Espessura 3D divergente do processo')
  originals=json.loads((root/'data/originals.sha256.json').read_text(encoding='utf8'))

@@ -29,14 +29,29 @@
       "name": "PORTAL 1",
       "baseProfileId": "portal-base",
       "source": "Referência fabricante · confirmar na máquina",
-      "dataStatus": "PROVISORIO"
+      "dataStatus": "PROVISORIO",
+      "toolChangeStop": null
     },
     {
       "id": "portal-2",
       "name": "PORTAL 2",
       "baseProfileId": "portal-base",
       "source": "Perfil provisório baseado na Portal 1 · levantamento físico pendente",
-      "dataStatus": "PROVISORIO"
+      "dataStatus": "PROVISORIO",
+      "toolChangeStop": {
+        "retractZ": 150.0,
+        "retractFrame": "G54 com G43 ativo",
+        "changeX": null,
+        "changeY": -1497.876,
+        "changeZ": -406.281,
+        "frame": "G53",
+        "sequence": "Z (retração) → M9 → M5 → G53 Y → G53 Z → M00 → Z de máquina do programa → XY de entrada → S/M3 → G43",
+        "stopCode": "M00",
+        "confirmedBy": "Gustavo · levantado no painel da Portal 2 com T1 e G49 ativos (11/12/2026)",
+        "source": "Informado pelo Gustavo em 11/12/2026: posição levantada no painel da máquina. Valores exclusivos da Portal 2.",
+        "physicalValidation": null,
+        "physicalValidationNote": "Pendente: validar trajetória, G53 com G43 e a posição com a ferramenta do programa (ex.: T3 do O003) em bloco a bloco e rápido reduzido."
+      }
     },
     {
       "id": "mini-portal",
@@ -49,7 +64,8 @@
       "taper": null,
       "control": null,
       "dataStatus": "A_CONFIRMAR",
-      "source": "Máquina do trabalho piloto · levantamento físico pendente"
+      "source": "Máquina do trabalho piloto · levantamento físico pendente",
+      "toolChangeStop": null
     }
   ]
 }

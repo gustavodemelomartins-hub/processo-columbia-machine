@@ -45,9 +45,9 @@ files={
 }
 values.update({key:read(path) for key,path in files.items()})
 SIM_DIR='app/simulador/'
-values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','physical_cavities.js','plan_domain.js','inprocess_demo.js','geometry_inference.js','material_engine.js'))
+values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','tool_change_stop.js','physical_cavities.js','plan_domain.js','inprocess_demo.js','geometry_inference.js','material_engine.js'))
 # three_interaction.js entra também aqui: na jornada ele fica dentro de init3d (escopo local).
-values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n'+read(SIM_DIR+'sim_panels.js')+'\n'+read(SIM_DIR+'process_bridge.js')+'\n})();'
+values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n'+read(SIM_DIR+'sim_panels.js')+'\n'+read(SIM_DIR+'tool_stop_ui.js')+'\n'+read(SIM_DIR+'process_bridge.js')+'\n})();'
 values['DS_TOKENS_CSS']=compile_css(ROOT)
 token=re.compile(r'__([A-Z_]+)__')
 expanding=[]
