@@ -104,7 +104,8 @@ async function addFiles(files){
 async function addProgram(name,bytes,origin,extra){
  let sha=null;try{sha=await CNCInterpreter.sha256Hex(bytes)}catch{}
  let entry=programs.find(p=>p.sha&&p.sha===sha);
- if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});entry.os=await osProgramBySha(sha);programs.push(entry)}
+ if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});entry.os=entry.local?null:await osProgramBySha(sha);programs.push(entry)}
+ else if(extra&&extra.local){entry.local=extra.local;entry.os=null;entry.origin=origin||entry.origin}
  refreshProgramSelect(entry);openProgram(entry);
 }
 function refreshProgramSelect(active){
@@ -163,8 +164,10 @@ function processSetupFor(entry){
 // Peça do Processo: dimensões e espessura cadastradas, X/Y no centro e Z no topo (como na vista 3D do Processo).
 function processStock(){const s=PROCESS_CONFIG.simulation.part_mm;return {w:s.width,h:s.depth,t:s.thickness,cx:0,cy:0,source:'peça do Processo: '+fmtN(s.width,1)+' × '+fmtN(s.depth,1)+' × '+fmtN(s.thickness)+' mm (contorno retangular aproximado do cadastro, X/Y no centro, Z no topo). Material removido é estimativa; programas anteriores da sequência não são somados.'}}
 function ready(){
- cur.setup=processSetupFor(cur);
- if(!settings.userStock)settings.stock=cur.parent&&cur.parent.stock?Object.assign({},cur.parent.stock):cur.setup?processStock():defaultStock();
+ // Programa de um processo local (#processos): bruto e setup do próprio processo; nada da OS 10-713 é aplicado à geometria.
+ const loc=cur.local||(cur.parent&&cur.parent.local)||null;
+ cur.setup=loc?null:processSetupFor(cur);document.body.classList.toggle('sim-local',!!loc);
+ if(!settings.userStock)settings.stock=cur.parent&&cur.parent.stock?Object.assign({},cur.parent.stock):loc&&loc.stock?Object.assign({},loc.stock):cur.setup?processStock():defaultStock();
  const r=P.res;const n=r.points.x.length;
  // tempo de animação acumulado (min)
  const t=new Float64Array(n);const p=r.points;
@@ -184,9 +187,10 @@ function ready(){
  buildMachine();buildMaterial();buildPath();buildStopTrip();buildTool();buildFeatures();buildAxes();buildCavityMarks(true);
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programName').textContent=cur.name;
- $('osLabel').textContent=cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
+ $('osLabel').textContent=loc?loc.label+(cur.parent?' · derivado de '+cur.parent.name:''):cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
  $('programTitle').textContent=(cur.sha?'SHA-256 '+cur.sha.slice(0,12)+' · ':'')+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
- $('setupTag').hidden=!cur.setup;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
+ $('setupTag').hidden=!cur.setup&&!loc;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
+ else if(loc)$('setupTag').innerHTML='<b>'+esc(loc.setupTitle)+'</b><span>'+esc(loc.fix)+(loc.pending?' · '+loc.pending+' item(ns) a conferir pela engenharia':' · conferido')+(loc.back?' · <a href="'+esc(loc.back)+'">voltar ao processo</a>':'')+'</span>';
  $('programDetails').textContent=$('programTitle').textContent;
  cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
  selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='pilot'||cur.kind==='rest'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
@@ -472,6 +476,8 @@ function route(){if(embedded&&location.hash==='#processo')return;if(embedded)clo
 addEventListener('hashchange',route);
 // Abre o programa da etapa atual da jornada no simulador.
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
+// Programa de um processo local (#processos): bytes originais importados pela engenharia, sem passar pela OS 10-713.
+async function openLocal(name,bytes,local,tab){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);requestedProcessTab=tab&&tab!=='sim'?tab:null;await addProgram(name,bytes,'importado no processo '+(local.label||''),{local})}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
 window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState(),...panelState()}},selectTab,cavityScreen,loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,

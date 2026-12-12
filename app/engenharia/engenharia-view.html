@@ -1,0 +1,12 @@
+<section class="pe-view" id="processos" hidden aria-labelledby="peTitle">
+ <header class="pe-head">
+  <nav class="pe-crumbs" aria-label="Processos"><a href="#processos" id="peHome">Processos</a><span id="peCrumbPart"></span></nav>
+  <div class="pe-titlebar"><h2 id="peTitle">Processos</h2><span id="peStatus" class="pe-status" hidden></span>
+   <div class="pe-modes" id="peModes" role="group" aria-label="Vista do processo" hidden><button type="button" data-pe-mode="eng" aria-pressed="true">Engenharia</button><button type="button" data-pe-mode="op" aria-pressed="false">Operador</button></div>
+  </div>
+ </header>
+ <div id="peBody" aria-live="polite"></div>
+ <input type="file" id="peTapInput" accept=".tap,.TAP,.nc,.NC,.txt" multiple hidden>
+ <input type="file" id="peDrawingInput" accept="application/pdf,image/*,.pdf" hidden>
+ <input type="file" id="pePackageInput" accept="application/json,.json" hidden>
+</section>

@@ -42,12 +42,15 @@ files={
  'DS_COMPONENTS_CSS':'app/design/components.css','JOURNEY_CSS':'app/journey/journey.css',
  # Simulador CNC: vista #simulador do mesmo site (sem página nem cópia separada).
  'SIM_VIEW':'app/simulador/simulador-view.html','SIM_CSS':'app/simulador/simulador.css',
+ # Processos (#processos): engenharia monta o processo de uma peça nova; operador executa. Sem dados industriais no build.
+ 'PE_VIEW':'app/engenharia/engenharia-view.html','PE_CSS':'app/engenharia/engenharia.css',
 }
 values.update({key:read(path) for key,path in files.items()})
 SIM_DIR='app/simulador/'
 values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','tool_change_stop.js','physical_cavities.js','plan_domain.js','inprocess_demo.js','geometry_inference.js','material_engine.js'))
 # three_interaction.js entra também aqui: na jornada ele fica dentro de init3d (escopo local).
 values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n'+read(SIM_DIR+'sim_panels.js')+'\n'+read(SIM_DIR+'tool_stop_ui.js')+'\n'+read(SIM_DIR+'process_bridge.js')+'\n})();'
+values['PE_UI']="(function(){'use strict';\n"+'\n'.join(read('app/engenharia/'+f) for f in ('process_domain.js','process_store.js','engenharia_ui.js','engenharia_steps.js','engenharia_bind.js','operador_ui.js'))+'\n})();'
 values['DS_TOKENS_CSS']=compile_css(ROOT)
 token=re.compile(r'__([A-Z_]+)__')
 expanding=[]

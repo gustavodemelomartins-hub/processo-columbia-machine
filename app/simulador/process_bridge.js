@@ -40,5 +40,5 @@ function animateMaintenance(ts){
 }
 $('maintenanceDemo').onclick=()=>maintenanceDemo?returnMaintenanceDemo():startMaintenanceDemo();
 const continueProgram=$('continue').onclick;$('continue').onclick=()=>maintenanceDemo?returnMaintenanceDemo(continueProgram):continueProgram();
-Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase});
+Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase,openLocal});
 const stateDescriptor=Object.getOwnPropertyDescriptor(window.CNCSim,'state');Object.defineProperty(window.CNCSim,'state',{get(){return {...stateDescriptor.get(),embedded,geometrySource:P.processReference?'processo':'percursos',selectionColor:cavityGroup&&cavityGroup.children.some(n=>n.isMesh)?'#'+cavityGroup.children.find(n=>n.isMesh).material.color.getHexString():null,numberMarks:cavityGroup?cavityGroup.children.filter(n=>n.isSprite).length:0,visualTool:toolShapeFor,maintenanceDemo:maintenanceDemo?maintenanceDemo.phase:null,visualToolOffset:maintenanceDemo?maintenanceDemo.offset:[0,0,0]}}});

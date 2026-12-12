@@ -7,14 +7,16 @@ const STOP_KEY='columbia-sim-parada-maquinas-v1';
 function stopStore(){try{const s=JSON.parse(localStorage.getItem(STOP_KEY));if(s&&typeof s==='object')return {selected:s.selected||'',local:s.local||{}}}catch{}return {selected:'',local:{}}}
 function saveStopStore(s){try{localStorage.setItem(STOP_KEY,JSON.stringify(s))}catch{}}
 function stopMachines(){return typeof MACHINE_PROFILES!=='undefined'?MACHINE_PROFILES.machines:[]}
-function stopMachine(){const s=stopStore();return s.selected?CNCToolStop.resolve(stopMachines(),s.selected,s.local):null}
+// Programa de processo local: a máquina é a do processo (cadastro da própria máquina, nunca de outra).
+function procMachineId(){const l=cur&&(cur.local||cur.parent&&cur.parent.local);return l&&l.machineId||null}
+function stopMachine(){const s=stopStore();const id=procMachineId()||s.selected;return id?CNCToolStop.resolve(stopMachines(),id,s.local):null}
 const stopHasValues=m=>!!(m&&m.cfg&&CNCToolStop.FIELDS.every(([k])=>Number.isFinite(m.cfg[k])));
 const g53=v=>fmtN(v,3).replace('-','−');
 let toolStopMsg='';
 
 function machineHtml(mc){
  const st=stopStore();
- let h=`<div class="row-field stop-machine"><label for="sim-stopMachine">Máquina</label><select id="sim-stopMachine"><option value="">Escolha a máquina…</option>${stopMachines().map(m=>`<option value="${esc(m.id)}"${st.selected===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select></div>`;
+ let h=`<div class="row-field stop-machine"><label for="sim-stopMachine">Máquina</label><select id="sim-stopMachine"${procMachineId()?' disabled title="Máquina do processo"':''}><option value="">Escolha a máquina…</option>${stopMachines().map(m=>`<option value="${esc(m.id)}"${(procMachineId()||st.selected)===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select></div>`;
  if(!mc)return h+'<p class="src">A posição de troca é carregada do cadastro de cada máquina.</p>';
  const c=mc.cfg||{};const ready=mc.status.ready;
  h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}</small></p>`
@@ -42,7 +44,7 @@ function renderStops(){
  const el=$('stopsPanel');if(!el||!P.res)return;
  if(cur.kind==='stopprog'&&cur.stopprog){renderStopProgram(el);return}
  if(cur.kind==='plan'&&cur.parent){
-  const pl=PL[cur.parent.name]||planOf(cur.parent.name);
+  const pl=PL[planKey(cur.parent)]||planOf(planKey(cur.parent));
   setHtml(el,`<div class="resume-card warn"><b>Demonstração</b> · ${pl.stops.length} parada(s) M0 depois das cavidades ${esc(pl.stops.map(s=>s.after).join(', '))}. Sem posição de troca: nenhum movimento criado, não exportável.</div>
    <p class="lead">Dê play: a simulação para em cada M0. Use <b>Continuar simulação</b> para seguir.</p>
    <p class="resume-actions"><button class="btn" id="sim-planReport">Exportar relatório de planejamento</button><button class="btn" id="sim-planBack">Voltar ao original</button></p>`);
@@ -52,7 +54,7 @@ function renderStops(){
  if(own.length<2){setHtml(el,'<p class="note">Este programa não tem cavidades separadas por reposicionamento: não há onde parar entre cavidades.</p>');return}
  if(cur.parent){setHtml(el,'<p class="note">Programe as paradas no programa original (este é derivado).</p>');return}
  if(P.multiPass){setHtml(el,'<p class="note">Este programa faz os passes em voltas por todas as cavidades ('+P.res.resume.cavities.length+' trechos em '+own.length+' cavidades): parada entre cavidades não separa um conjunto de arestas.</p>');return}
- const pl=planOf(cur.name);const total=own.length;const tool=pl.tool;const ins=toolInserts(tool);const times=own.map(c=>c.cutMin);
+ const pl=planOf(planKey(cur));const total=own.length;const tool=pl.tool;const ins=toolInserts(tool);const times=own.map(c=>c.cutMin);
  const segs=CNCPlan.segments(total,pl.stops,times);const ip=CNCPlan.insertPlan(pl.stops,total,ins&&ins.inserts);
  const real=insertRealUsage(tool);const totalCut=times.reduce((a,b)=>a+b,0);const mc=stopMachine();const withPos=stopHasValues(mc);
  const on=new Set(pl.stops.map(s=>s.after));
@@ -81,13 +83,13 @@ function renderStops(){
  </tbody></table><p class="src">${real?`Confirmado pelo operador: ${real.turns} virada(s), ${real.replacements} troca(s), ${real.cavities} cavidade(s) no Processo › Vida do insert.`:'Consumo real = o que o operador registra no Processo, nunca o simulado.'}</p></details>`;
  h+='<p class="resume-actions"><button class="btn btn-ghost" id="sim-planReport">Exportar relatório de planejamento</button></p>';
  setHtml(el,h);bindMachine(mc);$('planReport').onclick=exportPlanReport;
- const redraw=()=>{toolStopMsg='';savePlan(cur.name,pl);renderStops();buildCavityMarks()};
+ const redraw=()=>{toolStopMsg='';savePlan(planKey(cur),pl);renderStops();buildCavityMarks()};
  $('everyApply').onclick=()=>{const v=parseInt($('every').value,10);if(!(v>=1))return;pl.every=v;pl.everySource=null;pl.stops=CNCPlan.everyN(total,v,pl.action);redraw()};
  el.querySelectorAll('[data-stopcav]').forEach(b=>b.onclick=()=>{pl.stops=CNCPlan.toggle(pl.stops,total,+b.dataset.stopcav,pl.action);redraw()});
- el.querySelectorAll('select[data-stop]').forEach(s=>s.onchange=()=>{const st=pl.stops.find(x=>x.after===+s.dataset.stop);if(st)st.action=s.value;savePlan(cur.name,pl)});
+ el.querySelectorAll('select[data-stop]').forEach(s=>s.onchange=()=>{const st=pl.stops.find(x=>x.after===+s.dataset.stop);if(st)st.action=s.value;savePlan(planKey(cur),pl)});
  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{pl.stops=pl.stops.filter(x=>x.after!==+b.dataset.del);redraw()});
  $('replan').onclick=()=>{pl.stops=CNCPlan.replanFrom(pl.stops,total,+$('replanAt').value,pl.every,pl.action);redraw()};
- $('cost').onchange=e=>{const v=parseFloat(e.target.value);pl.cost=Number.isFinite(v)&&v>=0?v:null;savePlan(cur.name,pl);renderStops()};
+ $('cost').onchange=e=>{const v=parseFloat(e.target.value);pl.cost=Number.isFinite(v)&&v>=0?v:null;savePlan(planKey(cur),pl);renderStops()};
  $('planSim').onclick=()=>{
   if(withPos){busy('Gerando e conferindo a parada programada…');const after=pl.stops.map(s=>{const ph=P.phys[s.after-1];return ph?Math.max(...ph.regions):s.after});
    post({type:'toolstop',after,machine:JSON.parse(JSON.stringify(mc)),name:cur.name,sha:cur.sha});return}

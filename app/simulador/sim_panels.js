@@ -82,7 +82,7 @@ function showStop(st){
  if(cur&&cur.kind==='pilot')calibMark({stopReached:true});
 }
 $('continue').onclick=()=>{const st=P.stopShown;hideStop();if(st&&st.t<P.total-1e-12)play()};
-$('stopReplan').onclick=()=>{const done=simDoneCount();const src=cur.parent;if(!src)return;const pl=planOf(src.name);pl.stops=CNCPlan.replanFrom(pl.stops,src.cavGeo.length,done,pl.every,pl.action);savePlan(src.name,pl);hideStop();
+$('stopReplan').onclick=()=>{const done=simDoneCount();const src=cur.parent;if(!src)return;const pl=planOf(planKey(src));pl.stops=CNCPlan.replanFrom(pl.stops,src.cavGeo.length,done,pl.every,pl.action);savePlan(src.name,pl);hideStop();
  programs.includes(src)&&(refreshProgramSelect(src),openProgram(src));setTimeout(()=>selectTab('stops'),0)};
 
 // ---------- KPIs (máx. ~10×/s durante o play; só texto que muda) ----------
@@ -122,7 +122,7 @@ function pickCavity(cx,cy){
 function cavityScreen(id){const c=(P.cavGeo||[]).find(g=>g.id===id);if(!c||!camera)return null;const v=new THREE.Vector3(c.center[0],settings.zero.topZ,-c.center[1]).project(camera);const r=renderer.domElement.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}}
 function onCavityPick(id,shift,ctrl){
  if(activeTab==='resume'&&!(cur&&cur.resume)&&!P.execIds){toggleCavity(id,shift);return}
- if(activeTab==='stops'&&!cur.parent){const pl=planOf(cur.name);pl.stops=CNCPlan.toggle(pl.stops,P.ownCav.length,id,pl.action);savePlan(cur.name,pl);renderStops();buildCavityMarks();return}
+ if(activeTab==='stops'&&!cur.parent){const pl=planOf(planKey(cur));pl.stops=CNCPlan.toggle(pl.stops,P.ownCav.length,id,pl.action);savePlan(planKey(cur),pl);renderStops();buildCavityMarks();return}
  if(activeTab==='calib'&&calibActive()&&!cur.parent){calibSetPilot(id);return}
 }
 
@@ -153,15 +153,17 @@ function renderSimPanel(){
 
 // ---------- paradas programadas (insertos) ----------
 const PL={};
+// Chave do plano: o nome do programa da OS; processo local usa a própria chave (mesmo nome de arquivo em outra peça não se mistura).
+const planKey=e=>e?(e.local&&e.local.planKey)||e.name:'';
 function planDefaults(name){
- const own=P.ownCav||[];const tool=own.length?own[0].tool:null;const u=PROCESS_CONFIG.insert_usage;
+ const own=P.ownCav||[];const tool=own.length?own[0].tool:null;const u=String(name).startsWith('proc:')?null:PROCESS_CONFIG.insert_usage;
  const every=u&&u.tool_id===tool&&Number.isFinite(u.review_after_cavities)?u.review_after_cavities:null;
  return {every,everySource:every?u.source:null,action:'virar',stops:every?CNCPlan.everyN(own.length,every,'virar'):[],cost:null,tool};
 }
 function planOf(name){if(!PL[name]){const saved=QualityStore.get('plans',name);PL[name]=saved&&Array.isArray(saved.stops)?saved:planDefaults(name)}return PL[name]}
 function savePlan(name,pl){generationEpoch++;busy(null);PL[name]=pl;QualityStore.put('plans',name,pl)}
-function planStopAfter(id){if(!cur||activeTab!=='stops')return false;const name=cur.parent?cur.parent.name:cur.name;const pl=PL[name];return !!(pl&&pl.stops.some(s=>s.after===id))}
-function nextPlanSegmentText(next){if(!cur||cur.kind!=='plan'||!cur.parent)return '';const pl=PL[cur.parent.name];if(!pl)return '';const seg=CNCPlan.segments(cur.parent.cavGeo.length,pl.stops).find(s=>s.from===next);return seg?' (cavidades '+seg.from+(seg.to>seg.from?'–'+seg.to:'')+' até '+(seg.stop?'a próxima parada':'o fim')+')':''}
+function planStopAfter(id){if(!cur||activeTab!=='stops')return false;const name=planKey(cur.parent||cur);const pl=PL[name];return !!(pl&&pl.stops.some(s=>s.after===id))}
+function nextPlanSegmentText(next){if(!cur||cur.kind!=='plan'||!cur.parent)return '';const pl=PL[planKey(cur.parent)];if(!pl)return '';const seg=CNCPlan.segments(cur.parent.cavGeo.length,pl.stops).find(s=>s.from===next);return seg?' (cavidades '+seg.from+(seg.to>seg.from?'–'+seg.to:'')+' até '+(seg.stop?'a próxima parada':'o fim')+')':''}
 // renderStops e a parada programada por máquina: tool_stop_ui.js
 function insertRealUsage(tool){
  try{if(typeof InsertUsageDomain==='undefined'||typeof tooling==='undefined')return null;const s=InsertUsageDomain.statistics(tooling.store,tooling.jobMachineId,tool);const u=InsertUsageDomain.get(tooling.store,tooling.jobMachineId,tool);
@@ -169,7 +171,7 @@ function insertRealUsage(tool){
 }
 
 function exportPlanReport(){
- const source=cur.parent||cur;const plan=PL[source.name]||planOf(source.name);
+ const source=cur.parent||cur;const plan=PL[planKey(source)]||planOf(planKey(source));
  const data={tipo:'Planejamento demonstrativo de paradas',executavel:false,aviso:'NAO EXECUTAVEL. NAO USAR NA MAQUINA. Posicao de manutencao e retomada nao validadas.',origem:{arquivo:source.name,sha256:source.sha},gerado:new Date().toISOString(),perfilMaquina:null,paradas:plan.stops.map(s=>Object.assign({},s))};
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=source.name.replace(/\.[^.]+$/,'')+'_PLANEJAMENTO_NAO_EXECUTAVEL.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }

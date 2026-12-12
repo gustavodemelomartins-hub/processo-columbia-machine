@@ -44,6 +44,14 @@ Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e dese
 - `app/simulation/setup_models.js`: mesa, máquina, calços e garras usados pela jornada e pelo simulador (uma fonte só).
 - `app/simulador/plan_domain.js` (puro, também no Worker): paradas planejadas, M0/M1 e texto de demonstração; `sim_panels.js`: painéis Simulação, Paradas e Calibração, KPIs e clique no 3D.
 
+## Processos (engenharia → operador, 12/12/2026)
+
+- `app/engenharia/process_domain.js` (puro): `readTap` (cabeçalho do CAM: data, tempo, tabela de ferramentas; texto: PERCURSO, T/M6, S, F em mm/min e mm/rot, Z mín, G05, G41/G42, ciclos, M00/M01), tipo de operação pelos nomes de percurso, `referenceLibrary` (setups da OS 10-713 a partir de `data/process.json` + `data/derived/project_data.json`), `matchSetup` (tipo 40, ferramenta 35, percurso 15, máquina 10), `setupFor` (cópia com conferências), `missingPrograms`, `pending`.
+- `process_store.js`: IndexedDB `columbia-processos-v1` com os bytes originais; pacote `.json` (base64) conferido pelo SHA-256 na importação. Não toca na chave da jornada nem nos registros da OS 10-713.
+- `engenharia_ui.js`, `engenharia_steps.js`, `engenharia_bind.js`, `operador_ui.js`, `engenharia.css`, `engenharia-view.html`: vista `#processos` (lista, `#processos/<id>` engenharia em 6 passos, `#processos/<id>/operador`). Build: `PE_VIEW`, `PE_CSS`, `PE_UI`.
+- Simulador: `CNCSim.openLocal(nome, bytes, local, aba)` abre o programa com o bruto e a máquina do processo; `cur.setup` fica nulo (nada da geometria da OS é aplicado) e o rótulo mostra o setup reaproveitado. Paradas usam a máquina do processo e a chave `proc:<id>:<arquivo>`.
+- Privacidade: `scripts/check_private.py` falha se programa/desenho for versionado fora dos lugares autorizados da OS 10-713 ou se um arquivo de `data/cnc/privados/` aparecer no Git ou no `index.html`.
+
 ## Fronteiras mantidas
 
 Parser → derivados é uma mudança de engenharia, separada da apresentação. Para regenerar: python scripts/cnc_adapter.py, python scripts/build_strategy_data.py, python scripts/build_cavity_data.py (passagens por cavidade de todos os programas e registro das cavidades no desenho pág. 1), depois validar parser/linhas/hash e build. Execute da raiz. Relatórios históricos em data/derived/cnc são evidência; não são cadastro editável.

@@ -191,6 +191,6 @@
 .ds-sitenav a:hover{color:#fff;background:#ffffff14}
 .ds-sitenav a[aria-current=page]{color:#fff;border-bottom-color:#fff}
 .ds-sitenav a:focus-visible{outline:var(--focus-ring) solid #fff;outline-offset:-4px}
-@media(max-width:900px){.topbar{flex-wrap:wrap}.ds-sitenav{order:3;flex-basis:100%;margin:4px 0 0;min-height:40px}}
+@media(max-width:1180px){.topbar{flex-wrap:wrap}.ds-sitenav{order:3;flex-basis:100%;margin:4px 0 0;min-height:40px}} /* 4 seções na barra desde 12/12/2026 */
 /* Vista Simulador: a jornada continua no documento (estado intacto), só fica oculta. */
 body.sim-mode>:not(.topbar):not(.cnc-sim):not(dialog):not(script):not(style){display:none!important}
