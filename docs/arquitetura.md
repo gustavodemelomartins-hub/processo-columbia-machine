@@ -44,6 +44,13 @@ Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e dese
 - `app/simulation/setup_models.js`: mesa, máquina, calços e garras usados pela jornada e pelo simulador (uma fonte só).
 - `app/simulador/plan_domain.js` (puro, também no Worker): paradas planejadas, M0/M1 e texto de demonstração; `sim_panels.js`: painéis Simulação, Paradas e Calibração, KPIs e clique no 3D.
 
+## In-Process e tela de processo (13/12/2026)
+
+- `app/simulador/inprocess_calibration.js` (puro, também no Worker): `analyze` (estratégias pelos comentários PERCURSO, recorte da ferramenta do plano conferido contra o original, cavidades físicas pelos contornos com prova de completude), `generate` (piloto/repasse/demais via `CNCResume.generate` com identificação própria, segunda conferência ponto a ponto e lista `checks`), `wearSuggestion`. `cavity_resume.js` ganhou `opt.banner`/`opt.fileName` e repõe o M9 quando o original chega à cavidade com refrigeração desligada.
+- `sim_panels.js`: aba In-Process (seleção no 3D, três ações, conferência, registro dimensional com histórico, validação). Programa gerado abre como filho `kind:'calib'`; exportação só com `calib.exportable`.
+- `app/journey/layout.css` + `.pc-shell/.pc-rail` no template: navegação lateral; `.process` usa `display:contents` dentro da grade.
+- `inprocess_demo.js` continua só na aba Retomar do O007 (demonstração do último repasse, não exportável).
+
 ## Processos (engenharia → operador, 12/12/2026)
 
 - `app/engenharia/process_domain.js` (puro): `readTap` (cabeçalho do CAM: data, tempo, tabela de ferramentas; texto: PERCURSO, T/M6, S, F em mm/min e mm/rot, Z mín, G05, G41/G42, ciclos, M00/M01), tipo de operação pelos nomes de percurso, `referenceLibrary` (setups da OS 10-713 a partir de `data/process.json` + `data/derived/project_data.json`), `matchSetup` (tipo 40, ferramenta 35, percurso 15, máquina 10), `setupFor` (cópia com conferências), `missingPrograms`, `pending`.

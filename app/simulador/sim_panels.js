@@ -20,8 +20,8 @@ function prepareCavities(){
  const p=P.res.points;const regions=P.res.resume?P.res.resume.cavities:[];
  // O007 corta cantos isolados; ciclos de furação não são cavidades piloto de acabamento.
  const source=cur.parent||cur,os=source.os;
- const plan=typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.calibration_plans&&PROCESS_CONFIG.calibration_plans['O007.TAP'];
- const canonical=!!(os&&os.name==='O007.TAP'&&plan&&typeof DATA!=='undefined'&&DATA.contours);
+ const plan=os&&typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.calibration_plans&&PROCESS_CONFIG.calibration_plans[os.name];
+ const canonical=!!(plan&&typeof DATA!=='undefined'&&DATA.contours);
  const grouped=canonical?CNCPhysical.group(P.res,regions,DATA.contours,plan.tool_id):null;
  P.processCavities=canonical;P.physicalStats=grouped?grouped.stats:null;
  const reg=grouped?[]:regions.map(c=>{
@@ -69,17 +69,18 @@ function prepareStops(){
 function hideStop(){if(P.stopShown){P.stopShown=null;$('stopCard').hidden=true}}
 function showStop(st){
  P.stopShown=st;const done=simDoneCount();const total=(P.ownCav||[]).length;
- $('stopCode').textContent=st.code==='M1'?'M1 · parada opcional':'M0 · parada do programa';
- $('stopTitle').textContent=st.code==='M1'?'Parada opcional (M1) na linha '+(st.line+1):'Programa parado em M0 · linha '+(st.line+1);
- $('stopReason').textContent=st.reason?'Motivo no programa: '+st.reason:'Motivo não identificado no programa (sem comentário junto do M0).';
+ $('stopCode').textContent=st.code==='M1'?'M1':'M0';
+ $('stopTitle').textContent=st.code==='M1'?'Parada opcional':'Parada do programa';
+ $('stopReason').textContent=st.reason?st.reason:'Motivo não informado no programa';
+ $('stopLine').textContent=(st.code==='M1'?'M1 · parada opcional':'M0 · parada do programa')+' na linha '+(st.line+1)+(st.reason?'':' (sem comentário junto da parada)')+'.';
  const ids=P.idMap||[];
- $('stopDone').textContent=total?done+' de '+total+(P.execIds&&done?' (cavidades '+rangeText(ids.slice(0,done))+' da peça)':''):'—';
+ $('stopDone').textContent=total?done+' de '+total+(P.execIds&&done?' · '+rangeText(ids.slice(0,done)):''):'—';
  const next=ids[done];
- $('stopNext').textContent=cur&&cur.kind==='pilot'?'Medir a cavidade piloto (aba Calibração)':st.t>=P.total-1e-12?'Encerramento do programa':next!==undefined?'Cavidade '+next+(nextPlanSegmentText(next)||''):'Continuação do programa';
- $('stopNote').textContent=cur&&cur.stopprog?'Na máquina: ferramenta na posição de troca da '+cur.stopprog.machine.name+', spindle e refrigeração desligados. Trocar ou girar os insertos; Cycle Start continua.':cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade piloto antes de liberar as demais. Aqui: registre na aba Calibração.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
+ $('stopNext').textContent=st.t>=P.total-1e-12?'Fim do programa':next!==undefined?String(next):'—';
+ $('stopNote').textContent=cur&&cur.stopprog?'Na máquina: ferramenta na posição de troca da '+cur.stopprog.machine.name+', spindle e refrigeração desligados. Trocar ou girar os insertos; Cycle Start continua.':cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade antes de liberar as demais. Aqui: registre na aba In-Process.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
+ {const seg=nextPlanSegmentText(next);if(seg)$('stopNote').textContent+=' Próximo trecho'+seg+'.'}
  $('stopReplan').hidden=!(cur&&cur.kind==='plan');
- $('stopCard').hidden=false;$('continue').focus({preventScroll:true});
- if(cur&&cur.kind==='pilot')calibMark({stopReached:true});
+ $('stopCard').hidden=false;$('stopCard').querySelector('.sim-stop-more').open=false;$('continue').focus({preventScroll:true});
 }
 $('continue').onclick=()=>{const st=P.stopShown;hideStop();if(st&&st.t<P.total-1e-12)play()};
 $('stopReplan').onclick=()=>{const done=simDoneCount();const src=cur.parent;if(!src)return;const pl=planOf(planKey(src));pl.stops=CNCPlan.replanFrom(pl.stops,src.cavGeo.length,done,pl.every,pl.action);savePlan(src.name,pl);hideStop();
@@ -176,22 +177,18 @@ function exportPlanReport(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=source.name.replace(/\.[^.]+$/,'')+'_PLANEJAMENTO_NAO_EXECUTAVEL.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 
-// ---------- resultado de geração com etiqueta (paradas, piloto, demais) ----------
+// ---------- resultado de geração com etiqueta (paradas planejadas) ----------
 async function onTaggedResult(r){
  const source=cur;const root=source.parent||source;
  if(r.tag==='plan'){
   const name=root.name.replace(/\.[^.]+$/,'')+'_PARADAS_DEMO.TAP';
-  await addProgram(name,textBytes(r.text),'demonstração: '+r.inserted.length+' parada(s) M0 planejada(s) em '+root.name+' — não é programa de produção',{parent:root,kind:'plan',demo:'paradas M0 planejadas; sem posição de manutenção; não exportável',ids:null});return}
- if(!['pilot','rest'].includes(r.tag))return;
- if(!r.candidate){calibMessage('Não foi possível montar o programa: '+(r.hard||[]).concat((r.issues||[]).map(i=>i.msg)).join(' '));return}
- if(root.os&&root.os.name==='O007.TAP'&&(!r.demo||(r.issues||[]).length)){calibMessage('O007: o recorte mistura ciclos e troca T5/T6 e ainda não tem equivalência conferida. A seleção das 12 cavidades e a animação de manutenção estão disponíveis; nenhum TAP foi liberado.');return}
- const pilot=r.tag==='pilot';const ids=r.physIds||r.ids;const name=root.name.replace(/\.[^.]+$/,'')+(pilot?'_PILOTO_C'+ids.join('_'):'_DEMAIS')+'.TAP';
- await addProgram(name,textBytes('(DEMONSTRACAO - NAO USAR NA MAQUINA)\r\n'+r.text),(pilot?'demonstração: só a cavidade piloto '+ids[0]+' + M0 para medir':'demonstração: demais cavidades depois da piloto validada')+' · gerado de '+root.name,
-  {parent:root,kind:pilot?'pilot':'rest',demo:pilot?'cavidade piloto com M0 para medição; não exportável':'demais cavidades liberadas pela piloto; não exportável',ids});
- calibMark(pilot?{pilotSimulated:true}:{restSimulated:true});
+  await addProgram(name,textBytes(r.text),'demonstração: '+r.inserted.length+' parada(s) M0 planejada(s) em '+root.name+' — não é programa de produção',{parent:root,kind:'plan',demo:'paradas M0 planejadas; sem posição de manutenção; não exportável',ids:null});
+ }
 }
 
-// ---------- calibração da cavidade piloto (só acabamento: O005/T8 Ø25 e O007/T6 raios) ----------
+// ---------- In-Process: calibração da cavidade piloto (só acabamento: O005/T8 Ø25 e O007/T6 raios) ----------
+// Gera programas de TESTE a partir do original (CNCCalibration: todos os passes da cavidade, reinterpretado e conferido).
+// Registro dimensional: tentativas acumuladas (nunca sobrescritas). Corretor: só registro e sugestão; nada é aplicado na máquina.
 function calibProgram(){return cur?(cur.parent?cur.parent:cur):null}
 function calibPlan(){const c=calibProgram();const os=c&&c.os;const plans=typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.calibration_plans;return os&&plans&&plans[os.name]?Object.assign({program:os.name},plans[os.name]):null}
 function calibKey(){const p=calibPlan();return p?p.program+'|T'+p.tool_id:null}
@@ -200,64 +197,101 @@ function calibRec(){const k=calibKey();return k?(QualityStore.get('calibrations'
 function calibPilot(){const r=calibRec();return Number.isInteger(r.pilot)?r.pilot:null}
 function calibReleased(){return !!calibRec().released}
 function calibMark(patch){const k=calibKey();if(!k)return;QualityStore.update('calibrations',k,r=>Object.assign(r,patch,{updatedAt:new Date().toISOString()}));renderCalib();buildCavityMarks()}
-function calibSetPilot(id){const r=calibRec();if(r.validated)return;generationEpoch++;busy(null);calibMark({pilot:id,pilotSimulated:false,stopReached:false})}
+function calibSetPilot(id){const r=calibRec();if(r.validated||cur.parent)return;generationEpoch++;busy(null);calibMark({pilot:id})}
 let calibMsg='';function calibMessage(t){calibMsg=t;renderCalib()}
-const CAL_INSTR=['Paquímetro','Micrômetro interno','Súbito / relógio comparador','Calibrador / padrão','Braço de medição','Outro'];
+let calibLast=null; // último resultado de geração (para mostrar a conferência mesmo quando bloqueado)
+const CAL_INSTR=['Paquímetro','Micrômetro interno','Súbito / relógio comparador','Calibrador / padrão','Braço de medição','Visual','Outro'];
+const CAL_PURPOSE={piloto:'Cavidade piloto',repasse:'Repasse da piloto',demais:'Demais cavidades'};
+function calibMachineName(){try{if(typeof tooling!=='undefined')return tooling.profile(tooling.jobMachineId).name}catch{}return PROCESS_CONFIG.machine_id||''}
+function calibContext(){return {os:PROCESS_CONFIG.part.order_display,part:PROCESS_CONFIG.part.name,machine:calibMachineName()}}
+function calibAttempts(rec,id){return (rec.programs||[]).filter(p=>p.purpose!=='demais'&&p.ids.length===1&&p.ids[0]===id).length}
+function calibRequest(purpose,ids){
+ const plan=calibPlan(),src=calibProgram();if(!plan||!src||!ids.length)return;
+ if(cur.parent){refreshProgramSelect(src);openProgram(src);setTimeout(()=>calibRequest(purpose,ids),0);return} // gera sempre a partir do original
+ const rec=calibRec();const attempt=purpose==='demais'?1:calibAttempts(rec,ids[0])+1;
+ busy('Gerando e conferindo o programa de calibração…');calibLast=null;
+ post({type:'calib',opt:{purpose,ids,attempt,program:src.name,sha:src.sha,toolId:plan.tool_id,contours:DATA.contours,context:calibContext()}});
+}
+async function onCalibResult(r){
+ calibLast=r;const root=calibProgram();
+ if(!r.candidate){calibMessage('Programa não montado: '+(r.blocked[0]||'motivo não informado'));return}
+ QualityStore.update('calibrations',calibKey(),rec=>{rec.programs=(rec.programs||[]).concat([{at:new Date().toISOString(),purpose:r.purpose,ids:r.physIds,attempt:r.attempt,fileName:r.fileName,exportable:r.exportable,fingerprint:r.verify&&r.verify.fingerprint,checks:r.checks.map(c=>({id:c.id,ok:c.ok}))}]);if(r.purpose==='demais'&&r.exportable)rec.released={at:new Date().toISOString(),ids:r.physIds};return rec});
+ const info={purpose:r.purpose,ids:r.physIds,attempt:r.attempt,exportable:r.exportable,checks:r.checks,blocked:r.blocked,finishing:r.finishing,excluded:r.excluded,notes:r.notes,warnings:r.warnings,transitions:r.transitions,source:root.name,sourceSha:root.sha,total:r.total};
+ await addProgram(r.fileName,textBytes(r.text),'In-Process · '+CAL_PURPOSE[r.purpose].toLowerCase()+' · cavidade(s) '+rangeText(r.physIds)+' de '+root.name+' · '+(r.exportable?'programa de teste conferido':'exportação bloqueada'),
+  {parent:root,kind:'calib',calib:info,ids:r.physIds});
+}
+function calibChecksHtml(c){
+ if(!c)return '';
+ const ok=c.exportable;
+ let h=`<section class="card calib-check ${ok?'ok':'bad'}"><h3>${ok?'Programa de teste conferido':'Exportação bloqueada'}</h3><p class="v"><b>${esc(CAL_PURPOSE[c.purpose])}</b> · cavidade(s) ${esc(rangeText(c.ids))} de ${c.total}${c.purpose==='repasse'?' · tentativa '+c.attempt:''}</p>`;
+ h+=`<ul class="calib-checks">${(c.checks||[]).map(x=>`<li data-ok="${x.ok}"><b>${x.ok?'✓':'✕'} ${esc(x.label)}</b><small>${esc(x.detail||'')}</small></li>`).join('')}</ul>`;
+ if(!ok&&c.blocked&&c.blocked.length)h+=`<p class="src" role="alert">${esc(c.blocked[0])}</p>`;
+ h+=`<p class="src">Passes copiados do original: ${esc((c.finishing||[]).map(f=>f.name).join(' · '))}.${(c.excluded||[]).length?' Fora da calibração: '+esc(c.excluded.map(e=>e.name+' ('+e.why+')').join('; '))+'.':''}</p>`;
+ h+=`<p class="src"><b>Programa de teste.</b> Executar bloco a bloco com rápido reduzido e validar na máquina antes do uso produtivo. A simulação não certifica ausência de colisão. O TAP original não é alterado.</p></section>`;
+ return h;
+}
 function renderCalib(){
  const el=$('calibPanel');if(!el)return;const plan=calibPlan();if(!plan||!P.res){setHtml(el,'');return}
- const rec=calibRec();const step=QualityDomain.calibStep(plan,rec);const geo=(cur.parent?cur.parent.cavGeo:P.cavGeo)||[];const total=geo.length;
- const last=QualityDomain.lastRound(rec);const ev=last?QualityDomain.evaluate(plan,last.values):null;
- let h=`<div class="badge-line"><span class="badge">Proposta</span><span>Controle dimensional durante a usinagem · implantação ISO 9001</span></div>`;
- if(rec.archivedCalibrations?.length)h+=`<details class="resume-table"><summary>Histórico do reconhecimento anterior (${rec.archivedCalibrations.length})</summary><p class="src">Preservado para consulta; não aprova a seleção das 12 cavidades. Escolha e confira a piloto novamente.</p>${rec.archivedCalibrations.map(r=>`<p class="src">Referência antiga ${esc(r.pilot??'—')} · ${(r.rounds||[]).length} conferência(s) · ${esc(r.validated?.by||'sem validação')}</p>`).join('')}</details>`;
- h+=`<h3 class="title">${esc(plan.title)}</h3><details class="resume-table"><summary>Ferramenta e etapas da calibração</summary><p class="v">${esc(plan.tool_text)}<br><small>Compensação no programa: ${esc(plan.compensation)} · passes ${esc(plan.passes)}</small></p>`;
- (plan.not_applicable||[]).forEach(n=>h+=`<p class="src">T${n.tool_id}: ${esc(n.why)}.</p>`);
- if(plan.allowance_mm)h+=`<p class="src">Sobremetal para calibração ${fmtN(plan.allowance_mm,2)} mm (${esc(plan.allowance_source)}). Registro independente por ferramenta: ${esc(calibKey())}.</p>`;
- h+=`<ol class="stepper">${QualityDomain.CALIB_STEPS.map((s,i)=>`<li class="${i<step?'done':i===step?'now':''}"><span>${i+1}</span>${esc(s)}</li>`).join('')}</ol></details>`;
+ const rec=calibRec(),src=calibProgram();const geo=(cur.parent?cur.parent.cavGeo:P.cavGeo)||[];const total=geo.length;
+ const pilot=Number.isInteger(rec.pilot)?rec.pilot:null;const rounds=rec.rounds||[];
+ const pilotRounds=rounds.filter(r=>r.cavity===pilot);const last=pilotRounds[pilotRounds.length-1]||null;const ev=last?QualityDomain.evaluate(plan,last.values):null;
+ const gens=(rec.programs||[]).filter(p=>p.purpose!=='demais'&&pilot!==null&&p.ids[0]===pilot);
+ const state=rec.validated?'validada':!pilot?'escolher':!gens.length?'gerar':!pilotRounds.length||pilotRounds.length<gens.length?'medir':ev&&ev.overall==='conforme'||ev&&ev.overall==='avaliacao'?'validar':'repassar';
+ const ctx=calibContext();
+ let h=`<header class="calib-head"><p class="calib-ctx">${esc(ctx.os)} · ${esc(ctx.part)} · ${esc(ctx.machine)}</p><h3 class="title">${esc(plan.title)}</h3><p class="calib-ctx">${esc(src.name)} · ${esc(plan.tool_text)}<br>${esc(plan.passes)} · ${esc(plan.compensation)}</p></header>`;
+ if(rec.archivedCalibrations?.length)h+=`<details class="resume-table"><summary>Reconhecimento anterior (${rec.archivedCalibrations.length})</summary><p class="src">Preservado para consulta; não aprova a seleção atual.</p></details>`;
  if(calibMsg)h+=`<div class="resume-card bad" role="alert">${esc(calibMsg)}</div>`;
- // 1–2: piloto
- h+=`<section class="card"><h3>1–2 · Cavidade piloto</h3><p class="src">Clique no modelo ou escolha abaixo. As outras ficam visíveis aguardando liberação.${plan.program==='O007.TAP'?' Repasse somente da última estratégia: raio 0,0 com T6.':''}</p><div class="cav-grid small">${geo.map(c=>`<button class="cav-chip${rec.pilot===c.id?' pilot':''}" data-pilot="${c.id}" aria-pressed="${rec.pilot===c.id}" ${rec.validated||cur.parent?'disabled':''}><b>${c.id}</b></button>`).join('')}</div>
-  ${Number.isInteger(rec.pilot)?`<p class="v">Piloto: <b>cavidade ${rec.pilot}</b> · corte estimado ${clock((P.ownCav?P.ownCav.find((c,i)=>(P.idMap?.[i]??c.id)===rec.pilot)?.cutMin:0)||0)}</p>`:''}
-  <p class="resume-actions">${cur.parent?`<button class="btn" id="sim-calibBack">Voltar ao programa original</button>`:`<button class="btn btn-primary" id="sim-calibPilotSim" ${Number.isInteger(rec.pilot)?'':'disabled'}>Simular só a piloto (com M0)</button>`}${!rec.stopReached&&rec.pilotSimulated?`<button class="btn btn-ghost" id="sim-calibStopDone">Parada realizada na máquina</button>`:''}</p></section>`;
- // 4: medição
- if(step>=3||rec.rounds?.length){
-  h+=`<section class="card"><h3>4 · Medir as cotas da operação${rec.rounds?.length?' · conferência '+(rec.rounds.length+1):''}</h3><table class="mini meas"><thead><tr><th>Cota</th><th>Nominal</th><th>Limites</th><th>Medida</th></tr></thead><tbody>${plan.items.map(it=>{const L=QualityDomain.limits(it);const r=ev?ev.items.find(x=>x.id===it.id):null;
-    return `<tr><td>${esc(it.label)}${it.required===false?' <small>(opcional)</small>':''}<br><small>${esc(it.source)}</small></td><td>${L.nominal!==null?fmtN(L.nominal,3):'—'}</td><td>${L.lower!==null?fmtN(L.lower,3)+' a '+fmtN(L.upper,3):it.type==='atributo'?'OK / não OK':'a definir'}</td><td>${it.type==='atributo'?`<select data-m="${it.id}"><option value="">—</option><option value="ok">OK</option><option value="nok">Não OK</option></select>`:`<input type="number" step="0.001" data-m="${it.id}" placeholder="mm">`}${r?`<span class="res res-${r.result}">${QualityDomain.RESULT_LABEL[r.result]}</span>`:''}</td></tr>`}).join('')}</tbody></table>
-   <div class="field-grid"><label>Instrumento<select id="sim-cInstr">${CAL_INSTR.map(x=>`<option>${x}</option>`).join('')}</select></label><label>Identificação<input id="sim-cInstrId" placeholder="opcional"></label><label>Responsável<input id="sim-cBy" placeholder="nome"></label></div>
-   <p class="resume-actions"><button class="btn btn-primary" id="sim-cMeasure">Registrar medição</button></p></section>`;
+ // Cavidade
+ h+=`<section class="card"><h3>Cavidade piloto</h3><p class="src">Clique na cavidade no modelo ou escolha o número. Todos os passes e cantos dessa cavidade entram no programa.</p><div class="cav-grid small">${geo.map(c=>`<button class="cav-chip${pilot===c.id?' pilot':''}" data-pilot="${c.id}" aria-pressed="${pilot===c.id}" ${rec.validated||cur.parent?'disabled':''}><b>${c.id}</b></button>`).join('')}</div>`;
+ if(pilot!==null)h+=`<p class="v">Piloto: <b>cavidade ${pilot}</b> · ${gens.length} programa(s) gerado(s) · ${pilotRounds.length} medição(ões)${rec.validated?' · <b>validada</b>':''}</p>`;
+ // Ações (uma principal por estado)
+ const btn=(id,label,primary,disabled,title)=>`<button class="btn ${primary?'btn-primary':''}" id="sim-${id}" ${disabled?'disabled':''} ${title?`title="${esc(title)}"`:''}>${label}</button>`;
+ const restIds=geo.map(c=>c.id).filter(id=>!(rec.excludePilot!==false&&id===pilot));
+ h+=`<p class="resume-actions calib-actions">${btn('calibGenPilot','Gerar programa da cavidade piloto',state==='gerar',pilot===null||gens.length>0||!!rec.validated)}${btn('calibRepass','Repassar cavidade piloto',state==='repassar',pilot===null||!gens.length||!pilotRounds.length||!!rec.validated)}${btn('calibGenRest','Gerar programa das demais cavidades',state==='validada',!rec.validated,'Disponível depois da validação da piloto')}</p>`;
+ if(rec.validated)h+=`<label class="calib-exclude"><input type="checkbox" id="sim-cExcludePilot" ${rec.excludePilot!==false?'checked':''}> Excluir a cavidade piloto aprovada (${pilot}) · ${restIds.length} cavidade(s) no programa</label>`;
+ h+=`</section>`;
+ // Conferência do último programa gerado (ou do programa aberto)
+ h+=calibChecksHtml(cur.kind==='calib'?cur.calib:calibLast&&calibLast.candidate===false?{purpose:calibLast.purpose,ids:[],total,exportable:false,checks:[],blocked:calibLast.blocked}:null);
+ // Registro dimensional
+ if(pilot!==null&&gens.length){
+  const compBefore=last&&last.compAfter!==null&&last.compAfter!==undefined?last.compAfter:rec.compensation??'';
+  h+=`<section class="card"><h3>Registro dimensional · cavidade ${pilot} · medição ${pilotRounds.length+1}</h3><p class="src">${esc(src.name)} · T${plan.tool_id} · ${esc(gens[gens.length-1].fileName)}</p>
+  <table class="mini meas"><thead><tr><th>Cota do desenho</th><th>Limites</th><th>Medida</th></tr></thead><tbody>${plan.items.map(it=>{const L=QualityDomain.limits(it);const r=ev&&state!=='medir'?null:ev?ev.items.find(x=>x.id===it.id):null;
+   return `<tr><td>${esc(it.label)}${it.required===false?' <small>(opcional)</small>':''}<br><small>${L.nominal!==null?'nominal '+fmtN(L.nominal,3)+' · ':''}${esc(it.source)}</small></td><td>${L.lower!==null?fmtN(L.lower,3)+' a '+fmtN(L.upper,3):it.type==='atributo'?'OK / não OK':'a definir'}</td><td>${it.type==='atributo'?`<select data-m="${it.id}"><option value="">—</option><option value="ok">OK</option><option value="nok">Não OK</option></select>`:`<input type="number" step="0.001" inputmode="decimal" data-m="${it.id}" placeholder="mm">`}${r?`<span class="res res-${r.result}">${QualityDomain.RESULT_LABEL[r.result]}</span>`:''}</td></tr>`}).join('')}</tbody></table>
+  <div class="field-grid"><label>Corretor de desgaste D${plan.tool_id} anterior (mm)<input type="number" step="0.001" id="sim-cCompBefore" value="${esc(String(compBefore))}"></label><label>Corretor atualizado (mm)<input type="number" step="0.001" id="sim-cCompAfter" placeholder="se alterado na máquina"></label>
+   <label>Instrumento<select id="sim-cInstr">${CAL_INSTR.map(x=>`<option>${x}</option>`).join('')}</select></label><label>Responsável<input id="sim-cBy" placeholder="nome"></label></div>
+  <p class="resume-actions"><button class="btn ${state==='medir'?'btn-primary':''}" id="sim-cMeasure">Registrar medição</button><span class="src">Data e horário registrados automaticamente.</span></p></section>`;
  }
- // 5–6: compensação e desgaste
- if(rec.rounds?.length){
-  h+=`<section class="card"><h3>5–6 · Compensação e desgaste</h3><div class="field-grid two"><label>Corretor atual (${esc((plan.compensation.match(/D\d+/)||['D'])[0])}) em mm<input type="number" step="0.001" id="sim-cComp" value="${rec.compensation??''}"></label><label>Correção de desgaste registrada (mm)<input type="number" step="0.001" id="sim-cWear" value="${rec.wear??''}" ${rec.wearDecided&&rec.wear===null?'disabled':''}></label><label>Autorizado por<input id="sim-cWearBy" value="${esc(rec.wearBy||'')}"></label></div>
-   <p class="resume-actions"><button class="btn" id="sim-cSaveComp">Registrar compensação e correção</button><button class="btn btn-ghost" id="sim-cNoWear">Sem correção</button></p>
-   <p class="src">Somente registro: o simulador não altera o corretor nem o TAP. Qualquer ajuste é feito no comando por quem estiver autorizado.</p>${PROCESS_CONFIG.cutter_compensation&&plan.tool_id===8?`<p class="src">Referência já registrada no Processo: ${esc(PROCESS_CONFIG.cutter_compensation.source)}.</p>`:''}</section>`;
+ if(ev){
+  const label={conforme:'Conforme',nao_conforme:'Não conforme',avaliacao:'Cota sem limite cadastrado · avaliação do responsável',incompleto:'Medição incompleta'}[ev.overall];
+  const comp=(PROCESS_CONFIG.cutter_compensation&&PROCESS_CONFIG.cutter_compensation.machine_id===PROCESS_CONFIG.machine_id)?PROCESS_CONFIG.cutter_compensation.mode:null;
+  const sug=CNCCalibration.wearSuggestion(plan.items,last.values,{comp:/G41/.test(plan.compensation)?41:/G42/.test(plan.compensation)?42:40,mode:comp});
+  h+=`<div class="resume-card ${ev.overall==='nao_conforme'?'bad':ev.overall==='conforme'?'ok':'warn'}"><b>Última medição da cavidade ${pilot}: ${label}</b><br><small>${new Date(last.at).toLocaleString('pt-BR')} · ${esc(last.by||'responsável não informado')}</small>`;
+  h+=sug.value!==null?`<br>Sugestão de correção do desgaste D${plan.tool_id}: <b>${sug.value>0?'+':''}${fmtN(sug.value,3)} mm</b> <small>(${esc(sug.why)} Não aplicada automaticamente.)</small>`:`<br><small>Sugestão de corretor: ${esc(sug.why)}</small>`;
+  h+=`</div>`;
+  if(!rec.validated&&(ev.overall==='conforme'||ev.overall==='avaliacao'))h+=`<section class="card"><h3>Validar a calibração</h3><div class="field-grid two"><label>Responsável pela validação<input id="sim-cValBy"></label></div><p class="resume-actions"><button class="btn btn-primary" id="sim-cValidate">Validar calibração</button></p></section>`;
+  else if(!rec.validated&&ev.overall==='nao_conforme')h+=`<p class="src">Não conforme: ajuste o corretor na máquina (decisão do responsável), registre o valor e repasse a mesma cavidade.</p>`;
  }
- if(ev)h+=`<div class="resume-card ${ev.overall==='nao_conforme'?'bad':ev.overall==='conforme'?'ok':'warn'}"><b>Última conferência: ${ev.overall==='conforme'?'conforme':ev.overall==='nao_conforme'?'não conforme · conferir de novo depois da correção (passo 7)':ev.overall==='avaliacao'?'cota sem limite cadastrado · avaliação do responsável':'incompleta'}</b></div>`;
- // 8–9
- if(step>=7&&!rec.validated)h+=`<section class="card"><h3>8 · Validar a cavidade piloto</h3><div class="field-grid two"><label>Responsável pela validação<input id="sim-cValBy"></label></div><p class="resume-actions"><button class="btn btn-primary" id="sim-cValidate">Validar dimensionalmente</button></p></section>`;
- if(rec.validated)h+=`<div class="resume-card ok"><b>Piloto validada</b> por ${esc(rec.validated.by)} em ${new Date(rec.validated.at).toLocaleString('pt-BR')}.</div>`;
- if(step>=8)h+=`<section class="card"><h3>9 · Liberar as demais cavidades</h3><p class="v">${total-1} cavidade(s) aguardando liberação.</p><p class="resume-actions"><button class="btn btn-primary" id="sim-cRelease" ${cur.parent?'disabled':''}>${rec.released?'Simular as demais de novo':'Liberar e simular as demais'}</button></p>${rec.released?`<p class="src">Depois de todas as cavidades: inspeção dimensional prevista para a etapa no Processo, antes de liberar a próxima.</p><a class="btn btn-link" id="sim-cGoInspect" href="#processo">Ir para a inspeção da etapa</a>`:''}</section>`;
- // comparação
- h+=`<section class="card compare"><h3>Por que validar uma cavidade primeiro</h3>
-  <div class="cmp"><b>Sem piloto</b><div class="dots">${Array.from({length:total},()=>'<i class="d-bad"></i>').join('')}</div><p class="src">Usina as ${total} e descobre o desvio na inspeção final: o mesmo desvio pode estar em todas.</p></div>
-  <div class="cmp"><b>Com piloto</b><div class="dots">${Array.from({length:total},(_,i)=>`<i class="${i===0?'d-pilot':'d-ok'}"></i>`).join('')}</div><p class="src">Mede 1, corrige se preciso e só então libera as outras ${total-1}: o desvio é corrigido antes de se repetir.</p></div>
-  <p class="src">Ilustração qualitativa; nenhum ganho percentual é afirmado.</p></section>`;
- if(rec.rounds?.length)h+=`<details class="resume-table"><summary>Histórico desta calibração (${rec.rounds.length})</summary>${rec.rounds.map((r,i)=>`<p class="src"><b>Conferência ${i+1}</b> · ${new Date(r.at).toLocaleString('pt-BR')} · ${esc(r.instrument||'')}${r.instrumentId?' '+esc(r.instrumentId):''} · ${esc(r.by||'responsável não informado')} · ${plan.items.map(it=>esc(it.label.split('·').pop().trim())+': '+(r.values[it.id]??'—')).join(' · ')}</p>`).join('')}</details>`;
- h+=`<p class="src">Registros de demonstração, só neste navegador; não são evidência de auditoria. Nenhuma compensação é aplicada automaticamente.</p>`;
+ if(rec.validated)h+=`<div class="resume-card ok"><b>Calibração validada</b> · cavidade ${pilot} · ${esc(rec.validated.by)} · ${new Date(rec.validated.at).toLocaleString('pt-BR')}</div>`;
+ // Histórico
+ if(rounds.length||(rec.programs||[]).length){
+  h+=`<details class="resume-table" ${rounds.length?'open':''}><summary>Histórico das tentativas (${rounds.length} medição(ões) · ${(rec.programs||[]).length} programa(s))</summary><table class="mini calib-hist"><thead><tr><th>Tentativa</th><th>Medidas · resultado</th><th>D antes → depois</th></tr></thead><tbody>${rounds.map((r,i)=>{const e=QualityDomain.evaluate(plan,r.values);return `<tr><td><b>${i+1} · cav. ${esc(String(r.cavity??rec.pilot??'—'))}</b><br><small>${new Date(r.at).toLocaleString('pt-BR')}${r.program?'<br>'+esc(r.program):''}</small></td><td>${plan.items.map(it=>{const v=r.values[it.id];return esc(typeof v==='number'?fmtN(v,3):String(v??'—'))}).join(' · ')}<br><small>${esc(QualityDomain.RESULT_LABEL[e.overall]||({incompleto:'Incompleta',avaliacao:'Avaliação do responsável'})[e.overall]||e.overall)}</small></td><td>${Number.isFinite(r.compBefore)?fmtN(r.compBefore,3):'—'} → ${Number.isFinite(r.compAfter)?fmtN(r.compAfter,3):'—'}<br><small>${esc(r.by||'responsável não informado')}</small></td></tr>`}).join('')}</tbody></table>
+  ${(rec.programs||[]).map(p=>`<p class="src">${new Date(p.at).toLocaleString('pt-BR')} · ${esc(p.fileName)} · ${p.exportable?'conferido':'bloqueado'}</p>`).join('')}</details>`;
+ }
+ h+=`<p class="src">Registros neste navegador (demonstração ISO 9001), vinculados a ${esc(ctx.os)}, ${esc(ctx.part)}, ${esc(ctx.machine)}, ${esc(src.name)}, T${plan.tool_id}. Não são evidência de auditoria.</p>`;
  setHtml(el,h);calibMsg='';
  el.querySelectorAll('[data-pilot]').forEach(b=>b.onclick=()=>calibSetPilot(+b.dataset.pilot));
  const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
- on('calibPilotSim',()=>{busy('Montando o programa só com a cavidade piloto…');post({type:'resume',ids:regionIdsFor([rec.pilot]),physIds:[rec.pilot],name:cur.name,sha:cur.sha,tag:'pilot',stopAfterLast:true,header:'DEMONSTRACAO - CAVIDADE PILOTO - NAO USAR NA MAQUINA',stopLabel:'CAVIDADE PILOTO '+rec.pilot+' - MEDIR AS COTAS'})});
- on('calibBack',()=>{const src=cur.parent;refreshProgramSelect(src);openProgram(src);setTimeout(()=>selectTab('calib'),0)});
- on('calibStopDone',()=>calibMark({stopReached:true}));
+ on('calibGenPilot',()=>calibRequest('piloto',[pilot]));
+ on('calibRepass',()=>calibRequest('repasse',[pilot]));
+ on('calibGenRest',()=>calibRequest('demais',restIds));
+ const ex=$('cExcludePilot');if(ex)ex.onchange=()=>calibMark({excludePilot:ex.checked});
  on('cMeasure',()=>{const values={};el.querySelectorAll('[data-m]').forEach(i=>{if(i.value!=='')values[i.dataset.m]=i.tagName==='SELECT'?i.value:QualityDomain.num(i.value)});
   if(!Object.keys(values).length){calibMessage('Informe ao menos uma medida.');return}
-  const round={at:new Date().toISOString(),values,instrument:$('cInstr').value,instrumentId:$('cInstrId').value.trim(),by:$('cBy').value.trim()};
-  QualityStore.update('calibrations',calibKey(),r=>{r.rounds=(r.rounds||[]).concat([round]);return r});renderCalib()});
- on('cSaveComp',()=>{const c=QualityDomain.num($('cComp').value),w=QualityDomain.num($('cWear').value);calibMark({compensation:c,wear:w,wearBy:$('cWearBy').value.trim(),wearDecided:true,compensationUnknown:c===null})});
- on('cNoWear',()=>{const c=QualityDomain.num($('cComp').value);calibMark({compensation:c,wear:null,wearDecided:true,compensationUnknown:c===null})});
- on('cValidate',()=>{const by=$('cValBy').value.trim();const ok=QualityDomain.canRelease(plan,calibRec(),by);if(!ok.ok){calibMessage(ok.why);return}calibMark({validated:{by,at:new Date().toISOString(),note:ok.why}})});
- on('cRelease',()=>{const others=geo.map(c=>c.id).filter(id=>id!==rec.pilot);calibMark({released:{at:new Date().toISOString()}});busy('Montando o programa com as demais cavidades…');post({type:'resume',ids:regionIdsFor(others),physIds:others,name:cur.name,sha:cur.sha,tag:'rest'})});
- on('cGoInspect',e=>{e.preventDefault();const ph=plan.phase;location.hash='#processo';setTimeout(()=>{if(window.columbiaDemo){columbiaDemo.selectPhase(ph);window.columbiaJourney?.render?.()}},50)});
+  const g=gens[gens.length-1];const e=QualityDomain.evaluate(plan,values);
+  const round={at:new Date().toISOString(),cavity:pilot,attempt:pilotRounds.length+1,program:g?g.fileName:null,values,result:e.overall,compBefore:QualityDomain.num($('cCompBefore').value),compAfter:QualityDomain.num($('cCompAfter').value),instrument:$('cInstr').value,by:$('cBy').value.trim()};
+  QualityStore.update('calibrations',calibKey(),r=>{r.rounds=(r.rounds||[]).concat([round]);if(round.compAfter!==null)r.compensation=round.compAfter;else if(round.compBefore!==null)r.compensation=round.compBefore;return r});renderCalib()});
+ on('cValidate',()=>{const by=$('cValBy').value.trim();const ok=QualityDomain.canRelease(plan,{rounds:pilotRounds},by);if(!ok.ok){calibMessage(ok.why);return}calibMark({validated:{by,at:new Date().toISOString(),cavity:pilot,note:ok.why}})});
 }
 function panelState(){
  if(!P.res)return {};

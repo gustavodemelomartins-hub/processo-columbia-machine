@@ -39,7 +39,7 @@ files={
  'INSERT_DOMAIN':'app/ferramental/insert_domain.js','CAVITY_DATA':'data/derived/cavity_data.json',
  'JOB_TIMING_DOMAIN':'app/job_timing_domain.js','JOB_TIMING_UI':'app/job_timing_ui.js',
  'JOURNEY_LAYER':'app/journey/journey_ui.js','JOURNEY_DOMAIN':'app/journey/journey_domain.js',
- 'DS_COMPONENTS_CSS':'app/design/components.css','JOURNEY_CSS':'app/journey/journey.css',
+ 'DS_COMPONENTS_CSS':'app/design/components.css','JOURNEY_CSS':'app/journey/journey.css','JOURNEY_LAYOUT_CSS':'app/journey/layout.css',
  # Simulador CNC: vista #simulador do mesmo site (sem página nem cópia separada).
  'SIM_VIEW':'app/simulador/simulador-view.html','SIM_CSS':'app/simulador/simulador.css',
  # Processos (#processos): engenharia monta o processo de uma peça nova; operador executa. Sem dados industriais no build.
@@ -47,7 +47,7 @@ files={
 }
 values.update({key:read(path) for key,path in files.items()})
 SIM_DIR='app/simulador/'
-values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','tool_change_stop.js','physical_cavities.js','plan_domain.js','inprocess_demo.js','geometry_inference.js','material_engine.js'))
+values['SIM_CORE']='\n'.join(read(SIM_DIR+f) for f in ('fanuc_macro.js','fanuc_interpreter.js','cavity_resume.js','tool_change_stop.js','physical_cavities.js','plan_domain.js','inprocess_demo.js','inprocess_calibration.js','geometry_inference.js','material_engine.js'))
 # three_interaction.js entra também aqui: na jornada ele fica dentro de init3d (escopo local).
 values['SIM_UI']="(function(){'use strict';\n"+read('app/simulation/three_interaction.js')+'\n'+read(SIM_DIR+'simulador_ui.js')+'\n'+read(SIM_DIR+'simulador_scene.js')+'\n'+read(SIM_DIR+'resume_ui.js')+'\n'+read(SIM_DIR+'sim_panels.js')+'\n'+read(SIM_DIR+'tool_stop_ui.js')+'\n'+read(SIM_DIR+'process_bridge.js')+'\n})();'
 values['PE_UI']="(function(){'use strict';\n"+'\n'.join(read('app/engenharia/'+f) for f in ('process_domain.js','process_store.js','engenharia_ui.js','engenharia_steps.js','engenharia_bind.js','operador_ui.js'))+'\n})();'

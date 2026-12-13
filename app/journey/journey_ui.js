@@ -242,7 +242,8 @@ function renderStagePanel(){
  }
  metrics+=jMetric('Usinagem estimada','<span class="sp-value">'+(timing?.plannedSeconds===null||!timing?'A definir':'~'+esc(plannedDuration(timing.plannedSeconds)))+'</span>','TAP + '+OPERATOR_CONFIG.process_timing.allowance_percent+'%')+
   jMetric('Preparação estimada','<span class="sp-value">~'+SETUP_MIN+' min</span>','ainda será medida');
- if(!host.querySelector('.sp-head'))host.innerHTML='<div class="sp-head"></div><dl class="sp-metrics"></dl>';
+ if(!host.querySelector('.sp-head'))host.innerHTML='<div class="sp-head"></div><dl class="sp-metrics"></dl><nav class="pc-quick" aria-label="Acesso rápido"></nav>';
+ renderQuickAccess(host.querySelector('.pc-quick'),id,file);
  const head=host.querySelector('.sp-head'),dl=host.querySelector('.sp-metrics');dl.dataset.face=face;
  jSetHTML(head,'<div class="sp-title"><span class="sp-eyebrow">'+jOrdinal(s.op.id)+' · etapa '+s.index+' de '+s.total+'</span><h2>'+esc(phases[id].title)+'</h2>'+(cfg?.intent?.objective?'<p>'+esc(cfg.intent.objective)+'</p>':'')+'</div>'+
    '<div class="sp-action"><span class="sp-status-line"><span class="sp-status" id="stageStatus" data-status="'+(t.completed?'done':t.started?'running':'idle')+'">'+esc(jStatusText(t))+'</span>'+(jQualityStatus(id)?' <span class="sp-status qi-status" data-q="'+jQualityStatus(id).state+'">'+esc(jQualityStatus(id).label)+'</span>':'')+(t.completed?' · <button type="button" class="ds-link" id="stageReopen">Reabrir</button>':'')+'</span><button type="button" class="ds-btn" data-variant="primary" id="stageAction" data-action="'+action[0]+'">'+action[1]+'</button></div>');
@@ -265,6 +266,16 @@ function renderStagePanel(){
   saveFaceTiming(input,sid);journeyRender();
  });
  if($('faceReduction'))$('faceReduction').onchange=e=>{saveFaceTiming(e.target);journeyRender();};
+}
+// Acesso rápido: desenho, programa, ferramentas e inspeção da etapa, sem sair da tela.
+function renderQuickAccess(nav,id,file){
+ if(!nav)return;const insp=OPERATOR_CONFIG.inspection_plans?.[String(id)];
+ const fresh=jSetHTML(nav,'<button type="button" data-quick="drawing">Desenho</button><button type="button" data-quick="program"'+(file?'':' disabled')+'>Programa '+esc(file||'')+'</button><button type="button" data-quick="tools">Ferramentas</button>'+(insp?'<button type="button" data-quick="inspection">Inspeção dimensional</button>':''));
+ if(!fresh)return;
+ nav.querySelector('[data-quick=drawing]').onclick=()=>{state.visualMode='drawing';persist();applyVisualMode();$('view3DPanel').closest('.viewer').scrollIntoView({block:'nearest',behavior:'smooth'});};
+ nav.querySelector('[data-quick=program]').onclick=()=>{tab('details');$('techSection').scrollIntoView({block:'start',behavior:'smooth'});};
+ nav.querySelector('[data-quick=tools]').onclick=()=>$('workToolsSection').scrollIntoView({block:'start',behavior:'smooth'});
+ const q=nav.querySelector('[data-quick=inspection]');if(q)q.onclick=()=>$('stagePanel').querySelector('.sp-inspection')?.scrollIntoView({block:'center',behavior:'smooth'});
 }
 // Insert life, one click at the machine: optional, never blocks start/complete.
 function renderQuickInsert(host){
@@ -300,7 +311,7 @@ function renderStageHow(){
  const position=cfg?.orientation?.label||(cfg?.orientation?.rotation_x_degrees===180?'Invertida — '+fx.orientation_sequence.first_face:state.operation===0?'Tombada — '+fx.orientation_sequence.after_tumble:'Sobre calços — '+fx.orientation_sequence.after_tumble);
  const fresh=jSetHTML(host,'<h3>Como fazer</h3><ol class="how-list">'+stepsNow().map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
   (file?'<div class="process-cnc-actions"><button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Parada programada</button></div>':'')+
-  (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-process · proposta</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+'</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Calibrar cavidade piloto</button></section>':'')+
+  (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-Process · cavidade piloto</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+': gerar, simular e exportar o programa de teste, medir e repassar.</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Abrir In-Process</button></section>':'')+
   '<details class="op-details"><summary>Ver detalhes da operação</summary><dl class="op-details-list">'+
    jDetailRow('Posição da peça',esc(position))+
    jDetailRow('Montagem',esc(onSupports?fx.supports:'Sobre a mesa'))+

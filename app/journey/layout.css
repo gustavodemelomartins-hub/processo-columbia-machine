@@ -1,0 +1,95 @@
+/* Tela de processo (13/12/2026): navegação lateral com as etapas e os programas da operação,
+   conteúdo com cabeçalho da etapa, uma ação principal, 3D amplo e "Como fazer".
+   Carregado depois de journey.css; só reorganiza e alivia bordas — nenhum dado novo. */
+body.industrial{background:var(--surface-page,#f3f5f8)}
+body.industrial .pc-shell{display:grid;grid-template-columns:minmax(220px,250px) minmax(0,1fr);gap:0 var(--space-4);max-width:1920px;margin:0 auto;padding:var(--space-4) var(--page-gutter) var(--space-6);align-items:start;box-sizing:border-box}
+body.industrial .pc-shell>.process{display:contents}
+body.industrial .pc-shell>*:not(.process),body.industrial .pc-shell>.process>*:not(.pc-rail){grid-column:2;min-width:0;max-width:none;width:auto;margin:0 0 var(--space-4)}
+body.industrial .pc-shell>.process>.job-timing{display:none}
+/* Rail */
+body.industrial .pc-rail{grid-column:1;grid-row:1/span 20;position:sticky;top:var(--space-3);max-height:calc(100vh - 24px);overflow:auto;background:var(--surface-panel,#fff);border-radius:10px;padding:var(--space-3) var(--space-2);box-shadow:0 1px 2px #0a32500f;scrollbar-width:thin}
+body.industrial .pc-rail-title{font:600 13px/18px var(--font-sans);color:var(--ink-muted);margin:2px var(--space-2) var(--space-2);letter-spacing:0}
+body.industrial .pc-rail #operations.ds-journey{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;border:0;background:transparent;overflow:visible;border-radius:0}
+body.industrial .pc-rail #operations .operation-item{flex:none;border:0;min-width:0;background:transparent}
+body.industrial .pc-rail #operations .operation-item>button{display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto;column-gap:var(--space-2);align-items:center;text-align:left;width:100%;min-height:48px;padding:6px var(--space-2);border:0;border-radius:8px;background:transparent;box-shadow:none}
+body.industrial .pc-rail #operations .operation-item>button .journey-meta{display:contents}
+body.industrial .pc-rail #operations .operation-item>button .journey-num{grid-row:1/span 2;grid-column:1;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:600 12px/1 var(--font-sans);border:1.5px solid var(--line-strong,#b8c4d0);color:var(--ink-muted);background:#fff}
+body.industrial .pc-rail #operations .operation-item>button strong{grid-column:2;font:600 14px/18px var(--font-sans);color:var(--ink);margin:0}
+body.industrial .pc-rail #operations .operation-item>button>span:not(.journey-meta):not(.visually-hidden){grid-column:2;font:400 12px/16px var(--font-sans);color:var(--ink-muted);white-space:normal}
+body.industrial .pc-rail #operations .operation-item>button:hover{background:var(--columbia-blue-tint)}
+body.industrial .pc-rail #operations .operation-item[data-journey-status=done] .journey-num{background:var(--status-done);border-color:var(--status-done);color:#fff}
+body.industrial .pc-rail #operations .operation-item[data-selected=true]>button{background:var(--columbia-blue);box-shadow:none}
+body.industrial .pc-rail #operations .operation-item[data-selected=true]>button strong,body.industrial .pc-rail #operations .operation-item[data-selected=true]>button>span{color:#fff}
+body.industrial .pc-rail #operations .operation-item[data-selected=true] .journey-num{background:#fff;border-color:#fff;color:var(--columbia-blue)}
+body.industrial .pc-rail #operations .operation-checkin,body.industrial .pc-rail #operations .operation-estimate{display:none}
+/* Programas da operação (sequência original), compactos sob as etapas */
+body.industrial .pc-rail .stage-flow{margin:var(--space-3) 0 0;padding:var(--space-3) 0 0;border:0;border-top:1px solid var(--line);background:transparent;box-shadow:none;border-radius:0}
+body.industrial .pc-rail .stage-flow-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:0 var(--space-2) var(--space-2);padding:0;border:0}
+body.industrial .pc-rail .stage-flow-heading h3{font:600 13px/18px var(--font-sans);color:var(--ink-muted)}
+body.industrial .pc-rail .stage-flow-heading p{font:400 12px/16px var(--font-sans);color:var(--ink-subtle)}
+body.industrial .pc-rail .stage-navigation{display:flex;gap:2px}
+body.industrial .pc-rail .stage-navigation button{min-height:28px;padding:2px 8px;font-size:12px;border-color:transparent;background:transparent;color:var(--columbia-blue)}
+body.industrial .pc-rail .stage-flow #steps{display:flex;flex-direction:column;gap:1px;padding:0}
+body.industrial .pc-rail .stage-box{border:0;border-radius:6px;background:transparent;min-height:0}
+body.industrial .pc-rail .stage-box[data-current=true]{border:0;background:var(--columbia-blue-tint);box-shadow:inset 3px 0 0 var(--columbia-blue)}
+body.industrial .pc-rail .stage-box .stage-open{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-2);align-items:center;min-height:36px;padding:4px var(--space-2);border:0;background:transparent;text-align:left}
+body.industrial .pc-rail .stage-box-top{display:contents}
+body.industrial .pc-rail .stage-box-top strong{grid-column:2;grid-row:1;font:600 13px/17px var(--font-sans)}
+body.industrial .pc-rail .stage-number{grid-column:1;grid-row:1/span 2;min-width:22px;height:22px;font-size:11px}
+body.industrial .pc-rail .stage-name{grid-column:2;grid-row:2;font:400 12px/15px var(--font-sans);color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body.industrial .pc-rail .stage-box .stage-time,body.industrial .pc-rail .stage-box [class*=estimate]{grid-column:3;grid-row:1/span 2;font:400 11px/14px var(--font-sans);color:var(--ink-subtle);white-space:nowrap;margin:0}
+body.industrial .pc-rail .stage-box .stage-badge{display:none}
+body.industrial .pc-rail .stage-box>*:not(.stage-open){display:none}
+/* Conteúdo */
+body.industrial .pc-shell .stage-panel,body.industrial .pc-shell .journey-stage>.view-panel{margin:0;border:0;border-radius:10px;box-shadow:0 1px 2px #0a32500f;padding:var(--space-4) var(--space-5)}
+body.industrial .pc-shell .sp-head h2{font:600 24px/30px var(--font-sans)}
+body.industrial .pc-shell .sp-eyebrow{font:500 13px/18px var(--font-sans);color:var(--ink-muted)}
+body.industrial .pc-shell .sp-metrics{margin-top:var(--space-3);padding:var(--space-3) var(--space-4);border:0;border-radius:8px;background:var(--surface-sunken,#f3f6f9)}
+body.industrial .pc-shell .sp-metric{border-left:0}
+body.industrial .pc-shell .sp-metric dd{font-size:16px;line-height:22px}
+body.industrial .pc-shell .sp-metric dt{font-size:12px;line-height:16px}
+body.industrial .pc-quick{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0 0}
+body.industrial .pc-quick button{min-height:34px;padding:4px 12px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--columbia-blue-strong,var(--columbia-blue))}
+body.industrial .pc-quick button:hover{background:var(--columbia-blue-tint)}
+body.industrial .pc-shell .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,290px);gap:var(--space-3);margin:0;padding:0;border:0;background:transparent}
+body.industrial .pc-shell .main>.viewer{border:0;border-radius:10px;box-shadow:0 1px 2px #0a32500f;overflow:hidden;background:#fff}
+body.industrial .pc-shell .main .stage{min-height:520px}
+body.industrial .pc-shell .side-col .stage-how{border:0;border-radius:10px;box-shadow:0 1px 2px #0a32500f}
+body.industrial .pc-shell .tech-section,body.industrial .pc-shell .work-tools{border:0;border-radius:10px;box-shadow:0 1px 2px #0a32500f}
+/* Inspeção prevista: resumo discreto antes da conclusão */
+body.industrial .sp-inspection[data-summary=true]{margin-top:var(--space-3);padding:var(--space-2) var(--space-3);border:0;border-radius:8px;background:var(--surface-sunken,#f3f6f9)}
+body.industrial .qi-summary{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);align-items:center;font:400 13px/18px var(--font-sans);color:var(--ink-muted);margin:0}
+body.industrial .qi-summary b{color:var(--ink);font-weight:600}
+/* Mobile e tablet retrato: etapas no topo, rolagem horizontal; uma coluna */
+@media(max-width:1100px){
+ body.industrial .pc-shell{grid-template-columns:minmax(0,1fr);padding:var(--space-3) var(--space-3) var(--space-5);gap:0}
+ body.industrial .pc-rail{margin-bottom:var(--space-3)}
+ body.industrial .pc-shell>*:not(.process),body.industrial .pc-shell>.process>*:not(.pc-rail){grid-column:1}
+ body.industrial .pc-rail{grid-column:1;grid-row:auto;position:static;max-height:none;padding:var(--space-2)}
+ body.industrial .pc-rail-title{display:none}
+ body.industrial .pc-rail #operations.ds-journey{flex-direction:row;overflow-x:auto;gap:4px;scroll-snap-type:x proximity}
+ body.industrial .pc-rail #operations .operation-item{flex:0 0 auto;scroll-snap-align:start}
+ body.industrial .pc-rail #operations .operation-item>button{min-height:44px;width:auto;max-width:190px}
+ body.industrial .pc-rail #operations .operation-item>button>span:not(.journey-meta):not(.visually-hidden){display:none}
+ body.industrial .pc-rail .stage-flow #steps{flex-direction:row;overflow-x:auto;gap:4px}
+ body.industrial .pc-rail .stage-box{flex:0 0 auto}
+ body.industrial .pc-rail .stage-name{max-width:120px}
+ body.industrial .pc-shell .main{grid-template-columns:minmax(0,1fr)}
+ body.industrial .pc-shell .main .stage{min-height:340px}
+}
+body.industrial .pc-rail #operations .operation-item[data-selected=true]>button *:not(.journey-num){color:#fff}
+body.industrial .pc-shell .viewer-top{gap:var(--space-2);padding:var(--space-2) var(--space-3);border:0}
+body.industrial .pc-shell .viewer-top h3{font:600 14px/20px var(--font-sans);color:var(--ink-muted);margin-right:auto}
+body.industrial .pc-shell .viewer-top button,body.industrial .pc-shell .visual-tabs button{min-height:34px;padding:4px 12px;font-size:13px;border-radius:6px}
+body.industrial .pc-shell .stage-how{padding:var(--space-4)}
+body.industrial .pc-shell .stage-how h3{font:600 16px/22px var(--font-sans)}
+body.industrial .pc-shell .stage-how .how-list li{font-size:14px;line-height:20px}
+body.industrial .pc-shell .stage-how button{min-height:34px;padding:4px 12px;font-size:13px}
+body.industrial .pc-shell .process-cnc-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+body.industrial .pc-shell .process-inprocess{margin-top:var(--space-3);padding:var(--space-3);border:0;border-radius:8px;background:var(--columbia-blue-tint)}
+body.industrial .pc-shell .process-inprocess h4{font:600 14px/18px var(--font-sans);margin:0 0 4px}
+body.industrial .pc-shell .process-inprocess p{font-size:13px;line-height:18px;margin:0 0 var(--space-2)}
+body.industrial .qi-summary span span{color:var(--ink-subtle)}
+body.industrial .pc-shell .viewer-top #animateCut,body.industrial .pc-shell .viewer-top #simulateProgram{min-height:34px;padding:4px 12px;font-size:13px;border-width:1px}
+body.industrial .pc-rail #operations .operation-item[data-selected=true]>button>span:not(.journey-meta):not(.visually-hidden){color:#dce9f5}
+@media(max-width:1280px){body.industrial .pc-shell .main{grid-template-columns:minmax(0,1fr)}}

@@ -247,14 +247,17 @@
 .cnc-sim .lg-sim{background:#d6e7f7;border-color:#0066b3}.cnc-sim .lg-pilot{background:#fff;border-color:#c77700;border-width:3px}.cnc-sim .lg-stop{background:#ffd21f;border-color:#8a6d00;border-width:2px}.cnc-sim .lg-wait,.cnc-sim .lg-off{background:#eef2f5;border-color:#9aa8b3}
 .cnc-sim .lg-hint{color:var(--ink-muted);white-space:normal!important}
 /* parada M0 */
-.cnc-sim .sim-stop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(440px,calc(100% - 32px));background:#fff;border:1px solid var(--line);border-top:5px solid var(--columbia-blue);border-radius:10px;padding:18px 20px;box-shadow:0 12px 40px #0a325033;display:flex;flex-direction:column;gap:8px}
-.cnc-sim .sim-stop-code{font-size:12px;font-weight:700;color:var(--columbia-blue);letter-spacing:.02em}
-.cnc-sim .sim-stop h3{font-size:20px;color:var(--columbia-navy)}
-.cnc-sim .sim-stop p{font-size:14px;color:var(--ink)}
-.cnc-sim .sim-stop-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}
-.cnc-sim .sim-stop-facts dt{font-size:12px;color:var(--ink-muted)}.cnc-sim .sim-stop-facts dd{margin:2px 0 0;font-weight:700;font-size:15px}
-.cnc-sim .sim-stop-actions{display:flex;gap:8px;flex-wrap:wrap}
-.cnc-sim .sim-stop .btn-big{min-height:50px;font-size:17px;flex:1}
+.cnc-sim .sim-stop{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;width:min(320px,calc(100% - 24px));background:#fff;border:1px solid var(--line);border-left:4px solid var(--columbia-blue);border-radius:8px;padding:10px 12px;box-shadow:0 6px 20px #0a325026;display:flex;flex-direction:column;gap:6px}
+.cnc-sim .sim-stop-head{display:flex;align-items:center;gap:8px}
+.cnc-sim .sim-stop-code{font-size:12px;font-weight:700;color:#fff;background:var(--columbia-blue);border-radius:4px;padding:1px 6px}
+.cnc-sim .sim-stop h3{font-size:15px;color:var(--columbia-navy);margin:0}
+.cnc-sim .sim-stop p{font-size:13px;color:var(--ink);margin:0}
+.cnc-sim .sim-stop .sim-stop-reason{font-weight:600}
+.cnc-sim .sim-stop-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.cnc-sim .sim-stop-facts dt{font-size:11px;color:var(--ink-muted)}.cnc-sim .sim-stop-facts dd{margin:1px 0 0;font-weight:700;font-size:14px}
+.cnc-sim .sim-stop #sim-continue{min-height:40px}
+.cnc-sim .sim-stop-more summary{font-size:12px;color:var(--ink-muted);cursor:pointer}
+.cnc-sim .sim-stop-more[open]{display:flex;flex-direction:column;gap:4px}
 /* painel lateral */
 .cnc-sim .sim-tabs{flex-direction:column;background:var(--surface-panel);overflow:visible}
 .cnc-sim .tab-main{display:flex;padding:8px 10px 0;gap:4px;border-bottom:1px solid var(--line)}
@@ -387,8 +390,7 @@
  .cnc-sim .sim-setup-tag{left:10px;max-width:calc(100% - 20px)}
  .cnc-sim .sim-legend{max-width:calc(100% - 80px);gap:6px;bottom:56px}
  .cnc-sim .sim-alerts{bottom:auto;top:62px;right:10px;max-width:calc(100% - 20px)}
- .cnc-sim .sim-stop{padding:12px;max-height:100%;overflow:auto}
- .cnc-sim .sim-stop .src{display:none}
+ .cnc-sim .sim-stop{max-height:100%;overflow:auto}
 }
 @media(max-height:520px) and (orientation:landscape){
  .cnc-sim{--sim-stage-h:calc(100svh - var(--sim-top,52px) - 190px)}
@@ -397,7 +399,6 @@
  .cnc-sim .sim-export-status{order:0;flex-basis:auto;flex:1}
  .cnc-sim .sim-stage{min-height:150px}
  .cnc-sim .sim-player input[type=range]{min-width:40px}
- .cnc-sim .sim-stop-facts,.cnc-sim .sim-stopReason{display:none}
 }
 
 @media(max-width:900px),(max-height:520px){
@@ -406,7 +407,7 @@
  .cnc-sim .sim-stage{height:100%;min-height:180px;flex:none}
  .cnc-sim .sim-player{position:relative;padding-bottom:max(6px,env(safe-area-inset-bottom))}
  .cnc-sim .sim-side{flex:none;min-height:0}
- .cnc-sim .sim-stop{position:fixed;top:50%;max-height:calc(100svh - 28px)}
+ .cnc-sim .sim-stop{position:fixed;top:auto;bottom:calc(68px + env(safe-area-inset-bottom));max-height:calc(100svh - 28px)}
 }
 
 .cnc-sim .resume-tech{display:none}
@@ -446,3 +447,9 @@ body.process-cnc-open .main>.side-col{display:none}
 .cnc-sim .stop-sum{margin:6px 0}
 .cnc-sim .stop-ok{border-left-color:#f2b705}
 .cnc-sim .stop-diff{font-family:Consolas,"Courier New",monospace;font-size:12px;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:8px;overflow:auto;white-space:pre;margin:4px 0 10px}
+.cnc-sim .calib-hist{width:100%;table-layout:fixed;font-size:12px}.cnc-sim .calib-hist td,.cnc-sim .calib-hist th{overflow-wrap:anywhere;vertical-align:top}
+.cnc-sim .calib-checks{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.cnc-sim .calib-checks li{display:flex;flex-direction:column;font-size:13px}.cnc-sim .calib-checks li b{font-weight:600}.cnc-sim .calib-checks li[data-ok=true] b{color:var(--status-done,#1f7a3d)}.cnc-sim .calib-checks li[data-ok=false] b{color:#b42318}
+.cnc-sim .calib-checks li small{color:var(--ink-muted);font-size:12px}
+.cnc-sim .calib-actions{flex-direction:column;align-items:stretch}.cnc-sim .calib-exclude{display:flex;gap:6px;align-items:center;font-size:13px}
+.cnc-sim .calib-head .calib-ctx{font-size:12px;color:var(--ink-muted);margin:0}

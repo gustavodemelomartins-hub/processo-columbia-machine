@@ -120,7 +120,7 @@ function fileName(source,ids){
 function generate(res,det,ids,opt={}){
   const hard=[],issues=[],warnings=[],notes=[];
   const sel=[...new Set(ids.map(Number))].filter(id=>det.cavities[id-1]).sort((a,b)=>a-b).map(id=>det.cavities[id-1]);
-  const result={ok:false,candidate:false,exportable:false,hard,issues,warnings,notes,blocked:[],transitions:[],ids:sel.map(c=>c.id),text:null,map:null,role:null,exit:null,fileName:fileName(opt.name,sel.map(c=>c.id))};
+  const result={ok:false,candidate:false,exportable:false,hard,issues,warnings,notes,blocked:[],transitions:[],ids:sel.map(c=>c.id),text:null,map:null,role:null,exit:null,fileName:opt.fileName||fileName(opt.name,sel.map(c=>c.id))};
   const done=()=>{result.blocked=[...hard,...issues.map(i=>i.msg)];result.ok=result.exportable=result.candidate&&!result.blocked.length;return result};
   if(!det.cavities.length)hard.push('Nenhuma cavidade reconhecida no programa.');
   if(!sel.length)hard.push('Nenhuma cavidade selecionada.');
@@ -169,17 +169,21 @@ function generate(res,det,ids,opt={}){
     const preEnd=det.cavities[0].lines.entry-1;
     let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
     copy(0,h-1,'cabecalho');
+    if(Array.isArray(opt.banner)){if(demonstration)emit('(DEMONSTRACAO - NAO USAR NA MAQUINA)');opt.banner.forEach(b=>emit(b))} // identificação própria do chamador (ex.: calibração in-process)
+    else{
     emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
     if(demonstration)emit('(DEMONSTRACAO - NAO USAR NA MAQUINA)');
     emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
     emit('(CAVIDADES '+rangeLabel(sel.map(c=>c.id)).join(' ')+' DE '+det.cavities.length+')');
-    emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');
+    emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');}
     copy(h,preEnd,'cabecalho');
     let prev=null;
     for(const c of sel){
       if(prev?c.id===prev.id+1:c.id===1){copy(prev?c.lines.start:c.lines.entry,c.lines.end,'cavidade')}
       else{
         const s=modalObj(res,c.lines.entry-1);const at=out.length;
+        const before=modalObj(res,prev?prev.lines.end:preEnd);
+        if(s.coolant===9&&before&&before.coolant!==9)emit('M9'); // o original chega a esta cavidade com a refrigeração desligada
         if(prev)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
         emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
         if(Number.isFinite(s.F))emit('F'+fmtNum(s.F).replace(/\.$/,''));
@@ -280,6 +284,6 @@ function verify(res,det,sel,gen,opt={}){
   return {ok:!problems.length,problems,footerDivergence,compared,cutPoints:cutPts,cutLength:cutLen,fingerprint:hash.toString(16).padStart(8,'0'),lines:r2.lines.length,points:q.x.length};
 }
 
-const api={detect,generate,verify,fileName,rangeLabel};
+const api={detect,generate,verify,fileName,rangeLabel,codeOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CNCResume=api;
 })(typeof self!=='undefined'?self:globalThis);

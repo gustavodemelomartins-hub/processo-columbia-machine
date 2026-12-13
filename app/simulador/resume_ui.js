@@ -149,13 +149,14 @@ async function simulateResume(){
 function exportBlockedDemo(){return !!(cur&&!cur.stopprog&&(cur.demo||cur.parent&&cur.parent.demo))}
 function updateExportAction(){
  if(cur&&cur.stopprog){const sp=cur.stopprog;$('exportTap').disabled=!sp.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=sp.exportable?'Baixar o TAP de teste com a parada programada':'Exportação bloqueada: veja Parada programada';$('exportStatus').textContent=sp.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja Parada programada';return}
+ if(cur&&cur.calib){const c=cur.calib;$('exportTap').disabled=!c.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=c.exportable?'Baixar o TAP de teste da calibração in-process':'Exportação bloqueada: veja In-Process';$('exportStatus').textContent=c.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja In-Process';return}
  const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
  const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
  $('exportTap').title=ok?'Baixar o TAP derivado com equivalência conferida':'Exportação depende da validação do programa derivado';
  $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Retomada conferida · arquivo pronto':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
 }
 function exportResume(){
- if(exportBlockedDemo())return;
- let bytes,name;if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
+ if(exportBlockedDemo()&&!(cur&&cur.calib))return;
+ let bytes,name;if(cur&&cur.calib){if(!cur.calib.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }

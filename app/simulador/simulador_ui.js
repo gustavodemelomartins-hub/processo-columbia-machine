@@ -49,6 +49,13 @@ self.onmessage=async e=>{
    if(m.tag)g.tag=m.tag;else delete g.tag;if(m.physIds)g.physIds=m.physIds;
    self.postMessage({type:'resume',result:g});
   }
+  // Calibração in-process: todos os passes de acabamento da cavidade, conferidos contra o original.
+  if(m.type==='calib'){
+   self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa de calibração…'});
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
+   const g=CNCCalibration.generate(self._text,Object.assign({},m.opt,{sep}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
+   self.postMessage({type:'calib',result:g});
+  }
   // Paradas planejadas (demonstração): comentário + M0 depois das cavidades escolhidas; nenhum movimento criado.
   if(m.type==='plan'){
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
@@ -81,8 +88,8 @@ function ensureWorker(){if(worker!==undefined)return;try{worker=new Worker(URL.c
 let pageWorker=null;
 let programEpoch=0,generationEpoch=0;
 function post(msg){
- if(['run','infer','resume','plan','toolstop'].includes(msg.type))msg.sourceEpoch=programEpoch;
- if(['resume','plan','toolstop'].includes(msg.type))msg.requestEpoch=generationEpoch;
+ if(['run','infer','resume','plan','toolstop','calib'].includes(msg.type))msg.sourceEpoch=programEpoch;
+ if(['resume','plan','toolstop','calib'].includes(msg.type))msg.requestEpoch=generationEpoch;
  if(msg.type==='resume'&&cur&&!cur.parent&&cur.os?.name==='O007.TAP'){msg.inprocess=true;msg.contours=DATA.contours}
  ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
@@ -135,6 +142,7 @@ function onWorker(e){
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
  else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
  else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
+ else if(m.type==='calib'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onCalibResult(m.result)}
  else if(m.type==='toolstop'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onToolStopResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
@@ -193,7 +201,7 @@ function ready(){
  else if(loc)$('setupTag').innerHTML='<b>'+esc(loc.setupTitle)+'</b><span>'+esc(loc.fix)+(loc.pending?' · '+loc.pending+' item(ns) a conferir pela engenharia':' · conferido')+(loc.back?' · <a href="'+esc(loc.back)+'">voltar ao processo</a>':'')+'</span>';
  $('programDetails').textContent=$('programTitle').textContent;
  cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
- selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='pilot'||cur.kind==='rest'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
+ selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='calib'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
 }
 
 // ---------- reprodução ----------
@@ -333,7 +341,7 @@ let activeTab='sim';
 function selectTab(name,open=name!=='sim'){
  const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
  $('side').hidden=!open;$('main').classList.toggle('no-panel',!open);
- $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'Calibração piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
+ $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'In-Process · cavidade piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
  SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.simTab===name&&open)});SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
  if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
  if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção

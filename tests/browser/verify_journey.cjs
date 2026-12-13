@@ -50,7 +50,7 @@ const url=process.env.COLUMBIA_LIVE_URL||'file:///'+process.cwd().replaceAll('\\
  // Layout: right of the 3D only "Como fazer"; technical tabs full width below the 3D.
  assert.equal(await p.locator('.main .sidebar, .side-col .tabs, .side-col #toolList, .side-col #insertStudy').count(),0);assert.equal(await p.locator('.side-col > *').count(),1);
  assert.deepEqual(await p.locator('#techSection [data-tab]').allTextContents(),['Ferramenta','Vida do insert','Programa/TAP','Histórico']);
- const main=await p.locator('.main').boundingBox(),tech=await p.locator('#techSection').boundingBox();assert.ok(tech.y>=main.y+main.height-1);assert.ok(tech.width>1300);
+ const main=await p.locator('.main').boundingBox(),tech=await p.locator('#techSection').boundingBox();assert.ok(tech.y>=main.y+main.height-1);assert.ok(tech.width>=main.width-1,"dados técnicos ocupam a coluna de conteúdo inteira");
  // Origin axes are discreet: short thin axes, small letters, no boxed labels.
  const axes=await p.evaluate(()=>{const a=columbiaJourney.get3D().axes,sprites=a.children.filter(c=>c.isSprite);return {len:Math.max(...a.children.filter(c=>c.isLine).map(l=>l.geometry.attributes.position.getX(1)**2+l.geometry.attributes.position.getY(1)**2+l.geometry.attributes.position.getZ(1)**2).map(Math.sqrt)),scale:Math.max(...sprites.map(s=>s.scale.x))}});assert.ok(axes.len<=160&&axes.scale<=50,JSON.stringify(axes));
  // Insert life on facing: one click per pass, turn/replace close the edge; optional and never blocking.
@@ -99,7 +99,7 @@ const url=process.env.COLUMBIA_LIVE_URL||'file:///'+process.cwd().replaceAll('\\
  await load();assert.equal((await journey()).receiving.receivedMm,111);assert.match(await text('#osBar'),/2 de 23 etapas/);
  // Responsive operation view; the 3D keeps its prominence.
  await p.evaluate(()=>columbiaJourney.openOperationView());await p.click('[data-operation="0"]');
- for(const [w,h] of [[1920,1080],[1440,900],[1024,768],[768,1024],[390,844]]){await p.setViewportSize({width:w,height:h});await p.evaluate(()=>scrollTo(0,0));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'overflow operation '+w);await p.screenshot({path:`artifacts/screens/journey-operation-${w}.png`});assert.ok((await action().boundingBox()).height>=44,'action '+w);const box=await p.locator('#stage').boundingBox();if(w>=1280)assert.ok(box.width/w>.6,'3D width '+w);}
+ for(const [w,h] of [[1920,1080],[1440,900],[1024,768],[768,1024],[390,844]]){await p.setViewportSize({width:w,height:h});await p.evaluate(()=>scrollTo(0,0));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'overflow operation '+w);await p.screenshot({path:`artifacts/screens/journey-operation-${w}.png`});assert.ok((await action().boundingBox()).height>=44,'action '+w);const box=await p.locator('#stage').boundingBox();if(w>=1280)assert.ok(box.width/w>.55,'3D width '+w);}
  assert.deepEqual(errors,[]);
  fs.writeFileSync('artifacts/reports/Validacao_Jornada_Local.json',JSON.stringify({target:95.75,receivedExample:111,totalStock:15.25,faceA:0.2,faceB:15.05,progress:'2 de 23',singleAction:true,noQuestions:true,errors},null,2));
  console.log('Journey: system font, no questions/divergence/controls, receiving 111 → 15,25 (A 0,20 editable / B 15,05), single action start/complete/next, order 1→8, 3D context, proposals, placeholders, record, persistence and 5 widths passed.');

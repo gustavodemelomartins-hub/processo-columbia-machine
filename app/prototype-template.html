@@ -37,6 +37,7 @@ __TOOLING_CSS__
 __DS_TOKENS_CSS__
 __DS_COMPONENTS_CSS__
 __JOURNEY_CSS__
+__JOURNEY_LAYOUT_CSS__
 __SIM_CSS__
 __PE_CSS__
 </style><link rel="icon" type="image/png" href="__COLUMBIA_FAVICON__">
@@ -46,15 +47,18 @@ __SIM_VIEW__
 __CI_VIEW__
 __PE_VIEW__
 <div id="osBar" class="ds-osbar" role="region" aria-label="Resumo da OS" aria-live="polite"></div>
+<div class="pc-shell">
 <section class="process" aria-label="Operação atual">
  <section class="job-timing" id="jobTiming" aria-label="Previsão de usinagem da peça"></section>
+ <aside class="pc-rail" aria-label="Etapas do processo"><h2 class="pc-rail-title">Etapas do processo</h2>
  <nav id="operations" class="operations" aria-label="Escolher operação"></nav>
- <section id="journeyStage" class="journey-stage" aria-live="polite" hidden></section>
  <section class="stage-flow" id="operationDetail" aria-labelledby="stageFlowTitle">
   <div class="stage-flow-heading"><div><h3 id="stageFlowTitle">Etapas da operação</h3><p id="stageProgress" aria-live="polite"></p></div><div class="stage-navigation"><button id="prev">← Etapa</button><button id="next">Próxima etapa →</button></div></div>
   <div id="faceTimingSetup" hidden></div>
   <nav id="steps" aria-label="Escolher etapa"></nav>
  </section>
+ </aside>
+ <section id="journeyStage" class="journey-stage" aria-live="polite" hidden></section>
  <section id="stagePanel" class="stage-panel" aria-label="Etapa atual" aria-live="polite"></section>
  <div id="legacyStage" hidden>
  <div class="current-work">
@@ -113,6 +117,7 @@ __PE_VIEW__
  <div class="technical-settings"><input id="author" hidden><label class="margin-field">Margem padrão adotada (mm)<input id="reachMargin" type="number" min="0" step="0.5" value="10"></label><label class="inspection-check"><input id="topZero" type="checkbox" hidden><span hidden>Conferido Z0</span></label><label class="measure" hidden>Alinhamento do processo<select id="alignmentReference"><option value="external">Alinhar a peça por fora</option><option value="slot">Varão / ranhura da mesa</option><option value="stops">Dois encostos retificados</option><option value="edge">Borda da mesa</option></select></label><p id="alignmentDescription" class="small" hidden></p></div>
  <section id="filesPanel"><h3>Programas recebidos</h3><p id="programIntro" class="small"></p><div id="programList"></div></section><div id="reachSettings" hidden></div><div class="progress" hidden><span id="toolProgress"></span></div><div id="operationTools" hidden></div><span id="operationToolsLabel" hidden></span><span id="operationDetailTitle" hidden></span><span id="operationPrograms" hidden></span>
 </div></details>
+</div>
 <footer class="footer"><span id="revisionLine"></span><span id="storageNotice" role="status">Registros salvos neste navegador.</span></footer>
 <dialog id="modal" class="modal"><div class="modal-head"><h3 id="modalTitle"></h3><button id="closeModal" aria-label="Fechar">Fechar</button></div><div id="modalBody" class="modal-body"></div></dialog>
 
