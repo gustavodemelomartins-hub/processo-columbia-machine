@@ -2185,7 +2185,7 @@
             "detail": "B"
           },
           "feature": "interna",
-          "feature_source": "derivado: cota de cavidade usinada por dentro com G41 (medida interna); confirmar no desenho"
+          "feature_source": "confirmado pelo Gustavo em 13/12/2026: cota interna da cavidade (usinada por dentro com G41)"
         },
         {
           "id": "cav-b-243",
@@ -2198,7 +2198,7 @@
             "detail": "B"
           },
           "feature": "interna",
-          "feature_source": "derivado: cota de cavidade usinada por dentro com G41 (medida interna); confirmar no desenho"
+          "feature_source": "confirmado pelo Gustavo em 13/12/2026: cota interna da cavidade (usinada por dentro com G41)"
         }
       ]
     },
