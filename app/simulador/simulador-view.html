@@ -23,6 +23,7 @@
 <nav class="sim-actions sim-tabs" aria-label="Ações do programa" id="sim-actions" hidden>
  <button class="btn" data-sim-tab="resume" id="sim-resumeTab" aria-pressed="false" aria-controls="sim-side">Retomar</button>
  <button class="btn" data-sim-tab="stops" id="sim-stopsTab" aria-pressed="false" aria-controls="sim-side">Parada programada</button>
+ <button class="btn" data-sim-tab="facing" id="sim-facingTab" aria-pressed="false" aria-controls="sim-side" hidden>Faceamento multipasse</button>
  <button class="btn" id="sim-maintenanceDemo" hidden title="Animação ilustrativa; não gera movimentos nem posição de manutenção no TAP">Animar manutenção</button>
  <button class="btn" id="sim-exportTap" disabled aria-describedby="sim-exportStatus">Exportar TAP</button>
  <button class="btn" data-sim-tab="calib" id="sim-calibTab" aria-pressed="false" aria-controls="sim-side" hidden>In-Process</button>
@@ -51,7 +52,7 @@
   <div class="sim-stop" id="sim-stopCard" role="alertdialog" aria-labelledby="sim-stopTitle" aria-describedby="sim-stopReason" hidden>
    <div class="sim-stop-head"><span class="sim-stop-code" id="sim-stopCode">M0</span><h3 id="sim-stopTitle">Parada</h3></div>
    <p class="sim-stop-reason" id="sim-stopReason"></p>
-   <dl class="sim-stop-facts"><div><dt>Cavidades concluídas</dt><dd id="sim-stopDone">—</dd></div><div><dt>Próxima cavidade</dt><dd id="sim-stopNext">—</dd></div></dl>
+   <dl class="sim-stop-facts"><div><dt id="sim-stopDoneLabel">Cavidades concluídas</dt><dd id="sim-stopDone">—</dd></div><div><dt id="sim-stopNextLabel">Próxima cavidade</dt><dd id="sim-stopNext">—</dd></div></dl>
    <button class="btn btn-primary" id="sim-continue">▶ Continuar simulação</button>
    <details class="sim-stop-more"><summary>Detalhes</summary><p id="sim-stopLine"></p><p class="src" id="sim-stopNote">Posição, ferramenta e material preservados. A simulação só continua com a sua ação.</p><p class="src">Simulação não certifica ausência de colisão; validar na máquina.</p><button class="btn" id="sim-stopReplan" hidden>Desgaste antes? Replanejar daqui</button></details>
   </div>
@@ -87,6 +88,7 @@
   <div class="sim-tab-panel" data-sim-panel="resume" hidden><div id="sim-resumePanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="stops" hidden><div id="sim-stopsPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="calib" hidden><div id="sim-calibPanel" class="panel-body"></div></div>
+  <div class="sim-tab-panel" data-sim-panel="facing" hidden><div id="sim-facingPanel" class="panel-body"></div></div>
   <div class="sim-tab-panel" data-sim-panel="code" hidden><div class="code" id="sim-code" tabindex="0" translate="no" aria-label="Linhas do programa: setas sobem e descem um bloco"><div class="code-spacer" id="sim-codeSpacer"></div></div></div>
   <div class="sim-tab-panel" data-sim-panel="geom" hidden><div id="sim-geomPanel" class="panel-body"></div><button class="btn btn-ghost" id="sim-exportGeom">Exportar geometria estimada</button></div>
   <div class="sim-tab-panel" data-sim-panel="tools" hidden><div id="sim-toolsPanel" class="panel-body"></div></div>

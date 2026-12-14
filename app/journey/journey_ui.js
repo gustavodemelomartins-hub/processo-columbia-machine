@@ -150,16 +150,32 @@ function receivingComputed(){
  $('rxMessage').textContent=s.valid||J.toNumber(r.receivedMm)===null?'':s.reason;
  $('rxSplit').textContent='Dividir igualmente'+(s.valid?' ('+jMm(s.symmetricMm)+' por face)':'');$('rxSplit').disabled=!s.valid;
  const action=$('receivingAction');if(action&&action.dataset.action==='record')action.disabled=!s.valid;
+ const w=J.warpageCheck(r.warpageMm,s.totalMm!==undefined&&s.totalMm!==null&&s.totalMm>=0?s.totalMm:null);const m=$('rxWarpMsg');
+ if(m){m.textContent=w.status==='nao_informado'?'':w.text;m.dataset.status=w.status}
+ const checks=rxChecks();$('rxWarpHist').innerHTML=checks.length?checks.length+' conferência(s) · última '+esc(new Date(checks[checks.length-1].at).toLocaleString('pt-BR'))+' · '+(checks[checks.length-1].warpageMm===null?'empenamento não informado':'empenamento '+jMm(checks[checks.length-1].warpageMm))+(J.receivingDone(state.journey)?' · <button type="button" class="ds-link" id="rxNewCheck">Registrar nova conferência</button>':''):'';
+ const nc=$('rxNewCheck');if(nc)nc.onclick=()=>{rxRecordCheck();receivingComputed()};
+}
+// Conferências do recebimento (empenamento) por OS: acumulam com data e horário; nunca sobrescrevem.
+function rxKey(){return OPERATOR_CONFIG.part.order}
+function rxChecks(){const r=QualityStore.get('receiving',rxKey());return r&&Array.isArray(r.checks)?r.checks:[]}
+function rxRecordCheck(){
+ const r=state.journey.receiving,s=jStock(),stock=s.totalMm!==undefined&&s.totalMm!==null&&s.totalMm>=0?s.totalMm:null,w=J.warpageCheck(r.warpageMm,stock);
+ QualityStore.update('receiving',rxKey(),x=>{x.os=OPERATOR_CONFIG.part.order_display;x.part=OPERATOR_CONFIG.part.name;x.checks=(x.checks||[]).concat([{at:jNow(),os:OPERATOR_CONFIG.part.order_display,part:OPERATOR_CONFIG.part.name,receivedMm:J.toNumber(r.receivedMm),targetMm:J.target(OPERATOR_CONFIG).valueMm,stockMm:stock,faceAMm:s.valid?s.faceAMm:null,faceBMm:s.valid?s.faceBMm:null,warpageMm:J.toNumber(r.warpageMm),comparison:w.status,marginMm:w.marginMm??null,note:r.warpNote||''}]);return x});
 }
 function renderReceiving(host){
  const r=state.journey.receiving,done=J.receivingDone(state.journey);
  const fresh=jSetHTML(host,'<div class="view-panel rx">'+
   '<header class="view-head"><div><h2 class="view-title">Recebimento</h2><p class="view-lead">'+esc(RECEIVING.objective)+'</p></div>'+
    '<div class="view-action">'+(done?'<span class="sp-status" data-status="done">Registrado às '+esc(J.formatClock(r.recordedAt)||'—')+'</span><button type="button" class="ds-btn" data-variant="primary" id="receivingAction" data-action="next">Ir para próxima etapa</button>':'<button type="button" class="ds-btn" data-variant="primary" id="receivingAction" data-action="record">Concluir recebimento</button>')+'</div></header>'+
+  '<p class="rx-prep">Antes de medir: passar a lixadeira, preparar a superfície e remover irregularidades nos pontos de medição.</p>'+
   '<div class="rx-grid">'+
    '<section class="rx-measure" aria-label="Medição">'+
     '<label class="ds-field" data-size="xl"><span class="ds-field-label">'+esc(RECEIVING.measure.label)+'</span><span class="ds-field-control"><input id="receivedThickness" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Medir" value=""><span class="ds-field-unit">mm</span></span></label>'+
     '<dl class="rx-facts" id="rxFacts"></dl>'+
+    '<div class="rx-warp"><label class="ds-field"><span class="ds-field-label">Empenamento medido</span><span class="ds-field-control"><input id="rxWarp" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Não informado" value=""><span class="ds-field-unit">mm</span></span></label>'+
+     '<p class="rx-warp-msg" id="rxWarpMsg" role="status"></p>'+
+     '<label class="rx-note-field">Observações <input id="rxWarpNote" placeholder="opcional" value=""></label>'+
+     '<p class="rx-warp-hist" id="rxWarpHist"></p><p class="rx-hint">Comparação informativa: não valida a geometria da usinagem nem muda a remoção das faces.</p></div>'+
    '</section>'+
    '<section class="rx-split" aria-labelledby="rxSplitTitle"><h3 id="rxSplitTitle">Remoção por face</h3><div id="rxSvg" class="rx-svg"></div>'+
     '<div class="rx-faces">'+
@@ -170,7 +186,7 @@ function renderReceiving(host){
     '<p class="rx-message" id="rxMessage" role="status"></p>'+
    '</section>'+
   '</div></div>');
- jSetValue($('receivedThickness'),r.receivedMm);jSetValue($('faceARemoval'),jFaceA());
+ jSetValue($('receivedThickness'),r.receivedMm);jSetValue($('faceARemoval'),jFaceA());jSetValue($('rxWarp'),r.warpageMm);if(document.activeElement!==$('rxWarpNote'))$('rxWarpNote').value=r.warpNote||'';
  receivingComputed();
  if(!fresh)return;
  const input=$('receivedThickness'),faceA=$('faceARemoval');
@@ -179,9 +195,12 @@ function renderReceiving(host){
  const setA=()=>{const v=J.toNumber(faceA.value);jSetFaceA(v===null?null:v);receivingComputed();};
  faceA.oninput=setA;faceA.onchange=()=>{setA();journeyRender();};
  $('rxSplit').onclick=()=>{const s=jStock();if(!s.valid)return;jSetFaceA(s.symmetricMm);journeyRender();};
+ // Empenamento: vazio = não informado (null); 0 = medido sem empenamento. Nunca bloqueia nem muda as faces.
+ const warp=$('rxWarp');warp.oninput=()=>{const v=J.toNumber(warp.value);r.warpageMm=v;persist();receivingComputed();};
+ $('rxWarpNote').oninput=e=>{r.warpNote=e.target.value;persist();};
  $('receivingAction').onclick=()=>{
   if($('receivingAction').dataset.action==='next'){jGoNextFrom('receiving');return}
-  const s=jStock();if(!s.valid)return;r.recordedAt=jNow();jSyncFaceStock();persist();renderJobTiming();journeyRender();
+  const s=jStock();if(!s.valid)return;r.recordedAt=jNow();jSyncFaceStock();persist();rxRecordCheck();renderJobTiming();journeyRender();
  };
 }
 
@@ -232,33 +251,32 @@ function renderStagePanel(){
  // Programs run in the fixed order 1 → 8: a later stage only starts after the earlier ones are concluded.
  const order=processOperations.filter(o=>o.status!=='pending').flatMap(o=>o.phases);
  const blockedBy=t.started||t.completed?undefined:order.slice(0,order.indexOf(id)).find(pid=>!state.operator[String(pid)]?.completed);
- const action=t.completed?(jQualityAction(id)||['next','Ir para próxima etapa']):t.started?['complete','Concluir operação']:blockedBy!==undefined?['pending','Ir para a etapa pendente']:['start','Iniciar operação'];
+ const action=t.completed?['next','Ir para próxima etapa']:t.started?['complete','Concluir operação']:blockedBy!==undefined?['pending','Ir para a etapa pendente']:['start','Iniciar operação'];
  let metrics=jMetric('Programa','<b class="sp-program">'+esc(file||'—')+'</b>')+jMetric(tools.includes('<br>')?'Ferramentas':'Ferramenta',tools||'—');
  if(face){
   const stockField=faceB&&stock.valid?'<span class="sp-value">'+jMm(stockValue)+'</span>':'<span class="sp-input"><input type="number" min="0" step="0.05" inputmode="decimal" data-face-stock="'+id+'" value="'+esc(stockValue??'')+'" placeholder="Informar" aria-label="Sobremetal desta face em milímetros"><span>mm</span></span>';
   metrics+=jMetric('Sobremetal desta face',stockField,faceB&&stock.valid?'fecha '+jMm(stock.target):'apenas limpa')+
    jMetric('Redução por passe','<span class="sp-input"><input id="faceReduction" type="number" min="0.001" step="0.05" inputmode="decimal" value="'+esc(state.faceTiming.reductionPerPassMm??'')+'" aria-label="Redução por passe em milímetros"><span>mm</span></span>')+
-   jMetric('Passes estimados','<span class="sp-value">'+(timing?.passCount===null||timing?.passCount===undefined?'—':'~'+timing.passCount)+'</span>',timing?.perPassSeconds?'~'+strategyTime(timing.perPassSeconds)+' por passe':'');
+   jMetric('Passes estimados','<span class="sp-value">'+(timing?.passCount===null||timing?.passCount===undefined?'—':'~'+timing.passCount)+'</span>',timing?.perPassSeconds?'~'+strategyTime(timing.perPassSeconds)+'/passe':'');
  }
- metrics+=jMetric('Usinagem estimada','<span class="sp-value">'+(timing?.plannedSeconds===null||!timing?'A definir':'~'+esc(plannedDuration(timing.plannedSeconds)))+'</span>','TAP + '+OPERATOR_CONFIG.process_timing.allowance_percent+'%')+
-  jMetric('Preparação estimada','<span class="sp-value">~'+SETUP_MIN+' min</span>','ainda será medida');
- if(!host.querySelector('.sp-head'))host.innerHTML='<div class="sp-head"></div><dl class="sp-metrics"></dl><nav class="pc-quick" aria-label="Acesso rápido"></nav>';
- renderQuickAccess(host.querySelector('.pc-quick'),id,file);
+ metrics+=jMetric('Usinagem estimada','<span class="sp-value">'+(timing?.plannedSeconds===null||!timing?'A definir':'~'+esc(plannedDuration(timing.plannedSeconds)))+'</span>','TAP + '+OPERATOR_CONFIG.process_timing.allowance_percent+'%');
+ // Faixa compacta; preparação estimada fica nos detalhes da operação (Como fazer).
+ if(!host.querySelector('.sp-head'))host.innerHTML='<div class="sp-head"></div><dl class="sp-metrics"></dl>';
  const head=host.querySelector('.sp-head'),dl=host.querySelector('.sp-metrics');dl.dataset.face=face;
  jSetHTML(head,'<div class="sp-title"><span class="sp-eyebrow">'+jOrdinal(s.op.id)+' · etapa '+s.index+' de '+s.total+'</span><h2>'+esc(phases[id].title)+'</h2>'+(cfg?.intent?.objective?'<p>'+esc(cfg.intent.objective)+'</p>':'')+'</div>'+
-   '<div class="sp-action"><span class="sp-status-line"><span class="sp-status" id="stageStatus" data-status="'+(t.completed?'done':t.started?'running':'idle')+'">'+esc(jStatusText(t))+'</span>'+(jQualityStatus(id)?' <span class="sp-status qi-status" data-q="'+jQualityStatus(id).state+'">'+esc(jQualityStatus(id).label)+'</span>':'')+(t.completed?' · <button type="button" class="ds-link" id="stageReopen">Reabrir</button>':'')+'</span><button type="button" class="ds-btn" data-variant="primary" id="stageAction" data-action="'+action[0]+'">'+action[1]+'</button></div>');
+   '<div class="sp-action"><span class="sp-status-line"><span class="sp-status" id="stageStatus" data-status="'+(t.completed?'done':t.started?'running':'idle')+'">'+esc(jStatusText(t))+'</span>'+(t.completed?' · <button type="button" class="ds-link" id="stageReopen">Reabrir</button>':'')+(t.completed&&qForm(id)&&!qDone(id)?' · <button type="button" class="ds-link" id="stageInspect">Registrar inspeção dimensional</button>':'')+'</span><button type="button" class="ds-btn" data-variant="primary" id="stageAction" data-action="'+action[0]+'">'+action[1]+'</button></div>');
  jKeepFocus(dl,()=>jSetHTML(dl,metrics));
- renderQuickInsert(host);
- renderStageInspection(host);
+ host.querySelector('.sp-inspection')?.remove(); // inspeção agora na aba Inspeção dimensional
+ host.querySelector('.sp-insert')?.remove(); // vida do insert oculta no Processo (dados e lógica preservados)
  $('stageAction').onclick=()=>{
   const a=$('stageAction').dataset.action;
   if(a==='start')$('startStageExecution').click();
   else if(a==='complete')jSetComplete(id,true);
   else if(a==='pending'){selectPhase(blockedBy);journeyRender();}
-  else if(a==='inspect'||a==='release'){const n=host.querySelector(a==='release'?'#qiRelBy':'.sp-inspection [data-qi]');host.querySelector('.sp-inspection')?.scrollIntoView({behavior:'smooth',block:'start'});if(n)n.focus({preventScroll:true});}
   else jGoNextFrom('stage');
  };
  if($('stageReopen'))$('stageReopen').onclick=()=>jSetComplete(id,false);
+ if($('stageInspect'))$('stageInspect').onclick=()=>qOpenTab();
  host.querySelectorAll('[data-face-stock]').forEach(input=>input.onchange=()=>{
   const v=J.toNumber(input.value),sid=Number(input.dataset.faceStock);
   // With a received thickness, Face A drives the plan and Face B follows; otherwise the value is kept per face.
@@ -266,28 +284,6 @@ function renderStagePanel(){
   saveFaceTiming(input,sid);journeyRender();
  });
  if($('faceReduction'))$('faceReduction').onchange=e=>{saveFaceTiming(e.target);journeyRender();};
-}
-// Acesso rápido: desenho, programa, ferramentas e inspeção da etapa, sem sair da tela.
-function renderQuickAccess(nav,id,file){
- if(!nav)return;const insp=OPERATOR_CONFIG.inspection_plans?.[String(id)];
- const fresh=jSetHTML(nav,'<button type="button" data-quick="drawing">Desenho</button><button type="button" data-quick="program"'+(file?'':' disabled')+'>Programa '+esc(file||'')+'</button><button type="button" data-quick="tools">Ferramentas</button>'+(insp?'<button type="button" data-quick="inspection">Inspeção dimensional</button>':''));
- if(!fresh)return;
- nav.querySelector('[data-quick=drawing]').onclick=()=>{state.visualMode='drawing';persist();applyVisualMode();$('view3DPanel').closest('.viewer').scrollIntoView({block:'nearest',behavior:'smooth'});};
- nav.querySelector('[data-quick=program]').onclick=()=>{tab('details');$('techSection').scrollIntoView({block:'start',behavior:'smooth'});};
- nav.querySelector('[data-quick=tools]').onclick=()=>$('workToolsSection').scrollIntoView({block:'start',behavior:'smooth'});
- const q=nav.querySelector('[data-quick=inspection]');if(q)q.onclick=()=>$('stagePanel').querySelector('.sp-inspection')?.scrollIntoView({block:'center',behavior:'smooth'});
-}
-// Insert life, one click at the machine: optional, never blocks start/complete.
-function renderQuickInsert(host){
- let row=host.querySelector('.sp-insert');if(!row){row=document.createElement('div');row.className='sp-insert';host.append(row);}
- const st=typeof currentInsertStudy==='function'?currentInsertStudy():null;row.hidden=!st;if(!st){jSetHTML(row,'');return}
- const u=insertUsage(st.tool_id),pass=st.unit==='pass',last=u.cycles.at(-1),red=number(state.faceTiming.reductionPerPassMm);
- jSetHTML(row,'<span class="sp-insert-title">Vida do insert · T'+st.tool_id+'</span>'+
-  '<button type="button" class="sp-quick" data-quick-insert="add">'+(pass?'+ Registrar passe':'+ Registrar cavidade')+'</button>'+
-  '<span class="sp-insert-count">'+(pass?'Passes nesta aresta':'Cavidades nesta aresta')+': <b id="quickInsertCount">'+u.count+'</b>'+(pass&&red>0&&u.count?' · '+jMm(u.count*red):'')+'</span>'+
-  '<span class="sp-insert-more"><button type="button" class="ds-link" data-quick-insert="turn"'+(u.count?'':' disabled')+'>Virar insert</button><button type="button" class="ds-link" data-quick-insert="replace"'+(u.count?'':' disabled')+'>Trocar insert</button>'+(u.events.length?'<button type="button" class="ds-link" data-quick-insert="undo">Desfazer</button>':'')+'</span>'+
-  (last?'<span class="sp-insert-last">Última: '+esc(insertCycleLine(st,last))+' · '+insertKindLabel(last.kind).toLowerCase()+'</span>':''));
- row.querySelectorAll('[data-quick-insert]').forEach(b=>b.onclick=()=>{if(recordInsert(st,b.dataset.quickInsert)){insertStudyUI.message='';renderQuickInsert(host);renderInsertStudy();}});
 }
 function jSetComplete(id,done){
  const box=document.querySelector('[data-stage-complete="'+id+'"]');
@@ -298,20 +294,34 @@ function jSetComplete(id,done){
 function jTick(){const el=$('stageStatus'),t=jRecordTimes(state.phase);if(el&&jMode()==='operation'&&t.started&&!t.completed)el.textContent=jStatusText(t);}
 
 /* ---------- How to: short instructions + secondary details ---------- */
+// Recolher/expandir "Como fazer": preferência da tela (chave própria; não mexe no registro da peça).
+const J_UI_KEY='columbia-processo-tela-v1';
+function jUi(){try{return JSON.parse(localStorage.getItem(J_UI_KEY)||'{}')||{}}catch{return {}}}
+function jHowCollapsed(){return jUi().howCollapsed===true}
+function jSetHowCollapsed(v){const u=jUi();u.howCollapsed=!!v;try{localStorage.setItem(J_UI_KEY,JSON.stringify(u))}catch{}renderStageHow();window.dispatchEvent(new Event('resize'));const t=$('stageHow')?.querySelector('[data-how-toggle]');if(t)t.focus({preventScroll:true})}
+// Contexto levado ao Simulador CNC: OS, peça, máquina, operação, etapa, programa e ferramenta da etapa selecionada.
+function jSimContext(file){
+ const id=state.phase,s=jStageIndex(id),prog=DATA.programs.find(p=>p.file===file);
+ let machine=OPERATOR_CONFIG.machine_id;try{if(typeof tooling!=='undefined')machine=tooling.profile(tooling.jobMachineId).name}catch{}
+ return {os:OPERATOR_CONFIG.part.order_display,part:OPERATOR_CONFIG.part.name,machine,operation:jOrdinal(s.op.id),stage:phases[id]?.title||'',phase:id,program:file,tools:(prog?.tools||[]).map(t=>'T'+t),setup:stageConfig()?.setup||null};
+}
 function jDetailRow(label,value){return value?'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>':'';}
 function renderStageHow(){
  const host=$('stageHow');if(!host)return;
- if(jMode()!=='operation'){host.hidden=true;host.innerHTML='';return}
+ // jSetHTML também ao esvaziar: o cache da última marcação precisa acompanhar (antes o painel voltava vazio do Recebimento).
+ if(jMode()!=='operation'){host.hidden=true;jSetHTML(host,'');return}
  host.hidden=false;
+ const collapsed=jHowCollapsed();host.closest('.main')?.classList.toggle('how-collapsed',collapsed);host.dataset.collapsed=String(collapsed);
  const cfg=stageConfig(),fx=OPERATOR_CONFIG.fixture,refs=engineeringReferences(),file=displayedProgramFile(),prog=DATA.programs.find(p=>p.file===file),meta=cncData?.[file]?.meta;
  if(window.CNCSim&&CNCSim.syncProcessPhase)CNCSim.syncProcessPhase(file);
  const onSupports=(cfg?.setup||'').includes('calcos')||state.operation===1;
  const proposal=OPERATOR_CONFIG.inprocess_proposals?.[file];
  const wasOpen=!!host.querySelector('details[open]');
  const position=cfg?.orientation?.label||(cfg?.orientation?.rotation_x_degrees===180?'Invertida — '+fx.orientation_sequence.first_face:state.operation===0?'Tombada — '+fx.orientation_sequence.after_tumble:'Sobre calços — '+fx.orientation_sequence.after_tumble);
- const fresh=jSetHTML(host,'<h3>Como fazer</h3><ol class="how-list">'+stepsNow().map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
-  (file?'<div class="process-cnc-actions"><button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Parada programada</button></div>':'')+
-  (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-Process · cavidade piloto</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+': gerar, simular e exportar o programa de teste, medir e repassar.</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Abrir In-Process</button></section>':'')+
+ if(collapsed){const fresh=jSetHTML(host,'<button type="button" class="how-toggle how-expand" data-how-toggle aria-expanded="false" aria-label="Mostrar Como fazer"><span>Como fazer</span></button>');if(fresh)host.querySelector('[data-how-toggle]').onclick=()=>jSetHowCollapsed(false);return}
+ const fresh=jSetHTML(host,'<div class="how-head"><h3>Como fazer</h3><button type="button" class="how-toggle" data-how-toggle aria-expanded="true">Recolher</button></div><ol class="how-list">'+stepsNow().map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
+  (file?'<div class="process-cnc-actions">'+(isFacingStage(state.phase)?'<button type="button" data-process-cnc="facing" data-program="'+esc(file)+'">Faceamento multipasse</button>':'')+'<button type="button" data-process-cnc="resume" data-program="'+esc(file)+'">Recortar / retomar</button><button type="button" data-process-cnc="stops" data-program="'+esc(file)+'">Parada programada</button></div>':'')+
+  (OPERATOR_CONFIG.calibration_plans?.[file]?'<section class="process-inprocess"><h4>In-Process · cavidade piloto</h4><p>'+esc(OPERATOR_CONFIG.calibration_plans[file].title)+': piloto, parada M0 para inspeção e demais cavidades num só programa.</p><button type="button" data-process-cnc="calib" data-program="'+esc(file)+'">Abrir In-Process</button></section>':'')+
   '<details class="op-details"><summary>Ver detalhes da operação</summary><dl class="op-details-list">'+
    jDetailRow('Posição da peça',esc(position))+
    jDetailRow('Montagem',esc(onSupports?fx.supports:'Sobre a mesa'))+
@@ -320,10 +330,12 @@ function renderStageHow(){
    (jZeroStage()?jDetailRow('Referência','X0 '+esc(refs.x||'—')+' · Y0 '+esc(refs.y||'—')+' · Z0 '+esc(refs.z||'—')+(meta?.wcs?.length?' · '+esc(meta.wcs.join(' / ')):'')):'')+
    jDetailRow('Estratégias no programa',esc((prog?.operations||[]).map(o=>o.replace(/^_+/,'')).join(' · ')))+
    jDetailRow('Tempo no cabeçalho do TAP',prog?esc(strategyTime(prog.seconds))+' <small>sem margem</small>':'')+
+   jDetailRow('Preparação estimada','~'+SETUP_MIN+' min <small>ainda será medida</small>')+
    (proposal?jDetailRow('Proposta in-process','<b>Proposta</b> · '+esc(proposal.title)+'<br><small>Para avaliação; o TAP não foi alterado.</small>'):'')+
   '</dl><div class="op-details-actions"><button type="button" class="ds-btn" data-variant="secondary" data-how-drawing>Abrir desenho</button><button type="button" class="ds-btn" data-variant="secondary" data-how-details>Detalhes do programa</button></div></details>');
  if(!fresh)return;
- host.querySelectorAll('[data-process-cnc]').forEach(b=>b.onclick=()=>window.CNCSim?.openInProcess(b.dataset.program,b.dataset.processCnc));
+ host.querySelector('[data-how-toggle]').onclick=()=>jSetHowCollapsed(true);
+ host.querySelectorAll('[data-process-cnc]').forEach(b=>b.onclick=()=>{if(!window.CNCSim)return;CNCSim.setContext?.(jSimContext(b.dataset.program));if(b.dataset.processCnc==='facing')CNCSim.openFacing(b.dataset.program);else CNCSim.openInProcess(b.dataset.program,b.dataset.processCnc)});
  if(wasOpen)host.querySelector('details').open=true;
  host.querySelector('[data-how-drawing]').onclick=()=>{state.visualMode='drawing';persist();applyVisualMode();$('view3DPanel').closest('.viewer').scrollIntoView({block:'nearest'});};
  host.querySelector('[data-how-details]').onclick=()=>{tab('details');document.querySelector('.sidebar').scrollIntoView({block:'nearest'});};
@@ -392,7 +404,7 @@ function renderPassport(){
 let journeyRendering=false;
 function journeyRender(){
  if(journeyRendering)return;journeyRendering=true;
- try{jStampTimes();decorateJourneyMap();decorateStageCards();renderOsBar();renderJourneyView();renderStagePanel();renderStageHow();renderPassport();if(typeof renderInsertStudy==='function'&&!$('insertPanel')?.hidden)renderInsertStudy();journey3D();}
+ try{jStampTimes();decorateJourneyMap();decorateStageCards();renderOsBar();renderJourneyView();renderStagePanel();renderStageHow();renderPassport();renderInspectionTab();journey3D();}
  finally{journeyRendering=false;}
 }
 const journeyOriginalRenderOperational=renderOperational;

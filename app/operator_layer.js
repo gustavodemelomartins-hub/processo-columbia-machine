@@ -184,10 +184,11 @@ tab=function(name){
  if(name==='setup')name='tools';
  if(name==='inspection'){$('operationChecks').open=true;name='tools'}
  if(name==='files'){$('technicalDetails').open=true;$('filesPanel').hidden=false;return}
- if(!['tools','insert','details','history'].includes(name))name='tools';
- for(const n of ['tools','insert','details','history'])$(n+'Panel').hidden=name!==n;
+ // Vida do insert fica oculta no Processo (dados e lógica preservados em insert_ui.js).
+ if(!['tools','details','quality','history'].includes(name))name='tools';
+ for(const n of ['tools','insert','details','quality','history'])$(n+'Panel').hidden=name!==n;
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
- if(name==='insert'&&typeof renderInsertStudy==='function')renderInsertStudy();
+ if(name==='quality'&&typeof renderInspectionTab==='function')renderInspectionTab();
  $('inspectionPanel').hidden=state.operation===PENDING_OPERATION;$('operationChecks').hidden=state.operation===PENDING_OPERATION;
  $('pendingPanel').hidden=true;$('setupPanel').hidden=false;$('filesPanel').hidden=false;
 };

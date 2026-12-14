@@ -2231,6 +2231,35 @@
           "why": "T5 (Ø12) só aparece em ciclo de furação G81 no O006 e no O007, sem contorno com G41: não há raio para calibrar"
         }
       ]
+    },
+    "O0019.TAP": {
+      "phase": 22,
+      "tool_id": 6,
+      "title": "Acabamento dos raios com a fresa Ø10 · lado L2",
+      "tool_text": "T6 · 6-TOPO D10MM LONGA · Ø10, raio de ponta 0 no cabeçalho do CAM",
+      "compensation": "G41 (estratégias RAIO 0,2 / 0,1 / 0,0 L2_G41 do programa)",
+      "passes": "RAIO 0,2 / 0,1 / 0,0 L2 com G41 (comentários do programa)",
+      "items": [],
+      "source": "pedido do Gustavo em 14/12/2026: acabamento dos cantos com a T6 conforme o setup de cada operação; identificado pelas estratégias RAIO L2_G41 do O0019",
+      "note": "Os contornos cadastrados das cavidades são os do lado L1 (desenho); os trechos do lado L2 não caem dentro deles, então o In-Process informa a incompatibilidade e não gera programa até haver o contorno do lado L2."
+    }
+  },
+  "process_inspections": {
+    "2": {
+      "kind": "thickness",
+      "title": "Espessura antes do tratamento térmico",
+      "program": "O001.TAP",
+      "after": "faceamento da segunda face (Face B)",
+      "nominal_from": "receiving.target (objetivo cadastrado da peça)",
+      "source": "pedido do Gustavo em 14/12/2026: registrar a espessura real deixada antes do T.T."
+    },
+    "8": {
+      "kind": "plan",
+      "plan": "8",
+      "title": "Forma das cavidades · O005",
+      "program": "O005.TAP",
+      "cavities": 12,
+      "source": "pedido do Gustavo em 14/12/2026: registro dimensional da forma só no O005; cotas e tolerâncias de inspection_plans"
     }
   }
 }

@@ -453,3 +453,13 @@ body.process-cnc-open .main>.side-col{display:none}
 .cnc-sim .calib-checks li small{color:var(--ink-muted);font-size:12px}
 .cnc-sim .calib-actions{flex-direction:column;align-items:stretch}.cnc-sim .calib-exclude{display:flex;gap:6px;align-items:center;font-size:13px}
 .cnc-sim .calib-head .calib-ctx{font-size:12px;color:var(--ink-muted);margin:0}
+/* In-Process (programa único) e faceamento multipasse — 14/12/2026 */
+.cnc-sim .calib-num{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.cnc-sim .calib-num select{min-height:32px}
+.cnc-sim .calib-flow{margin-top:8px}.cnc-sim .calib-m0{display:inline-block;padding:1px 6px;border-radius:4px;background:#ffd21f;color:#2b2200;font-weight:600;font-size:12px}
+.cnc-sim .calib-alt{margin-top:8px}.cnc-sim .calib-alt summary{cursor:pointer;font-size:13px;color:#0a3250}
+.cnc-sim .fc-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}.cnc-sim .fc-steps input{width:80px;min-height:30px}
+.cnc-sim .fc-steps [data-fc-step]{min-width:56px;padding:0 10px;justify-content:center}
+.cnc-sim .fc-label{margin:8px 0 0}
+.cnc-sim .fc-list{margin:4px 0;padding-left:20px;font-size:13px;font-variant-numeric:tabular-nums}.cnc-sim .fc-list li{margin:2px 0}
+.cnc-sim .fc-stop{margin-left:8px;padding:0 6px;border-radius:4px;background:#ffd21f;color:#2b2200;font-size:11px;font-weight:600}

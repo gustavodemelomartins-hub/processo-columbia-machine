@@ -56,6 +56,13 @@ self.onmessage=async e=>{
    const g=CNCCalibration.generate(self._text,Object.assign({},m.opt,{sep}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
    self.postMessage({type:'calib',result:g});
   }
+  // Faceamento multipasse: o corpo do original repetido nas profundidades pedidas, conferido passe a passe.
+  if(m.type==='facing'){
+   const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
+   const g=CNCFacing.generate(self._text,m.cfg,Object.assign({},m.opt,{sep}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
+   self.postMessage({type:'facing',result:g});
+  }
+  if(m.type==='facing-analyze'){const a=CNCFacing.analyze(self._text);self.postMessage({type:'facing-analyze',result:a,sourceEpoch:m.sourceEpoch})}
   // Paradas planejadas (demonstração): comentário + M0 depois das cavidades escolhidas; nenhum movimento criado.
   if(m.type==='plan'){
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
@@ -88,8 +95,8 @@ function ensureWorker(){if(worker!==undefined)return;try{worker=new Worker(URL.c
 let pageWorker=null;
 let programEpoch=0,generationEpoch=0;
 function post(msg){
- if(['run','infer','resume','plan','toolstop','calib'].includes(msg.type))msg.sourceEpoch=programEpoch;
- if(['resume','plan','toolstop','calib'].includes(msg.type))msg.requestEpoch=generationEpoch;
+ if(['run','infer','resume','plan','toolstop','calib','facing','facing-analyze'].includes(msg.type))msg.sourceEpoch=programEpoch;
+ if(['resume','plan','toolstop','calib','facing'].includes(msg.type))msg.requestEpoch=generationEpoch;
  if(msg.type==='resume'&&cur&&!cur.parent&&cur.os?.name==='O007.TAP'){msg.inprocess=true;msg.contours=DATA.contours}
  ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
@@ -143,6 +150,8 @@ function onWorker(e){
  else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
  else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
  else if(m.type==='calib'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onCalibResult(m.result)}
+ else if(m.type==='facing'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onFacingResult(m.result)}
+ else if(m.type==='facing-analyze'){if(m.sourceEpoch!==programEpoch)return;onFacingAnalyze(m.result)}
  else if(m.type==='toolstop'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onToolStopResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
@@ -196,12 +205,13 @@ function ready(){
  frame();setTime(0);renderTabs();renderSettings();resize();
  $('programName').textContent=cur.name;
  $('osLabel').textContent=loc?loc.label+(cur.parent?' · derivado de '+cur.parent.name:''):cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
+ simCtxApply();
  $('programTitle').textContent=(cur.sha?'SHA-256 '+cur.sha.slice(0,12)+' · ':'')+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
  $('setupTag').hidden=!cur.setup&&!loc;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
  else if(loc)$('setupTag').innerHTML='<b>'+esc(loc.setupTitle)+'</b><span>'+esc(loc.fix)+(loc.pending?' · '+loc.pending+' item(ns) a conferir pela engenharia':' · conferido')+(loc.back?' · <a href="'+esc(loc.back)+'">voltar ao processo</a>':'')+'</span>';
  $('programDetails').textContent=$('programTitle').textContent;
  cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
- selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='calib'?'calib':cur.kind==='plan'?'sim':['stops','calib','resume'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
+ selectTab(cur.resume?(cur.resume.exportable?'sim':'resume'):cur.kind==='calib'?'calib':cur.kind==='facing'?'facing':cur.kind==='plan'?'sim':['stops','calib','resume','facing'].includes(activeTab)?activeTab:'sim');updateExportAction();if(requestedProcessTab){selectTab(requestedProcessTab,true);requestedProcessTab=null}
 }
 
 // ---------- reprodução ----------
@@ -341,7 +351,7 @@ let activeTab='sim';
 function selectTab(name,open=name!=='sim'){
  const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
  $('side').hidden=!open;$('main').classList.toggle('no-panel',!open);
- $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'In-Process · cavidade piloto',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
+ $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'In-Process · cavidade piloto',facing:'Faceamento multipasse',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
  SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.simTab===name&&open)});SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
  if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
  if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção

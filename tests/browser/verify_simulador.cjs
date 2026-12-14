@@ -60,7 +60,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.waitForTimeout(300);const journey=await p.evaluate(()=>({phase:columbiaDemo.state.phase,operation:columbiaDemo.state.operation,stored:localStorage.getItem('columbia-os10713-demo-v2')}));
  assert.equal(journey.phase,target);
  // 9. "Simular programa" na etapa abre o TAP dela no simulador, na mesma aba.
- assert.equal(await p.locator('#simulateProgram').isEnabled(),true);assert.match(await p.locator('#simulateProgram').textContent(),/O002/);
+ assert.equal(await p.locator('#simulateProgram').isEnabled(),true);assert.equal(await p.locator('#simulateProgram').textContent(),'Simular e ajustar usinagem');assert.match(await p.locator('#simulateProgram').getAttribute('title'),/O002/);
  const pages=b.contexts()[0].pages().length;
  await p.click('#simulateProgram');await p.waitForFunction(()=>CNCSim.state.program==='O002.TAP'&&CNCSim.state.geom,null,{timeout:60000});
  assert.equal(b.contexts()[0].pages().length,pages,'sem nova aba');assert.equal(await p.locator('#cncSim').isVisible(),true);

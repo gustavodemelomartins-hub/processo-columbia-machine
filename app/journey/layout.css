@@ -93,3 +93,47 @@ body.industrial .qi-summary span span{color:var(--ink-subtle)}
 body.industrial .pc-shell .viewer-top #animateCut,body.industrial .pc-shell .viewer-top #simulateProgram{min-height:34px;padding:4px 12px;font-size:13px;border-width:1px}
 body.industrial .pc-rail #operations .operation-item[data-selected=true]>button>span:not(.journey-meta):not(.visually-hidden){color:#dce9f5}
 @media(max-width:1280px){body.industrial .pc-shell .main{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Rodada 14/12/2026: faixa compacta, Como fazer recolhível, inspeção na aba, empenamento ---------- */
+/* Faixa horizontal de dados da etapa (~64 px no desktop): sem caixa cinza nem divisórias. */
+body.industrial .pc-shell .sp-metrics{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-2) var(--space-5);margin-top:var(--space-2);padding:var(--space-2) 0 0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+body.industrial .pc-shell .sp-metric,body.industrial .pc-shell .sp-metric:first-child{padding:0;border:0;min-width:0}
+body.industrial .pc-shell .sp-metric dt{margin:0 0 2px;font-size:12px;line-height:16px;color:var(--ink-muted)}
+body.industrial .pc-shell .sp-metric dd{font-size:15px;line-height:20px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+body.industrial .pc-shell .sp-metric dd small{display:inline;font-size:12px;line-height:16px}
+body.industrial .pc-shell .sp-metric dd br{display:none}
+body.industrial .pc-shell .sp-metrics .sp-input input,body.industrial .pc-shell .sp-metrics #faceReduction{width:72px;min-height:44px;height:44px;font-size:16px}
+body.industrial .pc-shell .sp-metrics .sp-input span{font-size:13px}
+body.industrial .pc-shell .stage-panel{padding-bottom:var(--space-3)}
+/* Como fazer: recolher dá a largura ao 3D. */
+body.industrial .pc-shell .main.how-collapsed{grid-template-columns:minmax(0,1fr) 44px}
+body.industrial .stage-how .how-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+body.industrial .stage-how .how-head h3{margin:0}
+body.industrial .pc-shell .stage-how .how-toggle{min-height:28px;padding:2px 8px;border:0;background:transparent;color:var(--columbia-blue-strong,var(--columbia-blue));font-size:13px;cursor:pointer}
+body.industrial .pc-shell .stage-how[data-collapsed=true]{padding:0;background:#fff;height:100%;min-height:160px}
+body.industrial .pc-shell .stage-how .how-expand{width:44px;height:100%;min-height:160px;padding:12px 0;display:flex;align-items:flex-start;justify-content:center}
+body.industrial .pc-shell .stage-how .how-expand span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:600}
+body.industrial .pc-shell .stage-how .how-toggle:focus-visible{outline:2px solid var(--columbia-blue);outline-offset:2px}
+@media(max-width:1280px){body.industrial .pc-shell .main.how-collapsed{grid-template-columns:minmax(0,1fr)}body.industrial .pc-shell .stage-how[data-collapsed=true],body.industrial .pc-shell .stage-how .how-expand{min-height:0;height:auto;width:100%}body.industrial .pc-shell .stage-how .how-expand{padding:10px 14px;justify-content:flex-start}body.industrial .pc-shell .stage-how .how-expand span{writing-mode:horizontal-tb;transform:none}}
+/* Aba Inspeção dimensional */
+.qi-panel{padding:var(--space-4)}
+.qi-panel .qi-head h3{margin:0;font:600 16px/22px var(--font-sans)}
+.qi-panel .qi-head p,.qi-panel .qi-note,.qi-panel .qi-last{margin:2px 0 var(--space-3);font-size:13px;color:var(--ink-muted)}
+.qi-panel .qi-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-3) var(--space-4)}
+.qi-panel .qi-fixed{display:flex;gap:var(--space-4);margin:0}
+.qi-panel .qi-fixed dt{font-size:12px;color:var(--ink-muted)}.qi-panel .qi-fixed dd{margin:0;font:600 16px/24px var(--font-sans);font-variant-numeric:tabular-nums}
+.qi-panel label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-muted)}
+.qi-panel label small{color:var(--ink-subtle)}
+.qi-panel input,.qi-panel select{min-height:36px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;font:500 15px var(--font-sans);color:var(--ink);background:#fff}
+.qi-panel .qi-item input{width:120px}.qi-panel .qi-note-field input{width:220px}
+.qi-panel .qi-res{min-height:16px;font-size:12px}.qi-panel .qi-res[data-r=conforme]{color:var(--status-ok,#1f7a3d)}.qi-panel .qi-res[data-r=nao_conforme]{color:var(--status-bad,#b3261e)}
+.qi-panel .qi-msg{color:var(--status-bad,#b3261e);font-size:13px}
+.qi-panel .qi-hist{margin-top:var(--space-3)}.qi-panel .qi-hist summary{cursor:pointer;font-weight:600;font-size:14px}
+.qi-panel .qi-empty{margin:0;color:var(--ink-muted)}
+/* Recebimento: preparação e empenamento */
+.rx-prep{margin:0 0 var(--space-3);padding:8px 12px;border-left:3px solid var(--columbia-blue);background:var(--columbia-blue-tint,#eaf3fb);font-size:14px}
+.rx-warp{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px;margin-top:var(--space-3)}
+.rx-warp-msg{margin:0;font-size:14px;color:var(--ink-muted)}.rx-warp-msg:empty{display:none}
+.rx-warp-msg[data-status=acima]{color:#8a4b00;font-weight:600}.rx-warp-msg[data-status=igual]{color:#8a6d00}
+.rx-note-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-muted)}.rx-note-field input{min-width:0;width:100%;box-sizing:border-box;min-height:36px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;font:15px var(--font-sans)}
+.rx-warp-hist,.rx-hint{margin:0;font-size:12px;color:var(--ink-subtle)}.rx-warp-hist:empty{display:none}

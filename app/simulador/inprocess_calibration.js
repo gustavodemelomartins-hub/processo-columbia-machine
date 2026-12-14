@@ -21,7 +21,7 @@ const R=node?require('./cavity_resume.js'):root.CNCResume;
 const F=node?require('./physical_cavities.js'):root.CNCPhysical;
 const CUT=k=>k===1||k===2||k===4;
 const same=(a,b)=>a===b||(Number.isNaN(a)&&Number.isNaN(b))||(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-9);
-const PURPOSE={piloto:'CAVIDADE PILOTO',repasse:'REPASSE DA CAVIDADE PILOTO',demais:'DEMAIS CAVIDADES'};
+const PURPOSE={completo:'PILOTO COM PARADA M00 PARA INSPECAO E DEMAIS CAVIDADES',piloto:'CAVIDADE PILOTO',repasse:'REPASSE DA CAVIDADE PILOTO',demais:'DEMAIS CAVIDADES'};
 const ascii=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 .,_/+-]/g,' ').replace(/\s+/g,' ').trim();
 const hasM6=code=>/M0*6(?![\d.])/.test(code);
 
@@ -120,6 +120,7 @@ function analyze(text,opt={}){
 
 function fileName(program,purpose,ids,attempt){
  const base=String(program||'PROGRAMA').replace(/\.[^.]+$/,'');
+ if(purpose==='completo')return base+'_INPROCESS_PILOTO_C'+ids[0]+'_M00.TAP';
  return base+'_CALIB_'+(purpose==='demais'?'DEMAIS':purpose==='repasse'?'REPASSE':'PILOTO')+'_C'+R.rangeLabel(ids).join('_')+(purpose==='repasse'&&attempt>1?'_T'+attempt:'')+'.TAP';
 }
 
@@ -132,20 +133,27 @@ function generate(text,opt={}){
  if(!ids.length)return fail('Selecione ao menos uma cavidade.');
  if(purpose!=='demais'&&ids.length!==1)return fail('O programa da cavidade piloto usa uma única cavidade.');
  const {base,baseDet,baseStrat}=a._;
- const sel=a.cavities.filter(c=>ids.includes(c.id));
- const regionIds=sel.flatMap(c=>c.regions).sort((x,y)=>x-y);
+ const complete=purpose==='completo';
+ // Completo: todos os trechos da piloto (ordem original) → parada M00 → trechos das demais cavidades (ordem original).
+ const pilot=a.cavities.find(c=>c.id===ids[0]);
+ const sel=complete?[pilot,...a.cavities.filter(c=>c.id!==pilot.id)]:a.cavities.filter(c=>ids.includes(c.id));
+ const pilotRegions=pilot.regions.slice().sort((x,y)=>x-y);
+ const regionIds=complete?[...pilotRegions,...a.cavities.filter(c=>c.id!==pilot.id).flatMap(c=>c.regions).sort((x,y)=>x-y)]:sel.flatMap(c=>c.regions).sort((x,y)=>x-y);
  const total=a.cavities.length,attempt=Number.isInteger(opt.attempt)&&opt.attempt>0?opt.attempt:1;
  const ctx=opt.context||{};
  const banner=['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE - NAO E O PROGRAMA ORIGINAL)','(FINALIDADE '+PURPOSE[purpose]+(purpose==='repasse'?' - TENTATIVA '+attempt:'')+')',
   '(ORIGEM '+ascii(opt.program)+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')'];
  if(ctx.os||ctx.part)banner.push('(OS '+ascii(ctx.os)+' PECA '+ascii(ctx.part)+')');
  if(ctx.machine)banner.push('(MAQUINA '+ascii(ctx.machine)+')');
- banner.push('(FERRAMENTA T'+a.toolId+' - CAVIDADES '+R.rangeLabel(ids).join(' ')+' DE '+total+')');
+ if(complete){const rest=a.cavities.filter(c=>c.id!==pilot.id).map(c=>c.id);
+  banner.push('(FERRAMENTA T'+a.toolId+' - PILOTO CAVIDADE '+pilot.id+' DE '+total+')','(PARADA M00 PARA INSPECAO DEPOIS DA PILOTO - CYCLE START CONTINUA)','(DEPOIS DA PARADA - CAVIDADES '+R.rangeLabel(rest).join(' ')+')');}
+ else banner.push('(FERRAMENTA T'+a.toolId+' - CAVIDADES '+R.rangeLabel(ids).join(' ')+' DE '+total+')');
  a.finishing.forEach((s,i)=>banner.push('(PASSE '+(i+1)+' DE '+a.finishing.length+' '+ascii(s.name)+')'));
  banner.push('(SIMULACAO NAO CERTIFICA AUSENCIA DE COLISAO)','(EXECUTAR BLOCO A BLOCO COM RAPIDO REDUZIDO - VALIDAR NA MAQUINA)');
  const name=fileName(opt.program,purpose,ids,attempt);
- const g=R.generate(base,baseDet,regionIds,{name:opt.program,sha:opt.sha,sep:opt.sep||'\r\n',banner,fileName:name});
- const out=Object.assign({},g,{purpose,test:true,attempt,physIds:ids,regionIds,ids,fileName:name,total,finishing:a.finishing,excluded:a.excluded,checks:[]});
+ const stopBlocks=['(PARADA PARA INSPECAO DA CAVIDADE PILOTO '+pilot.id+' - T'+a.toolId+')','M9','M5','M00('+ascii('Inspecionar a cavidade piloto '+pilot.id+' - Cycle Start continua')+')'];
+ const g=R.generate(base,baseDet,regionIds,Object.assign({name:opt.program,sha:opt.sha,sep:opt.sep||'\r\n',banner,fileName:name},complete?{keepOrder:true,stopAfter:pilotRegions[pilotRegions.length-1],stopBlocks}:{}));
+ const out=Object.assign({},g,{purpose,test:true,attempt,physIds:complete?sel.map(c=>c.id):ids,pilot:pilot.id,remaining:complete?total-1:null,regionIds,ids,fileName:name,total,finishing:a.finishing,excluded:a.excluded,checks:[]});
  if(!g.candidate)return out;
  // Segunda conferência, independente da retomada: pontos de corte do gerado × pontos esperados do original.
  const gen=C.interpret(g.text);
@@ -176,6 +184,24 @@ function generate(text,opt={}){
  check('moves','Aproximações e retrações',!trans.length&&!(g.issues||[]).some(i=>/Entrada da cavidade/.test(i.msg)),trans.length?trans[0].msg:(g.transitions||[]).length+' transição(ões) só com blocos e alturas do próprio programa');
  const modalBad=v.problems.filter(p=>/modal|não produz/.test(p.msg));
  check('modal','Estados modais',v.ok&&!modalBad.length,modalBad.length?modalBad[0].msg:'reinterpretado: estado modal de cada linha copiada igual ao original');
+ if(complete){
+  // Parada: uma só M00, depois do último corte da piloto e antes do primeiro corte das demais; spindle e refrigeração
+  // desligados na parada e religados (S, M3/M4, refrigeração) antes do 1º corte seguinte, iguais ao original.
+  const L=gen.lines.map(R.codeOf);const m0=[];L.forEach((c,i)=>{if(/M0*0(?![\d.])/.test(c))m0.push(i)});
+  const origM0=a._.baseLines.map(R.codeOf).filter(c=>/M0*0(?![\d.])/.test(c)).length;
+  const added=m0.filter(i=>genMap[i]===undefined||genMap[i]<0);
+  const nP=pilot.perStrategy.reduce((t,p)=>t+p.cutPoints,0);
+  const at=added[0],st=at!==undefined?modal(gen,at):null;
+  const lastPilot=act[nP-1],firstRest=act[nP];
+  const before=at!==undefined&&lastPilot!==undefined&&gen.points.block[lastPilot]<at;
+  const after=at!==undefined&&firstRest!==undefined&&gen.points.block[firstRest]>at;
+  let home=false;for(let i=at-1;i>=0&&i>(at-6);i--)if(/G0*53/.test(L[i])&&/Z/.test(L[i])&&!/[XY]/.test(L[i])){home=true;break}
+  const fr=firstRest!==undefined?mk(gen,firstRest):{},or=exp[nP]!==undefined?mk(base,exp[nP]):{};
+  const restOk=fr.spindle===or.spindle&&same(fr.S,or.S)&&fr.coolant===or.coolant;
+  const ok=added.length===1&&m0.length===origM0+1&&before&&after&&home&&st&&st.spindle===5&&st.coolant===9&&restOk;
+  check('stop','Parada M00 para inspeção da piloto',ok,ok?'uma M00 depois dos '+nP+' pontos da cavidade '+pilot.id+', com Z de máquina do próprio programa, M9 e M5; S'+Math.round(or.S)+' M'+or.spindle+(or.coolant===8?' e M8':'')+' religados antes das demais':
+   added.length!==1?'M00 inserida '+added.length+' vez(es)':!home?'sem retorno em Z de máquina antes da M00':!(st&&st.spindle===5&&st.coolant===9)?'spindle ou refrigeração ligados na M00':!(before&&after)?'M00 fora da passagem entre a piloto e as demais':'spindle, rotação ou refrigeração não restabelecidos depois da M00');
+ }
  const tail=g.text.split(/\r?\n/).slice(-6).map(R.codeOf).join(' ');
  check('end','Encerramento do programa',/M0*30(?![\d.])|M0*2(?![\d.])/.test(tail)&&g.exit!==null,(g.exit==='original'?'encerramento original copiado':'saída pelo G53 do próprio programa + encerramento original'));
  const allOk=out.checks.every(c=>c.ok);

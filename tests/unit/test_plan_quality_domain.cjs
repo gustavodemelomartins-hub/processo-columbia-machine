@@ -95,7 +95,8 @@ assert.equal(p10.items.find(i=>i.id==='raio-canto').nominal_mm,null,'raio de can
 
 // 5. Calibração da cavidade piloto: 9 passos na ordem.
 const cp=JSON.parse(fs.readFileSync(path.join(root,'data/process.json'),'utf8')).calibration_plans;
-assert.deepEqual(Object.keys(cp).sort(),['O005.TAP','O007.TAP'],'calibração só no acabamento Ø25 e nos raios');
+assert.deepEqual(Object.keys(cp).sort(),['O0019.TAP','O005.TAP','O007.TAP'],'calibração só no acabamento Ø25 e nos raios (T6)');
+assert.ok(!cp['O003.TAP'],'nunca no desbaste O003');assert.equal(cp['O0019.TAP'].tool_id,6);
 assert.equal(cp['O005.TAP'].tool_id,8);assert.equal(cp['O007.TAP'].tool_id,6);
 const plan={items:cp['O005.TAP'].items};
 const steps=[{},{pilot:3},{pilot:3,pilotSimulated:true},{pilot:3,pilotSimulated:true,stopReached:true}];

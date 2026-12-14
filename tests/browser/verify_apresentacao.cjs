@@ -64,42 +64,46 @@ const TAP_M1=['%','O9999','(PARADAS DEMO)','G90G54G17G40G80','T1M6','S1000M3','G
  await p.click('#sim-resumeSim');await p.waitForFunction(()=>CNCSim.state.kind==='resume'&&CNCSim.state.geom,null,{timeout:90000});
  s=await state();assert.equal(s.program,'O003_RETOMADA_C6_9_12.TAP');assert.equal(s.cavTotal,12,'as 12 cavidades desenhadas');assert.deepEqual(s.execIds,[6,9,12],'só as escolhidas executadas');
  assert.equal(s.setup.kind,'calcos','setup do original preservado');
- // 7. Calibração da cavidade piloto: só O005 (T8 Ø25) e O007 (T6), nunca O003.
- await open('O003.TAP');assert.equal((await state()).calibTab,false,'O003 sem calibração');
+ // 7. In-Process: só O005 (T8 Ø25) e O007 (T6), nunca O003. Programa único: piloto → M0 → demais.
+ await open('O003.TAP');assert.equal((await state()).calibTab,false,'O003 sem In-Process');
  await open('O005.TAP');s=await state();assert.equal(s.calibTab,true);assert.equal(s.cavTotal,12,'O005: 12 cavidades físicas (3 passes)');
- await p.click('#cncSim .sim-tabs button[data-sim-tab=calib]');await p.click('#sim-calibPanel [data-pilot="3"]');
- const calibPanel=()=>p.locator('#sim-calibPanel').textContent();
- await p.click('#sim-calibGenPilot');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_CALIB_PILOTO_C3.TAP'&&CNCSim.state.geom,null,{timeout:120000});
- s=await state();assert.deepEqual(s.execIds,[3],'só a cavidade piloto executada');assert.equal(s.cavTotal,12);
- assert.match(await calibPanel(),/Programa de teste conferido[\s\S]*Todos os passes e estratégias[\s\S]*G41\/G42\/G40[\s\S]*G43 e corretor H[\s\S]*Encerramento/);
- assert.equal(await p.locator('#sim-calibPanel .calib-checks li[data-ok="true"]').count(),8);assert.equal(await p.locator('#sim-exportTap').isDisabled(),false,'programa de teste conferido pode ser exportado');
- const dl=p.waitForEvent('download');await p.click('#sim-exportTap');const file=await dl;assert.equal(file.suggestedFilename(),'O005_CALIB_PILOTO_C3.TAP');
- const exported=fs.readFileSync(await file.path(),'latin1');assert.match(exported,/CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE[\s\S]*PASSE 3 DE 3 ACABAMENTO 0,0_G41[\s\S]*M30/);
- await p.fill('[data-m="cav-b-105"]','105.55');await p.fill('[data-m="cav-b-243"]','243.35');await p.fill('#sim-cCompBefore','12.5');await p.fill('#sim-cBy','Operador (demo)');await p.click('#sim-cMeasure');
- assert.match(await calibPanel(),/Não conforme[\s\S]*Sugestão de correção do desgaste D8/);
- await p.click('#sim-calibRepass');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_CALIB_REPASSE_C3_T2.TAP'&&CNCSim.state.geom,null,{timeout:120000});
  await p.click('#cncSim .sim-tabs button[data-sim-tab=calib]');
- await p.fill('[data-m="cav-b-105"]','105.7');await p.fill('[data-m="cav-b-243"]','243.42');await p.fill('#sim-cCompAfter','12.45');await p.fill('#sim-cBy','Operador (demo)');await p.click('#sim-cMeasure');
- assert.match(await calibPanel(),/medição da cavidade 3: Conforme/);assert.equal(await p.locator('#sim-calibPanel .calib-hist tbody tr').count(),2,'histórico preservado');
- await p.click('#sim-cValidate');assert.match(await calibPanel(),/responsável/i,'validação exige responsável');
- await p.fill('#sim-cValBy','Qualidade (demo)');await p.click('#sim-cValidate');assert.match(await calibPanel(),/Calibração validada/);
- await p.click('#sim-calibGenRest');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_CALIB_DEMAIS_C1-2_4-12.TAP'&&CNCSim.state.geom,null,{timeout:120000});
+ const calibPanel=()=>p.locator('#sim-calibPanel').textContent();
+ // Sem registro dimensional no simulador (vai para o Processo).
+ for(const sel of ['[data-m]','#sim-cMeasure','#sim-cCompBefore','#sim-cInstr','#sim-cBy','#sim-cValidate'])assert.equal(await p.locator(sel).count(),0,sel);
+ assert.doesNotMatch(await calibPanel(),/Registro dimensional|Registrar medição|Responsável/);
+ await p.selectOption('#sim-cPilotSel','3');assert.match(await calibPanel(),/Piloto 3[\s\S]*M0 · inspeção[\s\S]*11 cavidade\(s\) restante/);
+ await p.click('#sim-calibGenFull');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_INPROCESS_PILOTO_C3_M00.TAP'&&CNCSim.state.geom,null,{timeout:120000});
+ s=await state();assert.equal(s.execIds.length,12,'piloto + 11 demais, sem duplicar');assert.equal(s.cavTotal,12);
+ assert.match(await calibPanel(),/Programa de teste conferido[\s\S]*Todos os passes e estratégias[\s\S]*G41\/G42\/G40[\s\S]*G43 e corretor H[\s\S]*Parada M00 para inspeção[\s\S]*Encerramento/);
+ assert.equal(await p.locator('#sim-calibPanel .calib-checks li[data-ok="true"]').count(),9);assert.equal(await p.locator('#sim-exportTap').isDisabled(),false,'programa de teste conferido pode ser exportado');
+ assert.equal(s.stops.length,1);assert.match(s.stops[0].reason,/CAVIDADE PILOTO 3/);
+ const dl=p.waitForEvent('download');await p.click('#sim-exportTap');const file=await dl;assert.equal(file.suggestedFilename(),'O005_INPROCESS_PILOTO_C3_M00.TAP');
+ const exported=fs.readFileSync(await file.path(),'latin1');assert.match(exported,/CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE[\s\S]*PASSE 3 DE 3 ACABAMENTO 0,0_G41[\s\S]*PARADA PARA INSPECAO DA CAVIDADE PILOTO 3[\s\S]*M9\r?\nM5\r?\nM00[\s\S]*M30/);
+ // A simulação para no M0 com a mensagem da inspeção e só continua pelo botão.
+ await p.evaluate(()=>CNCSim.setTime(Math.max(0,CNCSim.state.stopTimes[0]-0.02)));await p.evaluate(()=>CNCSim.play());await p.waitForFunction(()=>CNCSim.state.stopped,null,{timeout:60000});
+ assert.equal(await p.locator('#sim-stopTitle').textContent(),'Parada para inspeção da cavidade piloto');assert.match(await p.locator('#sim-stopDone').textContent(),/^1 de 12/);
+ await p.click('#sim-continue');await p.waitForFunction(()=>!CNCSim.state.stopped,null,{timeout:10000});
+ // Repasse só da piloto e alternativa "só as demais" continuam disponíveis.
+ await p.click('#cncSim .sim-tabs button[data-sim-tab=calib]');await p.click('#sim-calibRepass');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_CALIB_REPASSE_C3_T2.TAP'&&CNCSim.state.geom,null,{timeout:120000});
+ assert.deepEqual((await state()).execIds,[3]);
+ await p.click('#cncSim .sim-tabs button[data-sim-tab=calib]');await p.locator('#sim-calibPanel details.calib-alt summary').click();await p.click('#sim-calibGenRest');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_CALIB_DEMAIS_C1-2_4-12.TAP'&&CNCSim.state.geom,null,{timeout:120000});
  s=await state();assert.equal(s.execIds.length,11);assert.ok(!s.execIds.includes(3),'demais cavidades sem a piloto');assert.equal(await p.locator('#sim-exportTap').isDisabled(),false);
- await open('O007.TAP');assert.equal((await state()).calibTab,true,'O007: calibração dos raios (registro independente)');
- // 8. Inspeção dimensional na sequência do Processo: não conforme não libera; conforme + responsável libera.
+ await open('O007.TAP');assert.equal((await state()).calibTab,true,'O007: In-Process dos raios');
+ // 8. Inspeção dimensional na aba do Processo: não bloqueia o avanço; histórico acumulado; piloto do simulador sugerida.
  await p.click('.ds-sitenav a[data-site-view=processo]');await p.waitForFunction(()=>document.getElementById('cncSim').hidden);
  await p.evaluate(()=>{columbiaJourney.openOperationView();columbiaDemo.selectPhase(8);columbiaJourney.setComplete(8,true);columbiaJourney.render()});
  const action=()=>p.locator('#stageAction').textContent();
- assert.equal(await action(),'Registrar inspeção','etapa concluída com plano pede inspeção');
- await p.fill('[data-qi="cav-b-105"]','105.95');await p.fill('[data-qi="cav-b-243"]','243.4');await p.fill('#qiBy','Operador (demo)');await p.click('#qiSave');
- assert.match(await p.locator('.qi-result').textContent(),/Não conforme/);assert.equal(await p.locator('#qiRelease').count(),0,'não conforme sem botão de liberar');
- assert.match(await p.locator('.qi-nc').textContent(),/encaminhada para avaliação/);assert.equal(await action(),'Nova medição');
+ assert.equal(await action(),'Ir para próxima etapa','inspeção nunca bloqueia o avanço');assert.equal(await p.locator('#stagePanel .sp-inspection').count(),0);
+ await p.click('#stageInspect');await p.waitForFunction(()=>!document.getElementById('qualityPanel').hidden);
+ assert.equal(await p.locator('#qiCav').inputValue(),'3','cavidade piloto do simulador sugerida');assert.match(await p.locator('#qualityPanel').textContent(),/105,600 a 105,800[\s\S]*243,300 a 243,500/);
+ await p.fill('[data-qi="cav-b-105"]','105.95');await p.fill('[data-qi="cav-b-243"]','243.4');await p.click('#qiSave');
  await p.fill('[data-qi="cav-b-105"]','105.7');await p.fill('[data-qi="cav-b-243"]','243.45');await p.click('#qiSave');
- assert.equal(await action(),'Liberar etapa');await p.click('#qiRelease');assert.match(await p.locator('.qi-msg').textContent(),/responsável/);
- await p.fill('#qiRelBy','Qualidade (demo)');await p.click('#qiRelease');
- assert.equal(await action(),'Ir para próxima etapa');assert.match(await p.locator('.qi-ok').textContent(),/Liberada por/);
- const hist=await p.evaluate(()=>document.querySelector('.qi-history')?.textContent||'');assert.match(hist,/Inspeção[\s\S]*Liberada por Qualidade/);assert.match(hist,/Calibração piloto/);
- // Etapa sem plano segue como antes.
+ assert.equal(await p.locator('#qualityPanel .qi-hist tbody tr').count(),2,'medições acumulam');assert.match(await p.locator('#qualityPanel .qi-hist').textContent(),/Conforme[\s\S]*Não conforme/);
+ const rec=await p.evaluate(()=>QualityStore.get('measurements',8).rounds);assert.deepEqual(rec.map(r=>[r.cavity,r.result,r.os,r.program]),[[3,'nao_conforme','OS 10-713','O005.TAP'],[3,'conforme','OS 10-713','O005.TAP']]);
+ const hist=await p.evaluate(()=>document.querySelector('.qi-history')?.textContent||'');assert.match(hist,/Inspeção[\s\S]*O005\.TAP · cav\. 3/);assert.match(hist,/In-Process/);
+ // O007 (raios): sem formulário nesta etapa.
+ await p.evaluate(()=>{columbiaDemo.selectPhase(10);columbiaJourney.render()});await p.click('[data-tab="quality"]');assert.match(await p.locator('#qualityPanel').textContent(),/Sem inspeção dimensional prevista/);
  await p.evaluate(()=>{columbiaDemo.selectPhase(6);columbiaJourney.setComplete(6,true);columbiaJourney.render()});assert.equal(await action(),'Ir para próxima etapa');
  // 9. Melhoria contínua: sem promessa de certificação nem ganho inventado.
  await p.click('.ds-sitenav a[data-site-view=melhorias]');await p.waitForFunction(()=>!document.getElementById('melhorias').hidden);
@@ -110,8 +114,8 @@ const TAP_M1=['%','O9999','(PARADAS DEMO)','G90G54G17G40G80','T1M6','S1000M3','G
  // 10. Celular: inspeção e simulador sem rolagem horizontal; play à vista.
  const m=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true});const merr=[];m.on('pageerror',e=>merr.push(e.message));
  await m.goto(base+'/index.html');await m.waitForFunction(()=>window.columbiaJourney,null,{timeout:60000});
- await m.evaluate(()=>{columbiaJourney.openOperationView();columbiaDemo.selectPhase(10);columbiaJourney.setComplete(10,true);columbiaJourney.render()});
- assert.equal(await m.locator('.sp-inspection').isVisible(),true);assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
+ await m.evaluate(()=>{columbiaJourney.openOperationView();columbiaDemo.selectPhase(8);columbiaJourney.setComplete(8,true);columbiaJourney.render()});
+ await m.click('[data-tab="quality"]');assert.equal(await m.locator('#qiSave').isVisible(),true);assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
  await m.goto(base+'/index.html#melhorias');await m.waitForTimeout(500);assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth),390);
  await m.goto(base+'/index.html#simulador');await m.waitForFunction(()=>window.CNCSim,null,{timeout:60000});await m.evaluate(()=>CNCSim.loadExample('O003.TAP'));await m.waitForFunction(()=>CNCSim.state.geom,null,{timeout:90000});
  const L=await m.evaluate(()=>({play:document.getElementById('sim-play').getBoundingClientRect().bottom,h:innerHeight,w:document.documentElement.scrollWidth}));

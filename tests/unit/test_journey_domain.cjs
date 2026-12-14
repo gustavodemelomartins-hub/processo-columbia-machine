@@ -49,5 +49,16 @@ assert.equal(pass.stages.find(s=>s.phase===5).elapsedMs,38*60000);assert.equal(p
 assert.deepEqual(J.normalize(null),J.emptyJourney());assert.equal(J.normalize({receiving:{receivedMm:'abc'}}).receiving.receivedMm,null);
 assert.equal(J.normalize({view:'control-op1'}).view,null);
 const old=J.normalize({view:'receiving',receiving:{receivedMm:101.8,recordedAt:'2026-10-13T10:00:00Z',targetChoice:{id:'process'}},controls:{afterFaceAMm:100}});
-assert.deepEqual(old.receiving,{receivedMm:101.8,recordedAt:'2026-10-13T10:00:00Z',faceAMm:null,note:''});
+assert.deepEqual(old.receiving,{receivedMm:101.8,recordedAt:'2026-10-13T10:00:00Z',faceAMm:null,note:'',warpageMm:null,warpNote:''});
+// Empenamento × sobremetal (informativo): acima, igual, abaixo, zero e não informado são diferentes.
+const stock=J.stockFor(98,95.75,0.2).totalMm;assert.equal(stock,2.25);
+let w=J.warpageCheck(3,stock);assert.equal(w.status,'acima');assert.equal(w.text,'Atenção: empenamento superior ao sobremetal disponível em 0,75 mm. Verificar necessidade de desempenamento.');
+w=J.warpageCheck(2.25,stock);assert.equal(w.status,'igual');assert.match(w.text,/não existe margem preliminar/);
+w=J.warpageCheck(1,stock);assert.equal(w.status,'abaixo');assert.equal(w.marginMm,1.25);
+w=J.warpageCheck(0,stock);assert.equal(w.status,'abaixo');assert.match(w.text,/Sem empenamento medido/);
+w=J.warpageCheck(null,stock);assert.equal(w.status,'nao_informado');w=J.warpageCheck('',stock);assert.equal(w.status,'nao_informado');
+assert.equal(J.warpageCheck(1,null).status,'sem_sobremetal');assert.equal(J.warpageCheck(-1,stock).status,'invalido');
+assert.equal(J.normalize({receiving:{warpageMm:0}}).receiving.warpageMm,0,'zero preservado');assert.equal(J.normalize({receiving:{warpageMm:''}}).receiving.warpageMm,null);
+// A comparação nunca muda a distribuição das faces.
+assert.deepEqual(J.stockPlan(config,{receiving:{receivedMm:98,faceAMm:0.2,warpageMm:3}}),J.stockPlan(config,{receiving:{receivedMm:98,faceAMm:0.2}}));
 console.log('Journey: 95,75 target, Face A 0,20 editable / Face B closes, macro sequence, progress 23 items, program order, times, part record and normalization passed.');

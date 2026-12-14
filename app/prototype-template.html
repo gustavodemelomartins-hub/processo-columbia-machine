@@ -72,7 +72,7 @@ __PE_VIEW__
 </section>
 <main class="main">
  <section class="viewer" aria-label="Referência visual">
-  <div class="viewer-top"><h3>Referência visual</h3><div class="visual-tabs" role="tablist" aria-label="Referência visual"><button id="view3D" role="tab" aria-controls="view3DPanel" aria-selected="true">3D</button><button id="viewDrawing" role="tab" aria-controls="drawingPanel" aria-selected="false">Desenho</button></div><button id="animateCut">Play percurso</button><button id="simulateProgram" type="button" disabled title="Abrir o programa desta etapa no Simulador CNC">Simular programa</button></div>
+  <div class="viewer-top"><h3>Referência visual</h3><div class="visual-tabs" role="tablist" aria-label="Referência visual"><button id="view3D" role="tab" aria-controls="view3DPanel" aria-selected="true">3D</button><button id="viewDrawing" role="tab" aria-controls="drawingPanel" aria-selected="false">Desenho</button></div><button id="animateCut">Play percurso</button><button id="simulateProgram" type="button" disabled title="Abrir o programa desta etapa no Simulador CNC">Simular e ajustar usinagem</button></div>
   <div id="view3DPanel" role="tabpanel"><div class="stage" id="stage"><div class="pending-view" id="pendingView" hidden><h3>A confirmar</h3><p>Programas e montagem desta operação ainda não foram recebidos.</p></div><p id="viewerContext" class="viewer-context" aria-live="polite" hidden></p><div class="stage-key"><span><i class="dot"></i>Azul = corte</span><span><i class="dot amber"></i>Laranja = rápido</span><span><i class="dot gray"></i>Cinza = fixação ilustrativa</span></div></div><div class="view-foot"><span><span class="desktop-gesture">Arraste para girar · roda para aproximar</span><span class="viewer-disclaimer"> · Visualização orientativa; não certifica colisões</span><span class="mobile-gesture">Um dedo gira · dois dedos dão zoom</span></span><div class="view-actions"><div class="zoom3d"><button id="zoom3DOut" aria-label="Afastar vista 3D">−</button><button id="zoom3DIn" aria-label="Aproximar vista 3D">+</button></div><span id="playbackPreview" class="small" hidden></span></div></div><p id="toolHeightNotice" class="small operational-notice" aria-live="polite"></p><p id="pathNotice" class="small operational-notice" hidden></p></div>
   <div id="drawingPanel" role="tabpanel" hidden><div id="drawingHost"></div></div>
   <section id="processCncWorkspace" hidden aria-label="Programa da operação"><div class="process-cnc-heading"><strong>Programa da operação</strong><button type="button" id="processCncClose">Voltar ao 3D do Processo</button></div><div id="processCncMount"></div></section>
@@ -82,12 +82,13 @@ __PE_VIEW__
  <section id="stageHow" class="stage-how" aria-label="Como fazer"></section>
  </div>
 </main>
-<section id="techSection" class="sidebar tech-section" aria-label="Ferramenta, vida do insert, programa e histórico">
-  <div class="tabs" role="tablist" aria-label="Dados da etapa"><button role="tab" data-tab="tools" aria-selected="true" aria-controls="toolsPanel">Ferramenta</button><button role="tab" data-tab="insert" aria-selected="false" aria-controls="insertPanel">Vida do insert</button><button role="tab" data-tab="details" aria-selected="false" aria-controls="detailsPanel">Programa/TAP</button><button role="tab" data-tab="history" aria-selected="false" aria-controls="historyPanel">Histórico</button></div>
+<section id="techSection" class="sidebar tech-section" aria-label="Ferramentas, programa, inspeção dimensional e histórico">
+  <div class="tabs" role="tablist" aria-label="Dados da etapa"><button role="tab" data-tab="tools" aria-selected="true" aria-controls="toolsPanel">Ferramentas</button><button role="tab" data-tab="details" aria-selected="false" aria-controls="detailsPanel">Programa/TAP</button><button role="tab" data-tab="quality" aria-selected="false" aria-controls="qualityPanel">Inspeção dimensional</button><button role="tab" data-tab="history" aria-selected="false" aria-controls="historyPanel">Histórico</button></div>
   <section class="panel" id="pendingPanel" role="tabpanel" hidden><h3 id="pendingPanelTitle">A confirmar</h3><p>Envie os programas e cadastre montagem, referências e conferências.</p></section>
   <section class="panel" id="toolsPanel" role="tabpanel"><div class="section-line"><h3 id="toolsTitle" hidden>Ferramentas</h3><span id="readyCount" class="small"></span></div><p id="toolsIntro" class="small muted"></p><div id="toolList"></div><p id="toolIdentityNote" class="small operational-notice" hidden>Conferir T12: R0,8 no nome; raio 0 na coluna do programa.</p></section>
 
-  <section class="panel" id="insertPanel" role="tabpanel" hidden><div id="insertStudy"></div></section>
+  <section class="panel" id="insertPanel" role="tabpanel" hidden><div id="insertStudy"></div></section><!-- vida do insert: oculta no Processo (dados e lógica preservados) -->
+  <section class="panel qi-panel" id="qualityPanel" role="tabpanel" hidden aria-label="Inspeção dimensional"></section>
   <section class="panel" id="detailsPanel" role="tabpanel" hidden> <aside class="program-consultation" aria-label="Programa e parâmetros"><section id="programPanel" class="program-panel"><section id="strategyDetails" class="strategy-details"></section><details class="program-call-details"><summary>Chamadas do programa</summary><div id="programOverview"></div></details></section></aside></section>
   <section class="panel" id="historyPanel" role="tabpanel" hidden><h3>Registro da peça</h3><div id="passportBody"></div><div class="checkpoint-actions"><button type="button" id="exportPassport" class="ds-btn" data-variant="secondary">Exportar registro (.json)</button><span class="t-caption">Fica neste navegador.</span></div></section>
 </section>
@@ -306,8 +307,8 @@ function cncDetails(){const d=cncData?.[cncFile];if(!d)return;const m=d.meta;
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("cncInfo").onclick=cncDetails;
 // "Simular programa": abre o TAP desta etapa (ou o próximo, na montagem) no Simulador CNC do mesmo site.
-function syncSimulateButton(){const b=$("simulateProgram");if(!b)return;b.disabled=!cncFile;b.textContent=cncFile?"Simular "+cncFile.replace(/\.TAP$/i,""):"Simular programa"}
-$("simulateProgram").onclick=()=>{if(cncFile&&window.CNCSim)CNCSim.openFromProcess(cncFile)};
+function syncSimulateButton(){const b=$("simulateProgram");if(!b)return;b.disabled=!cncFile;b.textContent="Simular e ajustar usinagem";b.title=cncFile?"Abrir "+cncFile+" no Simulador CNC com a OS, a máquina e a etapa":"Sem programa nesta etapa"}
+$("simulateProgram").onclick=()=>{if(cncFile&&window.CNCSim){if(CNCSim.setContext&&typeof jSimContext==="function")CNCSim.setContext(jSimContext(cncFile));CNCSim.openFromProcess(cncFile)}};
 function loadCNC(){
  if(!scene||!cncData)return;
  if(state.operation===PENDING_OPERATION){if(cncToolpath){CNCGViewer.disposePrecomputedToolpath(scene,cncToolpath);cncToolpath=null}cncRows=[];cncFile=null;$("playbackPreview").hidden=false;$("playbackPreview").textContent="Programa a confirmar";$("cncInfo").disabled=true;$("animateCut").disabled=true;syncSimulateButton();$("cncStatus").textContent="3ª operação · aguardando programas";return}

@@ -4,10 +4,11 @@
 const QualityStore=(()=>{
  const KEY='columbia-os10713-qualidade-demo-v1';
  const CAVITY_MAPPING='o007-contornos-v1';
- const empty=()=>({schema:'columbia-quality-demo/1',inspections:{},calibrations:{},plans:{}});
+ // receiving: conferências do recebimento (empenamento) por OS; measurements: inspeções da tela de Processo por etapa.
+ const empty=()=>({schema:'columbia-quality-demo/1',inspections:{},calibrations:{},plans:{},receiving:{},measurements:{}});
  let data=null;
  function load(){if(data)return data;try{const v=JSON.parse(localStorage.getItem(KEY)||'null');data=v&&typeof v==='object'?Object.assign(empty(),v):empty()}catch{data=empty()}
-  for(const k of ['inspections','calibrations','plans'])if(!data[k]||typeof data[k]!=='object'||Array.isArray(data[k]))data[k]={};
+  for(const k of ['inspections','calibrations','plans','receiving','measurements'])if(!data[k]||typeof data[k]!=='object'||Array.isArray(data[k]))data[k]={};
   const old=data.calibrations['O007.TAP|T6'];
   if(old&&old.cavityMapping!==CAVITY_MAPPING){
    const archived=Object.assign({},old);delete archived.archivedCalibrations;

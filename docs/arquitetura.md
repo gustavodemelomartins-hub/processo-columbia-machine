@@ -47,9 +47,17 @@ Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e dese
 ## In-Process e tela de processo (13/12/2026)
 
 - `app/simulador/inprocess_calibration.js` (puro, também no Worker): `analyze` (estratégias pelos comentários PERCURSO, recorte da ferramenta do plano conferido contra o original, cavidades físicas pelos contornos com prova de completude), `generate` (piloto/repasse/demais via `CNCResume.generate` com identificação própria, segunda conferência ponto a ponto e lista `checks`), `wearSuggestion`. `cavity_resume.js` ganhou `opt.banner`/`opt.fileName` e repõe o M9 quando o original chega à cavidade com refrigeração desligada.
-- `sim_panels.js`: aba In-Process (seleção no 3D, três ações, conferência, registro dimensional com histórico, validação). Programa gerado abre como filho `kind:'calib'`; exportação só com `calib.exportable`.
+- `sim_panels.js`: aba In-Process (seleção no 3D, programa completo + alternativas, conferência; registro dimensional movido para o Processo em 14/12). Programa gerado abre como filho `kind:'calib'`; exportação só com `calib.exportable`.
 - `app/journey/layout.css` + `.pc-shell/.pc-rail` no template: navegação lateral; `.process` usa `display:contents` dentro da grade.
 - `inprocess_demo.js` continua só na aba Retomar do O007 (demonstração do último repasse, não exportável).
+
+## Rodada 14/12/2026
+
+- `app/simulador/facing_multipass.js` (`CNCFacing`, no worker): analisa programa de faceamento de passe único e gera o multipasse com conferência passe a passe. `facing_ui.js`: aba Faceamento e contexto Processo ↔ Simulador (`CNCSim.setContext`).
+- `inprocess_calibration.js`: modo `completo` (piloto → M00 → demais) usando `opt.stopAfter`/`stopBlocks` de `cavity_resume.js`.
+- `sim_panels.js`: aba In-Process simplificada, sem registro dimensional.
+- `app/quality/inspection_ui.js`: aba Inspeção dimensional do Processo (`process_inspections`), seções `receiving` e `measurements` no `QualityStore`.
+- `journey_domain.js` → `warpageCheck`; `journey_ui.js`: recebimento com empenamento, faixa compacta, Como fazer recolhível, sem atalhos e sem UI de insert.
 
 ## Processos (engenharia → operador, 12/12/2026)
 

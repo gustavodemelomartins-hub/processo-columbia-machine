@@ -97,3 +97,11 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 34. Compensação real de raio (D8 para T8, D6 para T6) e método de correção de desgaste na Mini Portal: o registro da calibração não altera nada no comando.
 35. Revisão dos programas: os TAPs não trazem número de revisão; a ficha de inspeção mostra "rev. não informada". Como o Rafael identifica revisões?
 36. Preset padronizado: método de medição (presetador fora da máquina? apalpador?) e tempos medidos hoje × proposto para o cálculo da tela Melhoria contínua.
+
+## Rodada 14/12/2026 (multipasse, In-Process completo, inspeção no Processo)
+
+- O que faz o M32 no O001? O multipasse repete o M32 em cada passe, como no original; o simulador não o interpreta.
+- Mini Portal sem posição de troca de insert cadastrada: a parada do multipasse usa a posição final do próprio O001 (G53 X0 Y900, Z150). Confirmar que é segura para virar/trocar insertos do T1.
+- Parada de inspeção do In-Process: a ferramenta sobe ao G53 Z do próprio programa e fica sobre a piloto. Confirmar se dá acesso para medir ou se é preciso afastar em X/Y (posição a levantar por máquina).
+- O0019 (T6, raios na 2ª op): os contornos L1 não casam com os percursos L2; fica bloqueado como incompatível até o programador confirmar os contornos.
+- Espessura antes do T.T.: o formulário usa o alvo cadastrado (95,75) sem tolerância; tolerância a confirmar.

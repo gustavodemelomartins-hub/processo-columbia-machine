@@ -83,14 +83,26 @@ const JourneyDomain=(()=>{
    notes:(journey?.notes||[]).slice()
   };
  }
- function emptyJourney(){return {view:null,receiving:{receivedMm:null,recordedAt:null,faceAMm:null,note:''},notes:[]};}
+ function emptyJourney(){return {view:null,receiving:{receivedMm:null,recordedAt:null,faceAMm:null,note:'',warpageMm:null,warpNote:''},notes:[]};}
  function normalize(saved){
   const base=emptyJourney();if(!saved||typeof saved!=='object')return base;
   const r=saved.receiving&&typeof saved.receiving==='object'?saved.receiving:{};
   return {view:typeof saved.view==='string'&&!saved.view.startsWith('control')?saved.view:null,
-   receiving:{receivedMm:toNumber(r.receivedMm),recordedAt:typeof r.recordedAt==='string'?r.recordedAt:null,faceAMm:toNumber(r.faceAMm),note:String(r.note||'')},
+   receiving:{receivedMm:toNumber(r.receivedMm),recordedAt:typeof r.recordedAt==='string'?r.recordedAt:null,faceAMm:toNumber(r.faceAMm),note:String(r.note||''),warpageMm:toNumber(r.warpageMm),warpNote:String(r.warpNote||'')},
    notes:Array.isArray(saved.notes)?saved.notes.filter(n=>n&&typeof n.text==='string'):[]};
  }
- return {toNumber,resolvePath,target,defaultFaceA,stockFor,stockPlan,countedItems,progress,nodeStates,nextPhase,elapsedMs,formatDuration,formatClock,formatMm,passport,emptyJourney,normalize,receivingDone};
+ // Empenamento × sobremetal disponível (informativo; não valida a geometria nem muda a distribuição das faces).
+ // null = não informado; 0 = medido sem empenamento.
+ function warpageCheck(warpMm,stockMm){
+  const w=toNumber(warpMm),t=toNumber(stockMm);
+  if(w===null)return {status:'nao_informado',text:'Empenamento não informado.'};
+  if(w<0)return {status:'invalido',text:'O empenamento não pode ser negativo.'};
+  if(t===null||t<0)return {status:'sem_sobremetal',warpMm:w,text:'Informe a espessura recebida para comparar com o sobremetal.'};
+  const d=round(t-w);const mm=v=>String(Math.abs(v).toFixed(2)).replace('.',',');
+  if(Math.abs(d)<1e-9)return {status:'igual',warpMm:w,stockMm:t,marginMm:0,text:'Empenamento igual ao sobremetal disponível: não existe margem preliminar.'};
+  if(d<0)return {status:'acima',warpMm:w,stockMm:t,marginMm:d,text:'Atenção: empenamento superior ao sobremetal disponível em '+mm(d)+' mm. Verificar necessidade de desempenamento.'};
+  return {status:'abaixo',warpMm:w,stockMm:t,marginMm:d,text:(w===0?'Sem empenamento medido. ':'')+'Margem preliminar de '+mm(d)+' mm entre o sobremetal e o empenamento.'};
+ }
+ return {warpageCheck,toNumber,resolvePath,target,defaultFaceA,stockFor,stockPlan,countedItems,progress,nodeStates,nextPhase,elapsedMs,formatDuration,formatClock,formatMm,passport,emptyJourney,normalize,receivingDone};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=JourneyDomain;

@@ -31,7 +31,7 @@ function cavityStyles(){
   else if(tab==='resume'&&!(cur&&cur.resume)){s=RS.sel.has(c.id)?'sel':RS.done.has(c.id)?'done':'base'}
   else if(tab==='stops'&&!(cur&&cur.stopprog)){s=planStopAfter(c.id)?'stop':'base'}
   else if(cur&&cur.stopprog&&cur.stopprog.stops.includes(c.id))s='stop';
-  else if(tab==='calib'&&calibActive()){s=calibPilot()===c.id?'pilot':calibReleased()?'sim':'wait'}
+  else if(tab==='calib'&&calibActive()){s=calibPilot()===c.id?'pilot':'sim'}
   else if(exec){s=simDoneIds().has(c.id)?'sim':'sel'}
   else s=simDoneIds().has(c.id)?'sim':'base';
   st.set(c.id,s);
@@ -149,6 +149,7 @@ async function simulateResume(){
 function exportBlockedDemo(){return !!(cur&&!cur.stopprog&&(cur.demo||cur.parent&&cur.parent.demo))}
 function updateExportAction(){
  if(cur&&cur.stopprog){const sp=cur.stopprog;$('exportTap').disabled=!sp.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=sp.exportable?'Baixar o TAP de teste com a parada programada':'Exportação bloqueada: veja Parada programada';$('exportStatus').textContent=sp.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja Parada programada';return}
+ if(cur&&cur.facing){const f=cur.facing;$('exportTap').disabled=!f.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=f.exportable?'Baixar o TAP de teste do faceamento multipasse':'Exportação bloqueada: veja Faceamento multipasse';$('exportStatus').textContent=f.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja Faceamento multipasse';return}
  if(cur&&cur.calib){const c=cur.calib;$('exportTap').disabled=!c.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=c.exportable?'Baixar o TAP de teste da calibração in-process':'Exportação bloqueada: veja In-Process';$('exportStatus').textContent=c.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja In-Process';return}
  const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
  const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
@@ -156,7 +157,7 @@ function updateExportAction(){
  $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Retomada conferida · arquivo pronto':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
 }
 function exportResume(){
- if(exportBlockedDemo()&&!(cur&&cur.calib))return;
- let bytes,name;if(cur&&cur.calib){if(!cur.calib.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
+ if(exportBlockedDemo()&&!(cur&&(cur.calib||cur.facing)))return;
+ let bytes,name;if(cur&&cur.facing){if(!cur.facing.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.calib){if(!cur.calib.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
