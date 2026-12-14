@@ -1052,7 +1052,7 @@ body.process-cnc-open #processCncWorkspace{scroll-margin-top:calc(var(--pc-top,7
 body.process-cnc-open .process-cnc-heading{padding:6px 12px;min-height:48px;box-sizing:border-box}
 body.process-cnc-open .process-cnc-tools{display:flex;gap:8px;flex-wrap:wrap}
 body.process-cnc-open .process-cnc-tools button{min-height:40px}
-body.process-cnc-open .cnc-sim.sim-embedded{height:calc(100svh - var(--pc-top,72px) - 64px);min-height:600px}
+body.process-cnc-open .cnc-sim.sim-embedded{height:calc(100svh - var(--pc-top,72px) - 72px);min-height:440px}
 body.process-cnc-open .cnc-sim.sim-embedded .sim-main{grid-template-columns:minmax(0,1fr) minmax(340px,400px)}
 body.process-cnc-open .cnc-sim.sim-embedded .sim-main.no-panel{grid-template-columns:minmax(0,1fr)}
 @media(min-width:1360px){body.process-cnc-open .cnc-sim.sim-embedded .sim-kpis{order:initial;flex-basis:auto}}
@@ -1546,6 +1546,22 @@ body.process-cnc-open .main>.side-col{display:none}
 /* Painel lateral (desktop): o conteúdo da aba rola acima do "Avançado"; nada fica por baixo dele, uma rolagem só. */
 @media(min-width:1101px){.cnc-sim .sim-side{overflow:hidden}.cnc-sim .sim-tab-panel:not([hidden]){overflow:auto}.cnc-sim .settings{flex:none}}
 @media(min-width:1101px){.cnc-sim .sim-side:has(.settings[open]){overflow:auto}.cnc-sim .sim-side:has(.settings[open]) .sim-tab-panel:not([hidden]){overflow:visible;flex:none}}
+/* Desktop: barra de ações numa linha só. Gerar um programa (nota "Gerado para…", Exportar e situação da exportação)
+   não empurra o 3D para baixo; textos longos encurtam com reticências e ficam inteiros no title. */
+@media(min-width:1101px){.cnc-sim .sim-actions,.cnc-sim.sim-embedded .sim-actions{flex-wrap:nowrap;min-width:0}
+ .cnc-sim .sim-target{flex:0 1 auto;flex-wrap:nowrap;min-width:0}.cnc-sim .sim-target select{flex:none}
+ .cnc-sim .sim-target-note{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .cnc-sim .sim-export-status{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* Simulador dentro do Processo (desktop): cabeçalho numa linha. O seletor de programas gerados que aparece depois de
+   gerar o multipasse encolhe em vez de abrir uma segunda linha, e o 3D mantém a altura. */
+@media(min-width:1101px){.cnc-sim.sim-embedded .sim-toolbar{flex-wrap:nowrap}
+ .cnc-sim.sim-embedded .sim-title{flex:0 1 260px;min-width:120px}
+ .cnc-sim.sim-embedded .sim-kpis{order:initial;flex:0 1 auto;flex-basis:auto;min-width:0}
+ .cnc-sim.sim-embedded .sim-toolbar-actions{flex:1 1 auto;flex-wrap:nowrap;min-width:0;justify-content:flex-end}
+ .cnc-sim.sim-embedded .sim-toolbar-actions select{flex:0 1 auto;min-width:90px;max-width:220px}
+ .cnc-sim.sim-embedded .sim-toolbar-actions .btn{flex:none}
+ .cnc-sim .sim-target label{white-space:nowrap}}
+@media(min-width:1101px){.cnc-sim.sim-embedded .sim-stage{min-height:240px}}
 
 /* Processos (#processos): engenharia e operador. Tokens do design system; nada fora de .pe-view além do modo da página. */
 body.pe-mode>:not(.topbar):not(.pe-view):not(dialog):not(script):not(style){display:none!important}
@@ -2799,7 +2815,20 @@ const MACHINE_PROFILES={
       "baseProfileId": "portal-base",
       "source": "Referência fabricante · confirmar na máquina",
       "dataStatus": "PROVISORIO",
-      "toolChangeStop": null
+      "toolChangeStop": {
+        "retractZ": null,
+        "retractFrame": "G54 com G43 ativo · não informado para a Portal 1",
+        "changeX": -74.277,
+        "changeY": -1696.939,
+        "changeZ": -457.692,
+        "frame": "G53",
+        "sequence": "Faceamento multipasse: G53 Z do próprio programa → M9 → M5 → G53 X Y → G53 Z → M00 → G53 Z do próprio programa → XY de entrada → S/M3 → G43",
+        "stopCode": "M00",
+        "confirmedBy": "Gustavo · posição de parada da Portal 1 informada em 14/12/2026 para o teste real de faceamento multipasse",
+        "source": "Informado pelo Gustavo em 14/12/2026 (coordenadas de máquina G53). Valores exclusivos da Portal 1.",
+        "physicalValidation": null,
+        "physicalValidationNote": "Pendente: primeira execução em bloco a bloco e rápido reduzido, conferindo a ida e a volta com o T1 do faceamento. Retração Z em coordenada de peça (usada pela Parada programada por cavidade) não informada."
+      }
     },
     {
       "id": "portal-2",
@@ -4904,7 +4933,10 @@ function configStatus(cfg){
   if(!String(cfg.confirmedBy||'').trim())missing.push('conferência dos valores');
   if((cfg.stopCode||'M00')!=='M00')missing.push('parada M00');
   const configured=FIELDS.some(([k])=>fin(cfg[k]));
-  return {configured,ready:!missing.length,missing};
+  // Faceamento multipasse: sai pelo G53 Z do próprio programa, então só a posição de troca (G53) e a conferência
+  // são exigidas; a retração Z em coordenada de peça é da Parada programada por cavidade.
+  const stopMissing=missing.filter(x=>x!==FIELDS[0][1]);
+  return {configured,ready:!missing.length,missing,stopReady:!stopMissing.length,stopMissing};
 }
 // Configuração efetiva de UMA máquina: a edição local dela, senão o cadastro dela. Sem herança entre máquinas.
 function resolve(machines,id,local){
@@ -5669,7 +5701,7 @@ function generate(text,cfg={},opt={}){
     if(fRpm>0&&!a.sLines.length)out.blocked.push('O corpo do programa não tem S: a rotação de acabamento não pode ser aplicada sem inventar bloco.');
     if(out.blocked.length)return done();
   }
-  const mc=opt.machine&&opt.machine.status&&opt.machine.status.ready&&opt.machine.cfg?opt.machine:null;
+  const mc=opt.machine&&opt.machine.status&&(opt.machine.status.ready||opt.machine.status.stopReady)&&opt.machine.cfg?opt.machine:null;
   const addW=(t,w)=>{const i=t.indexOf('(');return i<0?t+w:t.slice(0,i)+w+t.slice(i)};
   const setW=(t,l,v)=>t.replace(new RegExp(l+'\\s*[-+]?[\\d.]+','i'),l+v);
   const stopLines=mc?[(fin(mc.cfg.changeX)?'G53G0X'+fz(mc.cfg.changeX)+'Y'+fz(mc.cfg.changeY):'G53G0Y'+fz(mc.cfg.changeY)),'G53G0Z'+fz(mc.cfg.changeZ)]:[];
@@ -5779,6 +5811,14 @@ function generate(text,cfg={},opt={}){
   if(out.stops.includes(n))stopWhy.push('parada depois do último passe');
   stopOk=stopOk&&!stopWhy.length;
   check('stops','Paradas M00',stopOk,!stopOk?(stopWhy[0]||'número de M00 diferente do pedido'):out.stops.length?'M00 depois dos passes '+out.stops.join(', ')+(mc?' na posição de troca da '+mc.name+' ('+stopLines.join(' · ')+'), depois do G53 Z do programa':' na posição final do programa ('+a.park.text+')')+', com M9 e M5 antes; sem parada depois do último':'sem parada');
+  // Ida e volta da posição de troca: nenhum bloco acrescentado move os três eixos juntos; Z sobe pelo G53 Z do
+  // programa antes do XY de ida, desce sozinho na troca e, depois do M00, o primeiro movimento é o G53 Z do programa.
+  if(stops.length&&mc){let why=null;const axes=t=>['X','Y','Z'].filter(w=>hasWord(codeOf(t),w)).length;
+    L.forEach((t,i)=>{if(role[i]==='troca'&&axes(t)>2)why=why||'bloco com X, Y e Z juntos na linha '+(i+1)});
+    if(!(stopLines.length===2&&axes(stopLines[1])===1&&hasWord(codeOf(stopLines[1]),'Z')&&!hasWord(codeOf(stopLines[0]),'Z')))why=why||'sequência da troca fora da ordem XY → Z';
+    const homeTxt=codeOf(a.lines[a.home.line]);if(!(hasWord(homeTxt,'Z')&&!hasWord(homeTxt,'X')&&!hasWord(homeTxt,'Y')))why=why||'o programa não começa o corpo com G53 Z sozinho: o retorno da troca não sobe antes do XY';
+    for(const i of m0){let j=i+1;while(j<L.length&&!codeOf(L[j]).replace(/^%$/,''))j++;if(map[j]!==a.home.line)why=why||'depois do M00 da linha '+(i+1)+' o primeiro movimento não é o G53 Z do programa'}
+    check('route','Ida e volta da posição de troca',!why,why||'sobe no G53 Z do programa → '+stopLines[0]+' → '+stopLines[1]+' → M00 → volta no G53 Z do programa antes do XY; nunca X, Y e Z no mesmo bloco')}
   const tail=codes.slice(-4).join(' ');check('end','Encerramento do programa',/M0*30(?![\d.])|M0*2(?![\d.])/.test(tail),'encerramento original copiado depois do último passe');
   // Código não interpretado: só aceito quando é cópia de linha do original na mesma posição do corpo.
   const flaggedGen=[];(g.flagged||[]).forEach((v,i)=>{if(v)flaggedGen.push(i)});const foreign=flaggedGen.filter(l=>map[l]===undefined||map[l]<0||!a.flagged.includes(map[l]));
@@ -6611,7 +6651,7 @@ addEventListener('hashchange',route);
 // Abre o programa da etapa atual da jornada no simulador.
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
 // Programa de um processo local (#processos): bytes originais importados pela engenharia, sem passar pela OS 10-713.
-async function openLocal(name,bytes,local,tab){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);requestedProcessTab=tab&&tab!=='sim'?tab:null;await addProgram(name,bytes,'importado no processo '+(local.label||''),{local})}
+async function openLocal(name,bytes,local,tab){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);requestedProcessTab=tab&&tab!=='sim'?tab:null;if(tab==='facing')FC.want=true;await addProgram(name,bytes,'importado no processo '+(local.label||''),{local})}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
 window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState(),...panelState()}},selectTab,cavityScreen,loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,
@@ -7387,7 +7427,7 @@ function machineHtml(mc){
  if(!mc)return h+'<p class="src">A posição de troca é carregada do cadastro de cada máquina.</p>';
  const c=mc.cfg||{};const ready=mc.status.ready;
  h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}</small></p>`
-  :`<p class="stop-pos warn"><b>${esc(mc.name)}: posição de troca ${stopHasValues(mc)?'sem conferência':'não cadastrada'}.</b> Exportação bloqueada até preencher e conferir.</p>`;
+  :`<p class="stop-pos warn"><b>${esc(mc.name)}: posição de troca ${stopHasValues(mc)?'sem conferência':mc.status.configured?'incompleta (falta '+esc(mc.status.missing.join(', '))+')':'não cadastrada'}.</b> Exportação bloqueada até preencher e conferir.${mc.status.stopReady?' A posição de parada já vale para o Faceamento multipasse.':''}</p>`;
  const v=k=>Number.isFinite(c[k])?c[k]:'';
  h+=`<details class="stop-cfg"${ready?'':' open'}><summary>Posição de troca da ${esc(mc.name)}</summary><div class="field-grid">
   <label>Retração Z (zero peça)<input type="number" step="0.001" id="sim-cfgRetract" value="${v('retractZ')}" placeholder="—"></label>
@@ -7574,7 +7614,7 @@ function renderFacingPanel(){
  if(cur.facing){setHtml(el,facingResultHtml(cur.facing,root));const b=$('facingBack');if(b)b.onclick=()=>{FC.want=true;refreshProgramSelect(root);openProgram(root)};return}
  const fcf=facingFinishCfg(c),f=c.finish;
  const d=CNCFacing.depths({zStart:c.zStart,zEnd:c.zEnd,step:c.step,firstAtStart:c.firstAtStart,finish:fcf});const every=facingEvery(c);const stops=d.ok?CNCFacing.stopsFor(d.list.length,every,!!(fcf&&fcf.stop)):[];
- const mc=typeof stopMachine==='function'?stopMachine():null,mcReady=!!(mc&&mc.status&&mc.status.ready),gate=targetGate();
+ const mc=typeof stopMachine==='function'?stopMachine():null,mcReady=!!(mc&&mc.status&&(mc.status.ready||mc.status.stopReady)),gate=targetGate();
  const stopWhere=mcReady?'na posição de troca da '+mc.name:'na posição final do próprio programa'+(info&&info.park?' ('+info.park+')':'');
  const refs=facingRefs();const ctx=simCtxFor(cur);const allow=PROCESS_CONFIG.process_timing.allowance_percent;
  const per=info?info.feedTimeMin:null;
@@ -7695,7 +7735,7 @@ function targetGate(){
  if(!o)add(false,'Máquina de origem do programa não identificada: o código é tratado como escrito para a '+m.name+'.');
  else if(o.id!==m.id){
   const g=tmG53Lines(root);
-  if(g.length)add(true,'O '+root.name+' foi escrito para a '+o.name+' e tem '+g.length+' bloco(s) G53 (posições de máquina, linhas '+g.slice(0,4).join(', ')+(g.length>4?'…':'')+'). Essas posições não valem para a '+m.name+' e não são reaproveitadas: exportação bloqueada até o programa ser feito para a '+m.name+'.');
+  if(g.length)add(true,'O '+root.name+' foi escrito para a '+o.name+' e tem '+g.length+' bloco(s) G53 (posições de máquina, linhas '+g.slice(0,4).join(', ')+(g.length>4?'…':'')+'). Essas posições não valem para a '+m.name+' e não são reaproveitadas: exportação bloqueada. Para a '+m.name+', abra o TAP feito para ela (Abrir TAP) ou o processo dela em Processos.');
   const oc=tmControl(o);
   if(!oc||!tc)add(true,'Comando da '+(oc?m.name:o.name)+' não levantado: a compatibilidade do código entre '+o.name+' e '+m.name+' não pode ser conferida.');
   else if(oc!==tc)add(true,'Comando diferente ('+o.name+': '+oc+' · '+m.name+': '+tc+'): conferir a compatibilidade do código antes de exportar.');

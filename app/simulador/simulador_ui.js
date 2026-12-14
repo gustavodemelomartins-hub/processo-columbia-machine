@@ -502,7 +502,7 @@ addEventListener('hashchange',route);
 // Abre o programa da etapa atual da jornada no simulador.
 async function openFromProcess(name){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);if(!cur||cur.name!==name)await loadExample(name)}
 // Programa de um processo local (#processos): bytes originais importados pela engenharia, sem passar pela OS 10-713.
-async function openLocal(name,bytes,local,tab){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);requestedProcessTab=tab&&tab!=='sim'?tab:null;await addProgram(name,bytes,'importado no processo '+(local.label||''),{local})}
+async function openLocal(name,bytes,local,tab){if(location.hash!=='#simulador')location.hash='#simulador';showSimulator(true);requestedProcessTab=tab&&tab!=='sim'?tab:null;if(tab==='facing')FC.want=true;await addProgram(name,bytes,'importado no processo '+(local.label||''),{local})}
 queueMicrotask(route); // depois de todo o fragmento (a cena declara renderer abaixo)
 
 window.CNCSim={get state(){return {loaded:!!P.res,geom:!!P.geom,idx:P.idx,time:P.time,total:P.total,line:P.res?P.res.points.block[P.idx]+1:null,playing,program:cur&&cur.name,sha:cur&&cur.sha,removed:M.removed,materialDone:M.done,materialSwept:M.swept,features:P.geom?P.geom.features.length:0,holes:P.geom?P.geom.holes.length:0,patterns:P.geom?P.geom.patterns:[],diagnostics:P.res?P.res.diagnostics.length:0,firstUncertainLine:P.res?P.res.firstUncertainLine:null,resume:resumeState(),...panelState()}},selectTab,cavityScreen,loadExample,openFromProcess,showSimulator,setTime:t=>setTime(t),stepBlock,play,pause,

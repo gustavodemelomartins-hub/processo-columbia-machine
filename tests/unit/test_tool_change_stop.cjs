@@ -14,7 +14,12 @@ const portal2=T.resolve(machines,'portal-2',null);
 assert.equal(portal2.status.ready,true,portal2.status.missing.join(', '));
 assert.equal(portal2.cfg.retractZ,150);assert.equal(portal2.cfg.changeY,-1497.876);assert.equal(portal2.cfg.changeZ,-406.281);
 assert.equal(portal2.cfg.changeX,null,'X mantém a posição atual');assert.equal(portal2.cfg.stopCode,'M00');
-for(const id of ['portal-1','mini-portal']){const m=T.resolve(machines,id,null);assert.equal(m.cfg,null,id+' sem coordenadas');assert.equal(m.status.ready,false)}
+{const m=T.resolve(machines,'mini-portal',null);assert.equal(m.cfg,null,'mini-portal sem coordenadas');assert.equal(m.status.ready,false)}
+// Portal 1 (14/12/2026): posição de parada G53 X/Y/Z própria, sem retração Z de peça → serve ao faceamento multipasse
+// (stopReady), não à Parada programada por cavidade (ready).
+{const m=T.resolve(machines,'portal-1',null);assert.equal(m.cfg.changeX,-74.277);assert.equal(m.cfg.changeY,-1696.939);assert.equal(m.cfg.changeZ,-457.692);
+ assert.equal(m.cfg.retractZ,null);assert.equal(m.status.ready,false);assert.equal(m.status.stopReady,true);assert.deepEqual(m.status.missing,['retração Z (origem de trabalho)'])}
+assert.equal(portal2.status.stopReady,true);
 assert.equal(machines.find(m=>m.id==='portal-1').baseProfileId,machines.find(m=>m.id==='portal-2').baseProfileId,'mesmo perfil base');
 // Edição local de uma máquina não muda outra; coordenada nova exige nova conferência.
 const localP1={'portal-1':T.edit(null,{retractZ:150,changeY:-1400,changeZ:-400})};

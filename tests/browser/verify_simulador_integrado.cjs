@@ -36,7 +36,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert.equal(await p.locator('[data-fc-feed="60"]').getAttribute('aria-pressed'),'true');assert.equal(await p.locator('#sim-fcFinStop').isChecked(),true);
  const list=await p.locator('#sim-facingPanel .fc-list li').allTextContents();assert.equal(list.length,5);assert.match(list[3],/Z-1,85/);assert.match(list[3],/virar insertos para o acabamento/);assert.match(list[4],/Z-2,05.*acabamento S900.*F600 \(60%\)/);
  await p.click('[data-fc-feed="50"]');assert.match((await p.locator('#sim-facingPanel .fc-list li').allTextContents())[4],/F500 \(50%\)/);await p.click('[data-fc-feed="60"]');
- await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='facing'&&CNCSim.state.geom,null,{timeout:120000});
+ const stBefore=await rect('#sim-stage'),plBefore=await rect('#sim-player'),scBefore=await p.evaluate(()=>scrollY);
+ await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='facing'&&CNCSim.state.geom,null,{timeout:120000});await p.waitForTimeout(300);
+ // Gerar o multipasse não redimensiona a tela: 3D, reprodutor e rolagem da página ficam onde estavam.
+ {const st=await rect('#sim-stage'),pl=await rect('#sim-player');assert.ok(Math.abs(st.y-stBefore.y)<=1&&Math.abs(st.h-stBefore.h)<=1,'3D estável ao gerar ('+JSON.stringify([stBefore,st])+')');
+  assert.ok(Math.abs(pl.y-plBefore.y)<=1,'reprodutor estável');assert.equal(await p.evaluate(()=>scrollY),scBefore,'página não pula')}
  let s=await state();assert.equal(s.program,'O001_MULTIPASSE_5P_Z-2_05_ACAB.TAP');assert.equal(s.facing.exportable,true,String(s.facing.blocked));
  assert.deepEqual(s.facing.passes.map(x=>x.finish),[false,false,false,false,true]);assert.deepEqual(s.facing.stops,[4]);assert.equal(s.facing.target,'mini-portal');
  const panel=await p.locator('#sim-facingPanel').textContent();assert.match(panel,/Último passe de acabamento/);assert.match(panel,/S900 · F600 \(60% de F1000\)/);
@@ -70,5 +74,25 @@ await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='fac
  await p.selectOption('#sim-targetMachine','portal-1');await p.click('#cncSim .sim-tabs button[data-sim-tab=resume]');await p.click('#sim-resumePanel [data-cav="5"]');
  await p.click('#sim-resumeGen');await p.waitForFunction(()=>CNCSim.state.resume&&CNCSim.state.resume.candidate!==null,null,{timeout:120000});
  assert.equal(await p.locator('#sim-exportTap').isDisabled(),true,'retomada para outra máquina não exporta');assert.match(await p.locator('#sim-resumePanel').textContent(),/MINI PORTAL.*G53/s);
- assert.deepEqual(errors,[]);console.log('Simulador integrado: largura total, reprodutor visível, painel e 3D redimensionados, tela cheia, acabamento (desbaste × acabamento, M0, F só no corte, exportação com máquina), máquina de destino sem mudar a OS (faceamento, In-Process e Retomar) e M32 explicado: OK');
+ // Portal 1 (14/12/2026): TAP de processo da Portal 1, paradas a cada 2 passes e antes do acabamento na posição G53
+ // cadastrada (X/Y e depois Z), simulação para no M0 com Continuar, exportação liberada com a máquina no cabeçalho.
+ {const bytes=fs.readFileSync('data/cnc/originals/O001.TAP');
+  await p.evaluate(b=>CNCSim.openLocal('O001.TAP',new Uint8Array(b),{machineId:'portal-1',label:'teste',setupTitle:'Processo de teste · Portal 1',fix:'fixação de teste'},'facing'),[...bytes]);
+  await p.waitForFunction(()=>CNCSim.state.program==='O001.TAP'&&CNCSim.state.geom&&document.getElementById('sim-fcGen'),null,{timeout:120000});
+  assert.equal(await p.locator('#sim-targetMachine').inputValue(),'portal-1');
+  await p.fill('#sim-fcZ0','-1');await p.locator('#sim-fcZ0').press('Tab');await p.fill('#sim-fcZ1','-2');await p.locator('#sim-fcZ1').press('Tab');await p.click('[data-fc-step="0.2"]');
+  await p.selectOption('#sim-fcStop','2');if(!(await p.locator('#sim-fcFinish').isChecked()))await p.check('#sim-fcFinish');await p.waitForSelector('#sim-fcFinishBox');
+  assert.equal(await p.locator('#sim-fcFinRpm').inputValue(),'900');assert.equal(await p.locator('[data-fc-feed="60"]').getAttribute('aria-pressed'),'true');
+  assert.match(await p.locator('#sim-facingPanel').textContent(),/posição de troca da PORTAL 1/);
+  await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='facing'&&CNCSim.state.geom,null,{timeout:120000});
+  s=await state();assert.equal(s.facing.exportable,true,String(s.facing.blocked));assert.equal(s.facing.target,'portal-1');assert.ok(s.facing.stops.length>=2);
+  assert.match(await p.locator('#sim-facingPanel').textContent(),/Ida e volta da posição de troca/);
+  await p.evaluate(()=>CNCSim.setTime(Math.max(0,CNCSim.state.stopTimes[0]-0.02)));await p.evaluate(()=>CNCSim.play());await p.waitForFunction(()=>CNCSim.state.stopped,null,{timeout:60000});
+  assert.match(await p.locator('#sim-stopNote').textContent(),/PORTAL 1 \(G53G0X-74\.277Y-1696\.939 · G53G0Z-457\.692\)/);
+  await p.click('#sim-continue');await p.waitForFunction(()=>!CNCSim.state.stopped,null,{timeout:10000});await p.evaluate(()=>CNCSim.pause());
+  const [d1]=await Promise.all([p.waitForEvent('download'),p.click('#sim-exportTap')]);assert.doesNotMatch(d1.suggestedFilename(),/PORTAL/);
+  const t1=fs.readFileSync(await d1.path(),'latin1');assert.match(t1,/\(MAQUINA DE DESTINO PORTAL 1 - COMANDO MITSUBISHI M80A\)/);
+  assert.match(t1,/G53G0X-74\.277Y-1696\.939\r\nG53G0Z-457\.692\r\nM00\(VIRAR/);assert.doesNotMatch(t1,/1497\.876|406\.281/);
+  assert.doesNotMatch(t1.split(/\r\n/).filter(l=>/^G53G0/.test(l)).join(' '),/X[^ ]*Y[^ ]*Z/,'nunca X, Y e Z no mesmo bloco')}
+ assert.deepEqual(errors,[]);console.log('Simulador integrado: largura total, reprodutor visível, painel e 3D redimensionados, tela cheia, acabamento (desbaste × acabamento, M0, F só no corte, exportação com máquina), máquina de destino sem mudar a OS (faceamento, In-Process e Retomar) M32 explicado, tela estável ao gerar e Portal 1 com parada G53 cadastrada: OK');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

@@ -36,7 +36,10 @@ function configStatus(cfg){
   if(!String(cfg.confirmedBy||'').trim())missing.push('conferência dos valores');
   if((cfg.stopCode||'M00')!=='M00')missing.push('parada M00');
   const configured=FIELDS.some(([k])=>fin(cfg[k]));
-  return {configured,ready:!missing.length,missing};
+  // Faceamento multipasse: sai pelo G53 Z do próprio programa, então só a posição de troca (G53) e a conferência
+  // são exigidas; a retração Z em coordenada de peça é da Parada programada por cavidade.
+  const stopMissing=missing.filter(x=>x!==FIELDS[0][1]);
+  return {configured,ready:!missing.length,missing,stopReady:!stopMissing.length,stopMissing};
 }
 // Configuração efetiva de UMA máquina: a edição local dela, senão o cadastro dela. Sem herança entre máquinas.
 function resolve(machines,id,local){

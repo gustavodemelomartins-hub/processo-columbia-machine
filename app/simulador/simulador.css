@@ -482,3 +482,19 @@ body.process-cnc-open .main>.side-col{display:none}
 /* Painel lateral (desktop): o conteúdo da aba rola acima do "Avançado"; nada fica por baixo dele, uma rolagem só. */
 @media(min-width:1101px){.cnc-sim .sim-side{overflow:hidden}.cnc-sim .sim-tab-panel:not([hidden]){overflow:auto}.cnc-sim .settings{flex:none}}
 @media(min-width:1101px){.cnc-sim .sim-side:has(.settings[open]){overflow:auto}.cnc-sim .sim-side:has(.settings[open]) .sim-tab-panel:not([hidden]){overflow:visible;flex:none}}
+/* Desktop: barra de ações numa linha só. Gerar um programa (nota "Gerado para…", Exportar e situação da exportação)
+   não empurra o 3D para baixo; textos longos encurtam com reticências e ficam inteiros no title. */
+@media(min-width:1101px){.cnc-sim .sim-actions,.cnc-sim.sim-embedded .sim-actions{flex-wrap:nowrap;min-width:0}
+ .cnc-sim .sim-target{flex:0 1 auto;flex-wrap:nowrap;min-width:0}.cnc-sim .sim-target select{flex:none}
+ .cnc-sim .sim-target-note{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .cnc-sim .sim-export-status{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* Simulador dentro do Processo (desktop): cabeçalho numa linha. O seletor de programas gerados que aparece depois de
+   gerar o multipasse encolhe em vez de abrir uma segunda linha, e o 3D mantém a altura. */
+@media(min-width:1101px){.cnc-sim.sim-embedded .sim-toolbar{flex-wrap:nowrap}
+ .cnc-sim.sim-embedded .sim-title{flex:0 1 260px;min-width:120px}
+ .cnc-sim.sim-embedded .sim-kpis{order:initial;flex:0 1 auto;flex-basis:auto;min-width:0}
+ .cnc-sim.sim-embedded .sim-toolbar-actions{flex:1 1 auto;flex-wrap:nowrap;min-width:0;justify-content:flex-end}
+ .cnc-sim.sim-embedded .sim-toolbar-actions select{flex:0 1 auto;min-width:90px;max-width:220px}
+ .cnc-sim.sim-embedded .sim-toolbar-actions .btn{flex:none}
+ .cnc-sim .sim-target label{white-space:nowrap}}
+@media(min-width:1101px){.cnc-sim.sim-embedded .sim-stage{min-height:240px}}

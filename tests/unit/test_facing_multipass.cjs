@@ -95,4 +95,13 @@ assert.deepEqual(Lm.slice(i0-2,i0),['G53G0Y-1497.876','G53G0Z-406.281']);assert.
 assert.equal(Lm[i0+2],'N10G53G0Z150H0','volta pelo G53 Z do programa');assert.equal(gm.stopPosition.kind,'maquina');
 // Máquina sem posição conferida: posição final do próprio programa; nunca a de outra máquina.
 gm=F.generate(O001,{zStart:0,zEnd:-2.05,step:0.5,finish:fin},{...opt,machine:{...P2,status:{ready:false}}});assert.ok(gm.exportable);assert.ok(!/1497/.test(gm.text));assert.equal(gm.stopPosition.kind,'programa');
+// Portal 1 (cadastro real, 14/12/2026): X/Y juntos e Z sozinho na troca; paradas a cada 2 e antes do acabamento;
+// conferência da ida e volta; retração Z de peça não exigida no faceamento.
+{const T=require('../../app/simulador/tool_change_stop.js');const machines=JSON.parse(fs.readFileSync(path.join(__dirname,'../../data/machines.json'),'utf8')).machines;
+ const P1=T.resolve(machines,'portal-1',null);assert.equal(P1.status.ready,false);assert.equal(P1.status.stopReady,true);
+ const g1=F.generate(O001,{zStart:-1,zEnd:-2,step:0.25,stopEvery:2,finish:fin},{...opt,machine:P1});assert.ok(g1.exportable,g1.blocked.join(' | '));
+ assert.deepEqual(g1.stops,[2,4]);const L1=g1.text.split('\r\n');const ms=L1.map((l,i)=>/^M00/.test(l)?i:-1).filter(i=>i>=0);assert.equal(ms.length,2);
+ for(const i of ms){assert.deepEqual(L1.slice(i-2,i),['G53G0X-74.277Y-1696.939','G53G0Z-457.692']);assert.equal(L1[i+2],'N10G53G0Z150H0')}
+ assert.ok(g1.checks.find(c=>c.id==='route').ok);assert.equal(g1.stopPosition.machine,'PORTAL 1');assert.ok(!/1497|406\.281/.test(g1.text),'nada da Portal 2');
+}
 console.log('Faceamento multipasse O001: profundidades, último passe, paradas a cada N, conferência passe a passe, acabamento (sobremetal, S, F só no corte, M00 sem duplicar), parada na posição da máquina de destino e bloqueios: OK');

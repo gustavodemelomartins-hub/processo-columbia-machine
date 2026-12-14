@@ -44,7 +44,7 @@ function targetGate(){
  if(!o)add(false,'Máquina de origem do programa não identificada: o código é tratado como escrito para a '+m.name+'.');
  else if(o.id!==m.id){
   const g=tmG53Lines(root);
-  if(g.length)add(true,'O '+root.name+' foi escrito para a '+o.name+' e tem '+g.length+' bloco(s) G53 (posições de máquina, linhas '+g.slice(0,4).join(', ')+(g.length>4?'…':'')+'). Essas posições não valem para a '+m.name+' e não são reaproveitadas: exportação bloqueada até o programa ser feito para a '+m.name+'.');
+  if(g.length)add(true,'O '+root.name+' foi escrito para a '+o.name+' e tem '+g.length+' bloco(s) G53 (posições de máquina, linhas '+g.slice(0,4).join(', ')+(g.length>4?'…':'')+'). Essas posições não valem para a '+m.name+' e não são reaproveitadas: exportação bloqueada. Para a '+m.name+', abra o TAP feito para ela (Abrir TAP) ou o processo dela em Processos.');
   const oc=tmControl(o);
   if(!oc||!tc)add(true,'Comando da '+(oc?m.name:o.name)+' não levantado: a compatibilidade do código entre '+o.name+' e '+m.name+' não pode ser conferida.');
   else if(oc!==tc)add(true,'Comando diferente ('+o.name+': '+oc+' · '+m.name+': '+tc+'): conferir a compatibilidade do código antes de exportar.');

@@ -143,7 +143,7 @@ function generate(text,cfg={},opt={}){
     if(fRpm>0&&!a.sLines.length)out.blocked.push('O corpo do programa não tem S: a rotação de acabamento não pode ser aplicada sem inventar bloco.');
     if(out.blocked.length)return done();
   }
-  const mc=opt.machine&&opt.machine.status&&opt.machine.status.ready&&opt.machine.cfg?opt.machine:null;
+  const mc=opt.machine&&opt.machine.status&&(opt.machine.status.ready||opt.machine.status.stopReady)&&opt.machine.cfg?opt.machine:null;
   const addW=(t,w)=>{const i=t.indexOf('(');return i<0?t+w:t.slice(0,i)+w+t.slice(i)};
   const setW=(t,l,v)=>t.replace(new RegExp(l+'\\s*[-+]?[\\d.]+','i'),l+v);
   const stopLines=mc?[(fin(mc.cfg.changeX)?'G53G0X'+fz(mc.cfg.changeX)+'Y'+fz(mc.cfg.changeY):'G53G0Y'+fz(mc.cfg.changeY)),'G53G0Z'+fz(mc.cfg.changeZ)]:[];
@@ -253,6 +253,14 @@ function generate(text,cfg={},opt={}){
   if(out.stops.includes(n))stopWhy.push('parada depois do último passe');
   stopOk=stopOk&&!stopWhy.length;
   check('stops','Paradas M00',stopOk,!stopOk?(stopWhy[0]||'número de M00 diferente do pedido'):out.stops.length?'M00 depois dos passes '+out.stops.join(', ')+(mc?' na posição de troca da '+mc.name+' ('+stopLines.join(' · ')+'), depois do G53 Z do programa':' na posição final do programa ('+a.park.text+')')+', com M9 e M5 antes; sem parada depois do último':'sem parada');
+  // Ida e volta da posição de troca: nenhum bloco acrescentado move os três eixos juntos; Z sobe pelo G53 Z do
+  // programa antes do XY de ida, desce sozinho na troca e, depois do M00, o primeiro movimento é o G53 Z do programa.
+  if(stops.length&&mc){let why=null;const axes=t=>['X','Y','Z'].filter(w=>hasWord(codeOf(t),w)).length;
+    L.forEach((t,i)=>{if(role[i]==='troca'&&axes(t)>2)why=why||'bloco com X, Y e Z juntos na linha '+(i+1)});
+    if(!(stopLines.length===2&&axes(stopLines[1])===1&&hasWord(codeOf(stopLines[1]),'Z')&&!hasWord(codeOf(stopLines[0]),'Z')))why=why||'sequência da troca fora da ordem XY → Z';
+    const homeTxt=codeOf(a.lines[a.home.line]);if(!(hasWord(homeTxt,'Z')&&!hasWord(homeTxt,'X')&&!hasWord(homeTxt,'Y')))why=why||'o programa não começa o corpo com G53 Z sozinho: o retorno da troca não sobe antes do XY';
+    for(const i of m0){let j=i+1;while(j<L.length&&!codeOf(L[j]).replace(/^%$/,''))j++;if(map[j]!==a.home.line)why=why||'depois do M00 da linha '+(i+1)+' o primeiro movimento não é o G53 Z do programa'}
+    check('route','Ida e volta da posição de troca',!why,why||'sobe no G53 Z do programa → '+stopLines[0]+' → '+stopLines[1]+' → M00 → volta no G53 Z do programa antes do XY; nunca X, Y e Z no mesmo bloco')}
   const tail=codes.slice(-4).join(' ');check('end','Encerramento do programa',/M0*30(?![\d.])|M0*2(?![\d.])/.test(tail),'encerramento original copiado depois do último passe');
   // Código não interpretado: só aceito quando é cópia de linha do original na mesma posição do corpo.
   const flaggedGen=[];(g.flagged||[]).forEach((v,i)=>{if(v)flaggedGen.push(i)});const foreign=flaggedGen.filter(l=>map[l]===undefined||map[l]<0||!a.flagged.includes(map[l]));

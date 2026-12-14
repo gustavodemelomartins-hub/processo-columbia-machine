@@ -49,7 +49,7 @@ function renderFacingPanel(){
  if(cur.facing){setHtml(el,facingResultHtml(cur.facing,root));const b=$('facingBack');if(b)b.onclick=()=>{FC.want=true;refreshProgramSelect(root);openProgram(root)};return}
  const fcf=facingFinishCfg(c),f=c.finish;
  const d=CNCFacing.depths({zStart:c.zStart,zEnd:c.zEnd,step:c.step,firstAtStart:c.firstAtStart,finish:fcf});const every=facingEvery(c);const stops=d.ok?CNCFacing.stopsFor(d.list.length,every,!!(fcf&&fcf.stop)):[];
- const mc=typeof stopMachine==='function'?stopMachine():null,mcReady=!!(mc&&mc.status&&mc.status.ready),gate=targetGate();
+ const mc=typeof stopMachine==='function'?stopMachine():null,mcReady=!!(mc&&mc.status&&(mc.status.ready||mc.status.stopReady)),gate=targetGate();
  const stopWhere=mcReady?'na posição de troca da '+mc.name:'na posição final do próprio programa'+(info&&info.park?' ('+info.park+')':'');
  const refs=facingRefs();const ctx=simCtxFor(cur);const allow=PROCESS_CONFIG.process_timing.allowance_percent;
  const per=info?info.feedTimeMin:null;

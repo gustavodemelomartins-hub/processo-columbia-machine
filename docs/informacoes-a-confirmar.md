@@ -114,3 +114,8 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 - Posição de referência (G53 Z/XY) de cada máquina, para um dia reescrever programas de uma máquina para outra.
 - Função do M32 na Mini Portal (se é macro com movimento).
 - Acabamento: S, F % e sobremetal são do operador; confirmar valores de referência por ferramenta/inserto/material.
+
+## Portal 1 · parada do faceamento multipasse (14/12/2026)
+
+- Posição informada pelo Gustavo: G53 X−74,277 Y−1696,939 Z−457,692 (cadastrada). Pendente: validação física da ida (X/Y juntos em rápido, depois Z) e da volta com o T1, em bloco a bloco e rápido reduzido.
+- Retração Z em coordenada de peça da Portal 1 não informada: sem ela a Parada programada por cavidade (O003 etc.) não exporta na Portal 1.

@@ -30,7 +30,20 @@
       "baseProfileId": "portal-base",
       "source": "Referência fabricante · confirmar na máquina",
       "dataStatus": "PROVISORIO",
-      "toolChangeStop": null
+      "toolChangeStop": {
+        "retractZ": null,
+        "retractFrame": "G54 com G43 ativo · não informado para a Portal 1",
+        "changeX": -74.277,
+        "changeY": -1696.939,
+        "changeZ": -457.692,
+        "frame": "G53",
+        "sequence": "Faceamento multipasse: G53 Z do próprio programa → M9 → M5 → G53 X Y → G53 Z → M00 → G53 Z do próprio programa → XY de entrada → S/M3 → G43",
+        "stopCode": "M00",
+        "confirmedBy": "Gustavo · posição de parada da Portal 1 informada em 14/12/2026 para o teste real de faceamento multipasse",
+        "source": "Informado pelo Gustavo em 14/12/2026 (coordenadas de máquina G53). Valores exclusivos da Portal 1.",
+        "physicalValidation": null,
+        "physicalValidationNote": "Pendente: primeira execução em bloco a bloco e rápido reduzido, conferindo a ida e a volta com o T1 do faceamento. Retração Z em coordenada de peça (usada pela Parada programada por cavidade) não informada."
+      }
     },
     {
       "id": "portal-2",

@@ -14,8 +14,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  // Máquina de destino: padrão é a do Processo (Mini Portal, sem posição de troca): só a demonstração M0.
  assert.equal(await p.locator('#sim-targetMachine').inputValue(),'mini-portal');
  assert.match(await p.locator('#sim-planSim').textContent(),/\(M0\)/);
- // Portal 1 (mesmo perfil base da Portal 2): nada herdado.
- await p.selectOption('#sim-targetMachine','portal-1');assert.match(await p.locator('#sim-stopsPanel').textContent(),/PORTAL 1: posição de troca não cadastrada/);
+ // Portal 1 (mesmo perfil base da Portal 2): só a posição dela (14/12), sem retração Z de peça: parada por cavidade bloqueada.
+ await p.selectOption('#sim-targetMachine','portal-1');assert.match(await p.locator('#sim-stopsPanel').textContent(),/PORTAL 1: posição de troca incompleta \(falta retração Z/);assert.doesNotMatch(await p.locator('#sim-stopsPanel').textContent(),/1497/);
  // Portal 2 como destino do O003 (escrito para a Mini Portal): prévia e simulação, mas exportação bloqueada pelos G53 da origem.
  await p.selectOption('#sim-targetMachine','portal-2');
  assert.match(await p.locator('#sim-targetNote').textContent(),/exportação bloqueada/);
