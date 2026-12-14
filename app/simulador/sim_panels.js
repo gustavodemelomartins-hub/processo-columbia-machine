@@ -70,17 +70,19 @@ function hideStop(){if(P.stopShown){P.stopShown=null;$('stopCard').hidden=true}}
 function showStop(st){
  P.stopShown=st;const done=simDoneCount();const total=(P.ownCav||[]).length;
  const inspect=cur&&cur.kind==='calib'&&cur.calib&&cur.calib.purpose==='completo',facing=cur&&cur.kind==='facing'&&cur.facing;
+ const fk=facing?facingPassesBefore(st.line):0,toFinish=!!(facing&&facing.passes[fk]&&facing.passes[fk].finish);
+ const fWhere=facing&&facing.stopPosition&&facing.stopPosition.kind==='maquina'?'posição de troca da '+facing.stopPosition.machine+' ('+facing.stopPosition.lines.join(' · ')+')':'posição final do próprio programa ('+(facing&&facing.park||'—')+')';
  $('stopCode').textContent=st.code==='M1'?'M1':'M0';
- $('stopTitle').textContent=st.code==='M1'?'Parada opcional':inspect?'Parada para inspeção da cavidade piloto':facing?'Parada para virar ou trocar insertos':'Parada do programa';
+ $('stopTitle').textContent=st.code==='M1'?'Parada opcional':inspect?'Parada para inspeção da cavidade piloto':toFinish?'Virar insertos para o acabamento':facing?'Parada para virar ou trocar insertos':'Parada do programa';
  $('stopDoneLabel').textContent=facing?'Passes concluídos':'Cavidades concluídas';$('stopNextLabel').textContent=facing?'Próximo passe':'Próxima cavidade';
- $('stopReason').textContent=inspect?'Cavidade '+cur.calib.ids[0]+' concluída. Medir antes de continuar com as demais.':facing?'Passe concluído. Virar ou trocar os insertos antes de continuar.':st.reason?st.reason:'Motivo não informado no programa';
+ $('stopReason').textContent=inspect?'Cavidade '+cur.calib.ids[0]+' concluída. Medir antes de continuar com as demais.':toFinish?'Desbaste concluído. Virar os insertos; o próximo passe é o acabamento (S'+fmtN(facing.finish.rpm,0)+' · F'+fmtN(facing.finish.feed,0)+').':facing?'Passe concluído. Virar ou trocar os insertos antes de continuar.':st.reason?st.reason:'Motivo não informado no programa';
  $('stopLine').textContent=(st.code==='M1'?'M1 · parada opcional':'M0 · parada do programa')+' na linha '+(st.line+1)+(st.reason?'':' (sem comentário junto da parada)')+'.';
  const ids=P.idMap||[];
  $('stopDone').textContent=total?done+' de '+total+(P.execIds&&done?' · '+rangeText(ids.slice(0,done)):''):'—';
  const next=ids[done];
  $('stopNext').textContent=st.t>=P.total-1e-12?'Fim do programa':next!==undefined?String(next):'—';
- if(facing){const k=facingPassesBefore(st.line);const ps=facing.passes;$('stopDone').textContent=k+' de '+ps.length;$('stopNext').textContent=ps[k]?'Passe '+ps[k].n+' · Z'+fmtN(ps[k].z,2):'Fim do programa'}
- $('stopNote').textContent=inspect?'Na máquina: ferramenta no Z de máquina do próprio programa, spindle e refrigeração desligados. Medir a cavidade '+cur.calib.ids[0]+' e registrar na aba Inspeção dimensional do Processo; Cycle Start continua com as demais.':facing?'Na máquina: posição final do próprio programa ('+(facing.park||'—')+'), spindle e refrigeração desligados. Virar ou trocar os insertos; Cycle Start continua.':cur&&cur.stopprog?'Na máquina: ferramenta na posição de troca da '+cur.stopprog.machine.name+', spindle e refrigeração desligados. Trocar ou girar os insertos; Cycle Start continua.':cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade antes de liberar as demais. Aqui: registre na aba In-Process.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
+ if(facing){const k=facingPassesBefore(st.line);const ps=facing.passes;$('stopDone').textContent=k+' de '+ps.length;$('stopNext').textContent=ps[k]?'Passe '+ps[k].n+' · Z'+fmtN(ps[k].z,2)+(ps[k].finish?' · acabamento':''):'Fim do programa'}
+ $('stopNote').textContent=inspect?'Na máquina: ferramenta no Z de máquina do próprio programa, spindle e refrigeração desligados. Medir a cavidade '+cur.calib.ids[0]+' e registrar na aba Inspeção dimensional do Processo; Cycle Start continua com as demais.':facing?'Na máquina: '+fWhere+', spindle e refrigeração desligados. '+(toFinish?'Virar os insertos para o acabamento':'Virar ou trocar os insertos')+'; Cycle Start continua.':cur&&cur.stopprog?'Na máquina: ferramenta na posição de troca da '+cur.stopprog.machine.name+', spindle e refrigeração desligados. Trocar ou girar os insertos; Cycle Start continua.':cur&&cur.kind==='pilot'?'Na máquina: medir as cotas da cavidade antes de liberar as demais. Aqui: registre na aba In-Process.':'Posição, ferramenta e material preservados. A simulação só continua com a sua ação.';
  {const seg=nextPlanSegmentText(next);if(seg)$('stopNote').textContent+=' Próximo trecho'+seg+'.'}
  $('stopReplan').hidden=!(cur&&cur.kind==='plan');
  $('stopCard').hidden=false;$('stopCard').querySelector('.sim-stop-more').open=false;$('continue').focus({preventScroll:true});
@@ -135,7 +137,7 @@ function resetPanels(){if(P.stopShown)hideStop();P.stops=[];P.stopCursor=0;P.cav
 function renderPanels(){
  installPicking();
  const cal=calibPlan();$('calibTab').hidden=!cal;if(!cal&&activeTab==='calib')selectTab('sim');
- renderSimPanel();renderStops();renderCalib();renderFacing();
+ renderTarget();renderSimPanel();renderStops();renderCalib();renderFacing();
 }
 function renderSimPanel(){
  const el=$('simPanel');if(!el||!P.res)return;const total=(P.ownCav||[]).length;const n=simDoneCount();
@@ -216,17 +218,18 @@ function calibRequest(purpose,ids){
 async function onCalibResult(r){
  calibLast=r;const root=calibProgram();
  if(!r.candidate){calibMessage('Programa não montado: '+(r.blocked[0]||'motivo não informado'));return}
- QualityStore.update('calibrations',calibKey(),rec=>{rec.programs=(rec.programs||[]).concat([{at:new Date().toISOString(),purpose:r.purpose,ids:r.physIds,attempt:r.attempt,fileName:r.fileName,exportable:r.exportable,fingerprint:r.verify&&r.verify.fingerprint,checks:r.checks.map(c=>({id:c.id,ok:c.ok}))}]);if(r.purpose==='demais'&&r.exportable)rec.released={at:new Date().toISOString(),ids:r.physIds};return rec});
- const info={purpose:r.purpose,ids:r.physIds,attempt:r.attempt,exportable:r.exportable,checks:r.checks,blocked:r.blocked,finishing:r.finishing,excluded:r.excluded,notes:r.notes,warnings:r.warnings,transitions:r.transitions,source:root.name,sourceSha:root.sha,total:r.total};
- await addProgram(r.fileName,textBytes(r.text),'In-Process · '+CAL_PURPOSE[r.purpose].toLowerCase()+' · cavidade(s) '+rangeText(r.physIds)+' de '+root.name+' · '+(r.exportable?'programa de teste conferido':'exportação bloqueada'),
+ QualityStore.update('calibrations',calibKey(),rec=>{rec.programs=(rec.programs||[]).concat([{at:new Date().toISOString(),machine:r.target?r.target.name:null,purpose:r.purpose,ids:r.physIds,attempt:r.attempt,fileName:r.fileName,exportable:r.exportable,fingerprint:r.verify&&r.verify.fingerprint,checks:r.checks.map(c=>({id:c.id,ok:c.ok}))}]);if(r.purpose==='demais'&&r.exportable)rec.released={at:new Date().toISOString(),ids:r.physIds};return rec});
+ const info={target:r.target,targetIssues:r.targetIssues,purpose:r.purpose,ids:r.physIds,attempt:r.attempt,exportable:r.exportable,checks:r.checks,blocked:r.blocked,finishing:r.finishing,excluded:r.excluded,notes:r.notes,warnings:r.warnings,transitions:r.transitions,source:root.name,sourceSha:root.sha,total:r.total};
+ await addProgram(r.fileName,textBytes(r.text),'In-Process · '+CAL_PURPOSE[r.purpose].toLowerCase()+' · cavidade(s) '+rangeText(r.physIds)+' de '+root.name+' · máquina de destino '+targetLabel(r)+' · '+(r.exportable?'programa de teste conferido':'exportação bloqueada'),
   {parent:root,kind:'calib',calib:info,ids:r.physIds});
 }
 function calibChecksHtml(c){
  if(!c)return '';
  const ok=c.exportable;
- let h=`<section class="card calib-check ${ok?'ok':'bad'}"><h3>${ok?'Programa de teste conferido':'Exportação bloqueada'}</h3><p class="v"><b>${esc(CAL_PURPOSE[c.purpose])}</b> · cavidade(s) ${esc(rangeText(c.ids))} de ${c.total}${c.purpose==='repasse'?' · tentativa '+c.attempt:''}</p>`;
+ let h=`<section class="card calib-check ${ok?'ok':'bad'}"><h3>${ok?'Programa de teste conferido':'Exportação bloqueada'}</h3><p class="v"><b>${esc(CAL_PURPOSE[c.purpose])}</b> · cavidade(s) ${esc(rangeText(c.ids))} de ${c.total}${c.purpose==='repasse'?' · tentativa '+c.attempt:''} · ${esc(targetLabel(c))}</p>`;
  h+=`<ul class="calib-checks">${(c.checks||[]).map(x=>`<li data-ok="${x.ok}"><b>${x.ok?'✓':'✕'} ${esc(x.label)}</b><small>${esc(x.detail||'')}</small></li>`).join('')}</ul>`;
  if(!ok&&c.blocked&&c.blocked.length)h+=`<p class="src" role="alert">${esc(c.blocked[0])}</p>`;
+ h+=targetIssuesHtml(c);
  h+=`<p class="src">Passes copiados do original: ${esc((c.finishing||[]).map(f=>f.name).join(' · '))}.${(c.excluded||[]).length?' Fora da calibração: '+esc(c.excluded.map(e=>e.name+' ('+e.why+')').join('; '))+'.':''}</p>`;
  h+=`<p class="src"><b>Programa de teste.</b> Executar bloco a bloco com rápido reduzido e validar na máquina antes do uso produtivo. A simulação não certifica ausência de colisão. O TAP original não é alterado.</p></section>`;
  return h;
@@ -267,5 +270,6 @@ function panelState(){
  return {setup:cur&&(cur.setup||cur.parent?.setup)?Object.assign({},cur.setup||cur.parent.setup):null,kind:cur&&cur.kind||null,parent:cur&&cur.parent?cur.parent.name:null,
   stops:(P.stops||[]).map(s=>({line:s.line+1,code:s.code,reason:s.reason})),stopTimes:(P.stops||[]).map(s=>s.t),stopped:P.stopShown?{line:P.stopShown.line+1,code:P.stopShown.code,reason:P.stopShown.reason}:null,
   cavDone:P.ownCav?simDoneCount():0,cavTotal:P.cavGeo?P.cavGeo.length:0,execIds:P.execIds?[...P.execIds]:null,tab:activeTab,calibTab:!$('calibTab').hidden,done:[...RS.done],
-  toolStop:cur&&cur.stopprog?{machine:cur.stopprog.machine.id,stops:cur.stopprog.stops.slice(),exportable:cur.stopprog.exportable,pending:cur.stopprog.pending.length,trip:P.trip?P.trip.ranges.length:0,change:P.trip&&P.trip.change}:null,toolPos:{x:toolPos.x,y:toolPos.y,z:toolPos.z},stopMachine:(stopMachine()||{}).id||null};
+  toolStop:cur&&cur.stopprog?{machine:cur.stopprog.machine.id,stops:cur.stopprog.stops.slice(),exportable:cur.stopprog.exportable,pending:cur.stopprog.pending.length,trip:P.trip?P.trip.ranges.length:0,change:P.trip&&P.trip.change}:null,toolPos:{x:toolPos.x,y:toolPos.y,z:toolPos.z},stopMachine:(stopMachine()||{}).id||null,target:targetId(),
+  facing:cur&&cur.facing?{exportable:cur.facing.exportable,passes:cur.facing.passes.map(x=>({z:x.z,finish:!!x.finish})),stops:cur.facing.stops.slice(),finish:cur.facing.finish,target:cur.facing.target&&cur.facing.target.id,blocked:cur.facing.blocked.slice(0,2)}:null};
 }

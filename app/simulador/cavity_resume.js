@@ -183,6 +183,7 @@ function generate(res,det,ids,opt={}){
     emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
     emit('(CAVIDADES '+rangeLabel(sel.map(c=>c.id)).join(' ')+' DE '+det.cavities.length+')');
     emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');}
+    if(opt.targetLine)emit(opt.targetLine); // máquina de destino (escolhida no simulador)
     copy(h,preEnd,'cabecalho');
     let prev=null;
     for(const c of sel){

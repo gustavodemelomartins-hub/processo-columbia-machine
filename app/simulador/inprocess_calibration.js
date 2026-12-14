@@ -144,11 +144,12 @@ function generate(text,opt={}){
  const banner=['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE - NAO E O PROGRAMA ORIGINAL)','(FINALIDADE '+PURPOSE[purpose]+(purpose==='repasse'?' - TENTATIVA '+attempt:'')+')',
   '(ORIGEM '+ascii(opt.program)+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')'];
  if(ctx.os||ctx.part)banner.push('(OS '+ascii(ctx.os)+' PECA '+ascii(ctx.part)+')');
- if(ctx.machine)banner.push('(MAQUINA '+ascii(ctx.machine)+')');
+ if(ctx.machine)banner.push('(PROCESSO NA '+ascii(ctx.machine)+')');
  if(complete){const rest=a.cavities.filter(c=>c.id!==pilot.id).map(c=>c.id);
   banner.push('(FERRAMENTA T'+a.toolId+' - PILOTO CAVIDADE '+pilot.id+' DE '+total+')','(PARADA M00 PARA INSPECAO DEPOIS DA PILOTO - CYCLE START CONTINUA)','(DEPOIS DA PARADA - CAVIDADES '+R.rangeLabel(rest).join(' ')+')');}
  else banner.push('(FERRAMENTA T'+a.toolId+' - CAVIDADES '+R.rangeLabel(ids).join(' ')+' DE '+total+')');
  a.finishing.forEach((s,i)=>banner.push('(PASSE '+(i+1)+' DE '+a.finishing.length+' '+ascii(s.name)+')'));
+ if(opt.targetLine)banner.push(opt.targetLine);
  banner.push('(SIMULACAO NAO CERTIFICA AUSENCIA DE COLISAO)','(EXECUTAR BLOCO A BLOCO COM RAPIDO REDUZIDO - VALIDAR NA MAQUINA)');
  const name=fileName(opt.program,purpose,ids,attempt);
  const stopBlocks=['(PARADA PARA INSPECAO DA CAVIDADE PILOTO '+pilot.id+' - T'+a.toolId+')','M9','M5','M00('+ascii('Inspecionar a cavidade piloto '+pilot.id+' - Cycle Start continua')+')'];

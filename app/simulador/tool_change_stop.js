@@ -118,6 +118,7 @@ function generate(res,det,after,machine,opt={}){
     '(MAQUINA '+ascii(machine.name)+' - TROCA G53'+(fin(cfg.changeX)?' X'+f3(cfg.changeX):'')+' Y'+f3(cfg.changeY)+' Z'+f3(cfg.changeZ)+' - RETRACAO Z'+f3(cfg.retractZ)+')',
     '(POSICAO DE TROCA SEM COLISAO NAO VERIFICADA - CONFERIR COM A FERRAMENTA DO PROGRAMA)',
     '(PARADAS APOS CAVIDADES '+stops.join(' ')+' DE '+total+')'];
+  if(opt.targetLine)header.splice(1,0,opt.targetLine);
   const push=(t,o)=>{lines.push(t);map.push(o)};
   let k=0;
   res.lines.forEach((line,l)=>{

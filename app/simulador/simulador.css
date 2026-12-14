@@ -463,3 +463,22 @@ body.process-cnc-open .main>.side-col{display:none}
 .cnc-sim .fc-label{margin:8px 0 0}
 .cnc-sim .fc-list{margin:4px 0;padding-left:20px;font-size:13px;font-variant-numeric:tabular-nums}.cnc-sim .fc-list li{margin:2px 0}
 .cnc-sim .fc-stop{margin-left:8px;padding:0 6px;border-radius:4px;background:#ffd21f;color:#2b2200;font-size:11px;font-weight:600}
+
+/* Máquina de destino (14/12): seletor no topo das ações; vale para todas as gerações. */
+.cnc-sim .sim-target{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-right:6px;padding-right:10px;border-right:1px solid var(--line)}
+.cnc-sim .sim-target label{font-size:13px;color:var(--ink-muted)}
+.cnc-sim .sim-target select{min-height:40px;max-width:240px;font-size:15px}
+.cnc-sim .sim-target-note{font-size:12px;color:var(--ink-subtle);max-width:260px}
+.cnc-sim .sim-target-note[data-state=bad]{color:#9a3412;font-weight:600}.cnc-sim .sim-target-note[data-state=warn]{color:#8a6d00}
+.cnc-sim .stop-machine{margin:4px 0 6px;font-size:14px}.cnc-sim .stop-machine small{color:var(--ink-subtle)}
+.cnc-sim .target-issues li[data-block=true]{color:#9a3412}
+/* Faceamento: último passe de acabamento. */
+.cnc-sim .fc-finish{margin-top:6px;padding:8px 10px;border-left:3px solid #0d9488;background:#f0fdfa;border-radius:6px}
+.cnc-sim .fc-list li.fc-fin b{color:#0d9488}.cnc-sim .fc-list li small{color:var(--ink-muted)}
+.cnc-sim .fc-swatch{display:inline-block;width:14px;height:4px;margin:0 4px 2px 0;border-radius:2px;vertical-align:middle}
+.cnc-sim .fc-swatch-rough{background:#225faa}.cnc-sim .fc-swatch-fin{background:#0d9488;margin-left:8px}
+.cnc-sim .fc-m32{border-left:3px solid #d29138;padding-left:8px}
+@media(max-width:900px),(max-height:520px){.cnc-sim .sim-target{margin:0;padding:0;border:0;gap:4px}.cnc-sim .sim-target label,.cnc-sim .sim-target-note{display:none}.cnc-sim .sim-target select{min-height:36px;max-width:150px;font-size:14px}}
+/* Painel lateral (desktop): o conteúdo da aba rola acima do "Avançado"; nada fica por baixo dele, uma rolagem só. */
+@media(min-width:1101px){.cnc-sim .sim-side{overflow:hidden}.cnc-sim .sim-tab-panel:not([hidden]){overflow:auto}.cnc-sim .settings{flex:none}}
+@media(min-width:1101px){.cnc-sim .sim-side:has(.settings[open]){overflow:auto}.cnc-sim .sim-side:has(.settings[open]) .sim-tab-panel:not([hidden]){overflow:visible;flex:none}}

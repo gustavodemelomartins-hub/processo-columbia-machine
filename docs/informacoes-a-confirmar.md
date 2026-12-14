@@ -105,3 +105,12 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 - Parada de inspeção do In-Process: a ferramenta sobe ao G53 Z do próprio programa e fica sobre a piloto. Confirmar se dá acesso para medir ou se é preciso afastar em X/Y (posição a levantar por máquina).
 - O0019 (T6, raios na 2ª op): os contornos L1 não casam com os percursos L2; fica bloqueado como incompatível até o programador confirmar os contornos.
 - Espessura antes do T.T.: o formulário usa o alvo cadastrado (95,75) sem tolerância; tolerância a confirmar.
+
+## Rodada 14/12/2026 (2ª) (máquina de destino e acabamento)
+
+- Comando CNC da Mini Portal (cadastro `control: null`): sem ele, programas da OS 10-713 não podem ser liberados para outra máquina.
+- Comando real da Portal 1 e da Portal 2 (cadastro provisório Mitsubishi M80A; a página do fabricante cita Siemens 828D).
+- "Eurotech" citada pelo Gustavo: hoje não há máquina com esse nome em `data/machines.json` (as Portais estão como Eurostec FVM 2016). Cadastrar se for outra máquina.
+- Posição de referência (G53 Z/XY) de cada máquina, para um dia reescrever programas de uma máquina para outra.
+- Função do M32 na Mini Portal (se é macro com movimento).
+- Acabamento: S, F % e sobremetal são do operador; confirmar valores de referência por ferramenta/inserto/material.

@@ -16,6 +16,9 @@ const W=(x,y,z,v)=>v.set(x,z,-y); // trabalho (X,Y,Z) → three (x, y=Z, z=-Y)
 // ---------- Worker ----------
 const coreSource=$('coreSource').textContent;
 const workerSource=coreSource+`
+// Máquina de destino no cabeçalho do programa gerado: entra no próprio gerador (números de linha já contam com ela).
+function targetLine(t){if(!t)return null;const asc=v=>String(v).normalize('NFD').replace(/[^ -~]/g,'').replace(/[()]/g,' ').toUpperCase().trim();
+ return '(MAQUINA DE DESTINO '+(t.name?asc(t.name):'NAO INFORMADA')+' - COMANDO '+(t.control?asc(t.control):'NAO LEVANTADO')+')'}
 self.onmessage=async e=>{
  const m=e.data;
  try{
@@ -41,7 +44,7 @@ self.onmessage=async e=>{
   if(m.type==='resume'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
-   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
+   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
    // Cavidade piloto (demonstração): o candidato é interpretado de novo e recebe M0 depois da última cavidade.
    if(m.stopAfterLast&&g.candidate&&!m.inprocess){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
     if(k)g.text=CNCPlan.insertStops(r2.lines,d2.cavities,[{after:k,action:'piloto'}],{sep,allowLast:true,header:m.header,label:()=>m.stopLabel||'CAVIDADE PILOTO - MEDIR'}).text;
@@ -53,13 +56,13 @@ self.onmessage=async e=>{
   if(m.type==='calib'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa de calibração…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
-   const g=CNCCalibration.generate(self._text,Object.assign({},m.opt,{sep}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
+   const g=CNCCalibration.generate(self._text,Object.assign({},m.opt,{sep,targetLine:targetLine(m.target)}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
    self.postMessage({type:'calib',result:g});
   }
   // Faceamento multipasse: o corpo do original repetido nas profundidades pedidas, conferido passe a passe.
   if(m.type==='facing'){
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
-   const g=CNCFacing.generate(self._text,m.cfg,Object.assign({},m.opt,{sep}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
+   const g=CNCFacing.generate(self._text,m.cfg,Object.assign({},m.opt,{sep,targetLine:targetLine(m.target)}));g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;
    self.postMessage({type:'facing',result:g});
   }
   if(m.type==='facing-analyze'){const a=CNCFacing.analyze(self._text);self.postMessage({type:'facing-analyze',result:a,sourceEpoch:m.sourceEpoch})}
@@ -73,7 +76,7 @@ self.onmessage=async e=>{
   if(m.type==='toolstop'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo a parada programada…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
-   const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep});delete g.map;
+   const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});delete g.map;
    g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;self.postMessage({type:'toolstop',result:g});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
@@ -98,6 +101,7 @@ function post(msg){
  if(['run','infer','resume','plan','toolstop','calib','facing','facing-analyze'].includes(msg.type))msg.sourceEpoch=programEpoch;
  if(['resume','plan','toolstop','calib','facing'].includes(msg.type))msg.requestEpoch=generationEpoch;
  if(msg.type==='resume'&&cur&&!cur.parent&&cur.os?.name==='O007.TAP'){msg.inprocess=true;msg.contours=DATA.contours}
+ if(['resume','toolstop','calib','facing'].includes(msg.type))msg.target=targetPayload(); // identificação no arquivo gerado
  ensureWorker();
  if(worker){worker.postMessage(msg,msg.bytes?[msg.bytes]:[]);return}
  if(!pageWorker){pageWorker={self:{postMessage:d=>onWorker({data:d})}};new Function('self',workerSource.slice(coreSource.length))(pageWorker.self)}
@@ -120,6 +124,8 @@ async function addProgram(name,bytes,origin,extra){
  let entry=programs.find(p=>p.sha&&p.sha===sha);
  if(!entry){entry=Object.assign({name,sha,bytes,size:bytes.length,origin:origin||'arquivo local'},extra||{});entry.os=entry.local?null:await osProgramBySha(sha);programs.push(entry)}
  else if(extra&&extra.local){entry.local=extra.local;entry.os=null;entry.origin=origin||entry.origin}
+ // Gerado com o mesmo texto de antes (ex.: outro processo de origem): vale a avaliação nova (nome, origem, máquina, exportação).
+ else if(extra&&extra.parent){Object.assign(entry,{name,origin:origin||entry.origin},extra)}
  refreshProgramSelect(entry);openProgram(entry);
 }
 function refreshProgramSelect(active){
@@ -147,14 +153,15 @@ function onWorker(e){
  }
  else if(m.type==='geom'){busy(null);P.geom=cur.parent&&cur.parent.geom?cur.parent.geom:m.geom;ready()}
  else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
- else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
+ else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
  else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
- else if(m.type==='calib'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onCalibResult(m.result)}
- else if(m.type==='facing'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onFacingResult(m.result)}
+ else if(m.type==='calib'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);onCalibResult(m.result)}
+ else if(m.type==='facing'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);onFacingResult(m.result)}
  else if(m.type==='facing-analyze'){if(m.sourceEpoch!==programEpoch)return;onFacingAnalyze(m.result)}
- else if(m.type==='toolstop'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onToolStopResult(m.result)}
+ else if(m.type==='toolstop'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);onToolStopResult(m.result)}
  else if(m.type==='mat-hash'&&m.gen===M.gen)hashWaiters.splice(0).forEach(f=>f(m));
 }
+// Máquina de destino aplicada antes de o resultado virar programa (bloqueios e nome do arquivo): target_machine.js.
 function alertBox(msg){$('emptyState').hidden=false;$('emptyState').querySelector('p').textContent=msg}
 
 function defaultStock(){
@@ -207,7 +214,7 @@ function ready(){
  $('osLabel').textContent=loc?loc.label+(cur.parent?' · derivado de '+cur.parent.name:''):cur.setup?PROCESS_CONFIG.part.order_display+' · '+cur.setup.opTitle+' · '+cur.setup.title:cur.parent&&cur.parent.setup?PROCESS_CONFIG.part.order_display+' · derivado de '+cur.parent.name:'Programa avulso · fora do cadastro da OS';
  simCtxApply();
  $('programTitle').textContent=(cur.sha?'SHA-256 '+cur.sha.slice(0,12)+' · ':'')+r.lines.length.toLocaleString('pt-BR')+' linhas · '+cur.origin;
- $('setupTag').hidden=!cur.setup&&!loc;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
+ delete $('setupTag').dataset.target;$('setupTag').hidden=!cur.setup&&!loc;if(cur.setup)$('setupTag').innerHTML='<b>'+esc(cur.setup.opTitle+' · '+cur.setup.title)+'</b><span>'+esc(cur.setup.fix)+' · setup do Processo</span>';
  else if(loc)$('setupTag').innerHTML='<b>'+esc(loc.setupTitle)+'</b><span>'+esc(loc.fix)+(loc.pending?' · '+loc.pending+' item(ns) a conferir pela engenharia':' · conferido')+(loc.back?' · <a href="'+esc(loc.back)+'">voltar ao processo</a>':'')+'</span>';
  $('programDetails').textContent=$('programTitle').textContent;
  cur.stock=settings.stock;cur.geom=P.geom;cur.cavGeo=P.cavGeo;
@@ -359,7 +366,7 @@ function selectTab(name,open=name!=='sim'){
 SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(b=>b.onclick=()=>{selectTab(b.dataset.simTab,true);$('detailsNav').open=false});
  $('closePanel').onclick=()=>{selectTab('sim',false);$('resumeTab').focus({preventScroll:true})};
  $('exportTap').onclick=exportResume;
-function renderTabs(){renderCode();renderGeom();renderToolsTab();renderDiag();renderResume();renderPanels()}
+function renderTabs(){renderTarget();renderCode();renderGeom();renderToolsTab();renderDiag();renderResume();renderPanels()}
 function renderGeom(){
  const g=P.geom;const el=$('geomPanel');if(!g||g.empty){el.innerHTML='<p class="note">'+esc(g?.notes?.join(' ')||'Sem geometria reconhecida.')+'</p>';return}
  const e=g.extent;let h=`<p class="note"><b>Estimativa a partir dos percursos.</b> Não é desenho técnico: o TAP não define o bruto, o sobremetal nem a peça final.</p>`;

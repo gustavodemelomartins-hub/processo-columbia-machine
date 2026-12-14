@@ -11,12 +11,33 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.evaluate(()=>CNCSim.loadExample('O003.TAP'));await p.waitForFunction(()=>CNCSim.state.geom&&CNCSim.state.program==='O003.TAP',null,{timeout:90000});
  await p.click('#cncSim .sim-tabs button[data-sim-tab=stops]');
  assert.match(await p.locator('#sim-stopsTab').textContent(),/Parada programada/);
- // Sem máquina: só a demonstração M0.
+ // Máquina de destino: padrão é a do Processo (Mini Portal, sem posição de troca): só a demonstração M0.
+ assert.equal(await p.locator('#sim-targetMachine').inputValue(),'mini-portal');
  assert.match(await p.locator('#sim-planSim').textContent(),/\(M0\)/);
  // Portal 1 (mesmo perfil base da Portal 2): nada herdado.
- await p.selectOption('#sim-stopMachine','portal-1');assert.match(await p.locator('#sim-stopsPanel').textContent(),/PORTAL 1: posição de troca não cadastrada/);
- // Portal 2: coordenadas do cadastro carregadas sem digitar nada.
- await p.selectOption('#sim-stopMachine','portal-2');
+ await p.selectOption('#sim-targetMachine','portal-1');assert.match(await p.locator('#sim-stopsPanel').textContent(),/PORTAL 1: posição de troca não cadastrada/);
+ // Portal 2 como destino do O003 (escrito para a Mini Portal): prévia e simulação, mas exportação bloqueada pelos G53 da origem.
+ await p.selectOption('#sim-targetMachine','portal-2');
+ assert.match(await p.locator('#sim-targetNote').textContent(),/exportação bloqueada/);
+ await p.fill('#sim-every','4');await p.click('#sim-everyApply');await p.click('#sim-planSim');
+ await p.waitForFunction(()=>CNCSim.state.kind==='stopprog'&&CNCSim.state.geom,null,{timeout:120000});
+ let s=await state();assert.equal(s.program,'O003_PARADA_TESTE_C4_8_PORTAL2.TAP');assert.equal(s.toolStop.exportable,false);assert.equal(await p.locator('#sim-exportTap').isDisabled(),true);
+ assert.match(await p.locator('#sim-stopsPanel').textContent(),/escrito para a MINI PORTAL.*G53.*não são reaproveitadas/s);
+ assert.equal(await p.locator('#sim-targetMachine').isDisabled(),true,'programa gerado fica com a máquina para a qual foi gerado');
+ // Mini Portal sem posição: cadastro local sem conferência simula, mas não exporta; Portal 2 continua igual.
+ await p.click('#sim-planBack');await p.waitForFunction(()=>CNCSim.state.program==='O003.TAP'&&CNCSim.state.geom&&!document.getElementById('sim-targetMachine').disabled,null,{timeout:90000});
+ await p.selectOption('#sim-targetMachine','mini-portal');assert.equal(await p.locator('#sim-stopsPanel .stop-cfg').getAttribute('open'),'');
+ await p.fill('#sim-cfgRetract','150');await p.fill('#sim-cfgY','-1000');await p.fill('#sim-cfgZ','-300');await p.click('#sim-cfgSave');
+ assert.match(await p.locator('#sim-stopsPanel .stop-pos').textContent(),/sem conferência/);
+ await p.click('#sim-planSim');await p.waitForFunction(()=>CNCSim.state.kind==='stopprog'&&CNCSim.state.geom,null,{timeout:120000});
+ s=await state();assert.equal(s.toolStop.machine,'mini-portal');assert.equal(s.toolStop.exportable,false);assert.equal(await p.locator('#sim-exportTap').isDisabled(),true);
+ assert.match(await p.locator('#sim-stopsPanel').textContent(),/conferência dos valores/);
+ const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('columbia-sim-parada-maquinas-v1')));assert.equal(saved.local['portal-2'],undefined,'Portal 2 não recebe valores de outra máquina');
+ // Programa de um processo da Portal 2 (o mesmo O003 como programa de teste local): exporta com a posição da própria Portal 2.
+ const bytes=[...fs.readFileSync(path.join(process.cwd(),'data/cnc/originals/O003.TAP'))];
+ await p.evaluate(b=>CNCSim.openLocal('O003.TAP',new Uint8Array(b),{machineId:'portal-2',label:'teste',setupTitle:'Processo de teste · Portal 2',fix:'fixação de teste'},'stops'),bytes);
+ await p.waitForFunction(()=>CNCSim.state.program==='O003.TAP'&&CNCSim.state.kind!=='stopprog'&&CNCSim.state.geom&&document.getElementById('sim-planSim'),null,{timeout:120000});
+ assert.equal(await p.locator('#sim-targetMachine').inputValue(),'portal-2');
  const pos=await p.locator('#sim-stopsPanel .stop-pos').textContent();assert.match(pos,/Y−1\.497,876/);assert.match(pos,/Z−406,281/);assert.match(pos,/X mantém/);assert.match(pos,/Z150/);
  await p.fill('#sim-every','4');await p.click('#sim-everyApply');
  assert.deepEqual(await p.locator('#sim-stopsPanel .cav-chip.stop b').allTextContents(),['4','8']);
@@ -27,7 +48,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  assert.equal((await state()).selectionColor,'#f2b705','paradas em amarelo no 3D');
  assert.match(await p.locator('#sim-planSim').textContent(),/parada programada/);
  await p.click('#sim-planSim');await p.waitForFunction(()=>CNCSim.state.kind==='stopprog'&&CNCSim.state.geom,null,{timeout:120000});
- let s=await state();assert.equal(s.program,'O003_PARADA_TESTE_C4_8.TAP');assert.equal(s.toolStop.exportable,true);assert.deepEqual(s.toolStop.stops,[4,8]);
+ s=await state();assert.equal(s.program,'O003_PARADA_TESTE_C4_8.TAP');assert.equal(s.toolStop.exportable,true);assert.deepEqual(s.toolStop.stops,[4,8]);
  assert.equal(s.toolStop.trip,2,'ida e volta das duas paradas no 3D');assert.equal(s.stops.length,2,'dois M00');assert.equal(s.cavTotal,12);
  assert.equal(await p.locator('#sim-exportTap').isDisabled(),false);
  const panel=await p.locator('#sim-stopsPanel').textContent();assert.match(panel,/Programa de TESTE/);assert.match(panel,/T1 e G49/);assert.match(panel,/G53 com G43/);assert.match(panel,/bloco a bloco/);
@@ -45,17 +66,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#sim-exportTap')]);assert.equal(dl.suggestedFilename(),'O003_PARADA_TESTE_C4_8.TAP');
  const out=fs.readFileSync(await dl.path(),'latin1').split('\r\n');const orig=fs.readFileSync(path.join(process.cwd(),'data/cnc/originals/O003.TAP'),'latin1').split('\r\n');
  let k=0;for(const l of out)if(k<orig.length&&l===orig[k])k++;assert.equal(k,orig.length,'original inteiro e em ordem');
- assert.equal(out.length-orig.length,6+2*14,'só cabeçalho e blocos das paradas');assert.match(out[1],/PROGRAMA DE TESTE/);
+ assert.equal(out.length-orig.length,7+2*14,'só cabeçalho (com a máquina de destino) e blocos das paradas');assert.match(out[1],/PROGRAMA DE TESTE/);
+ assert.ok(out.includes('(MAQUINA DE DESTINO PORTAL 2 - COMANDO MITSUBISHI M80A)'),'máquina de destino no arquivo');
  await p.click('#sim-stopsPanel summary');assert.match(await p.locator('#sim-stopsPanel .stop-diff').first().textContent(),/\+ G53G0Y-1497\.876/);
- // Mini Portal sem posição: cadastro local sem conferência simula, mas não exporta; Portal 2 continua igual.
- await p.click('#sim-planBack');await p.waitForFunction(()=>CNCSim.state.program==='O003.TAP'&&CNCSim.state.geom&&document.getElementById('sim-stopMachine'),null,{timeout:90000});
- await p.selectOption('#sim-stopMachine','mini-portal');assert.equal(await p.locator('#sim-stopsPanel .stop-cfg').getAttribute('open'),'');
- await p.fill('#sim-cfgRetract','150');await p.fill('#sim-cfgY','-1000');await p.fill('#sim-cfgZ','-300');await p.click('#sim-cfgSave');
- assert.match(await p.locator('#sim-stopsPanel .stop-pos').textContent(),/sem conferência/);
- await p.click('#sim-planSim');await p.waitForFunction(()=>CNCSim.state.kind==='stopprog'&&CNCSim.state.geom,null,{timeout:120000});
- s=await state();assert.equal(s.toolStop.machine,'mini-portal');assert.equal(s.toolStop.exportable,false);assert.equal(await p.locator('#sim-exportTap').isDisabled(),true);
- assert.match(await p.locator('#sim-stopsPanel').textContent(),/conferência dos valores/);
- const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('columbia-sim-parada-maquinas-v1')));assert.equal(saved.local['portal-2'],undefined,'Portal 2 não recebe valores de outra máquina');
  await p.screenshot({path:'artifacts/screens/parada-programada-1440.png'});
- assert.deepEqual(errors,[]);console.log('Parada programada: Portal 2 carregada do cadastro, paradas 4 e 8 em amarelo, ida/volta e M00 simulados, TAP de teste exportado com o original intacto, Mini Portal bloqueada: OK');
+ assert.deepEqual(errors,[]);console.log('Parada programada: Portal 2 carregada do cadastro, paradas 4 e 8 em amarelo, ida/volta e M00 simulados, TAP de teste exportado com o original intacto e a máquina no cabeçalho, O003 da Mini Portal bloqueado para a Portal 2, Mini Portal sem conferência bloqueada: OK');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

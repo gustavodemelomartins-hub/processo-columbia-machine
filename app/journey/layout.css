@@ -137,3 +137,21 @@ body.industrial .pc-shell .stage-how .how-toggle:focus-visible{outline:2px solid
 .rx-warp-msg[data-status=acima]{color:#8a4b00;font-weight:600}.rx-warp-msg[data-status=igual]{color:#8a6d00}
 .rx-note-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-muted)}.rx-note-field input{min-width:0;width:100%;box-sizing:border-box;min-height:36px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;font:15px var(--font-sans)}
 .rx-warp-hist,.rx-hint{margin:0;font-size:12px;color:var(--ink-subtle)}.rx-warp-hist:empty{display:none}
+
+/* Simulador dentro do Processo (14/12): ocupa toda a largura do conteúdo, cabe na tela abaixo da barra da OS
+   (controles de reprodução sempre visíveis, rolagem só no painel lateral) e pode expandir para a tela cheia. */
+body.industrial.process-cnc-open .pc-shell .main,body.industrial.process-cnc-open .pc-shell .main.how-collapsed{grid-template-columns:minmax(0,1fr)}
+body.industrial.process-cnc-open .pc-shell .main>.side-col{display:none}
+body.process-cnc-open #processCncWorkspace{scroll-margin-top:calc(var(--pc-top,72px) + 8px)}
+body.process-cnc-open .process-cnc-heading{padding:6px 12px;min-height:48px;box-sizing:border-box}
+body.process-cnc-open .process-cnc-tools{display:flex;gap:8px;flex-wrap:wrap}
+body.process-cnc-open .process-cnc-tools button{min-height:40px}
+body.process-cnc-open .cnc-sim.sim-embedded{height:calc(100svh - var(--pc-top,72px) - 64px);min-height:600px}
+body.process-cnc-open .cnc-sim.sim-embedded .sim-main{grid-template-columns:minmax(0,1fr) minmax(340px,400px)}
+body.process-cnc-open .cnc-sim.sim-embedded .sim-main.no-panel{grid-template-columns:minmax(0,1fr)}
+@media(min-width:1360px){body.process-cnc-open .cnc-sim.sim-embedded .sim-kpis{order:initial;flex-basis:auto}}
+body.sim-fullscreen{overflow:hidden}
+body.sim-fullscreen #processCncWorkspace{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:var(--surface-page,#fff)}
+body.sim-fullscreen #processCncMount{flex:1;min-height:0;display:flex;flex-direction:column}
+body.sim-fullscreen.process-cnc-open .cnc-sim.sim-embedded{flex:1;height:auto;min-height:0}
+@media(max-width:1100px){body.process-cnc-open .cnc-sim.sim-embedded{height:auto;min-height:0}body.process-cnc-open .cnc-sim.sim-embedded .sim-main{grid-template-columns:minmax(0,1fr)}}

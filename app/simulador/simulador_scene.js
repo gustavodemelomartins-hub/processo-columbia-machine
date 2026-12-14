@@ -87,10 +87,12 @@ function buildProcessSetup(setup){
 function buildMachine(){
  disposeObj(machineGroup);
  const setup=cur&&(cur.setup||(cur.parent&&cur.parent.setup));
- if(setup&&typeof MiniPortalSetup!=='undefined'){machineGroup=buildProcessSetup(setup);machineGroup.visible=$('layerMachine').checked;root3d.add(machineGroup);return}
- machineGroup=new THREE.Group();machineGroup.name='mini-portal-ilustrativa';
+ // Máquina de destino diferente da origem: mesa do cadastro dela (quando houver), nunca o setup da outra máquina.
+ const tgt=typeof targetMachine==='function'?targetMachine():null,org=typeof tmOriginId==='function'?tmOriginId(tmRoot()):null,other=!!(tgt&&org&&tgt.id!==org),tb=other?tmTable(tgt):null;
+ if(setup&&!other&&typeof MiniPortalSetup!=='undefined'){machineGroup=buildProcessSetup(setup);machineGroup.visible=$('layerMachine').checked;root3d.add(machineGroup);return}
+ machineGroup=new THREE.Group();machineGroup.name=other?'maquina-'+tgt.id+(tb?'':'-ilustrativa'):'mini-portal-ilustrativa';
  const s=settings.stock;const metal=mat(0x8094a3,.55,.5),steel=mat(0x526878,.65,.4),dark=mat(0x455661,.55,.5),caseMat=mat(0xe5e9e8,.05,.7);
- const tw=Math.max(1840,s.w+400),td=Math.max(1060,s.h+300);const top=-s.t; // mesa sob o bruto (calços não cadastrados)
+ const tw=Math.max(tb?tb.x:1840,s.w+400),td=Math.max(tb?tb.y:1060,s.h+300);const top=-s.t; // mesa sob o bruto (calços não cadastrados)
  const box=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);machineGroup.add(b);return b};
  box(tw,85,td,0,top-42.5,0,metal);box(tw*.9,130,td*.87,0,top-85-65,0,dark);
  for(let z=-td/2+100;z<=td/2-100;z+=108)box(tw,2,10,0,top+1,z,steel);
@@ -216,12 +218,14 @@ function flushTiles(){
 function buildPath(){
  disposeObj(pathAll);disposeObj(pathDone);
  const p=P.res.points;const n=p.x.length;const pos=[],col=[];P.segOfPoint=new Int32Array(n);let s=0;
- const cCut=new THREE.Color('#225faa'),cRapid=new THREE.Color('#d29138'),cArc=new THREE.Color('#1f7a4d');
+ const cCut=new THREE.Color('#225faa'),cRapid=new THREE.Color('#d29138'),cArc=new THREE.Color('#1f7a4d'),cFin=new THREE.Color('#0d9488');
+ // Faceamento com acabamento: cortes do último passe em verde-água (desbaste fica no azul de corte).
+ let finLine=-1;if(cur&&cur.facing&&cur.facing.finish){const L=new TextDecoder('latin1').decode(cur.bytes).split(/\r\n|\r|\n/);finLine=L.findIndex(l=>/^\(PASSE \d+ DE \d+ .*ACABAMENTO/.test(l))}
  for(let i=1;i<n;i++){
   P.segOfPoint[i]=s;
   if(!(Number.isFinite(p.x[i-1])&&Number.isFinite(p.y[i-1])&&Number.isFinite(p.z[i-1])&&Number.isFinite(p.x[i])&&Number.isFinite(p.y[i])&&Number.isFinite(p.z[i])))continue;
   W(p.x[i-1],p.y[i-1],p.z[i-1],tmp);pos.push(tmp.x,tmp.y,tmp.z);W(p.x[i],p.y[i],p.z[i],tmp);pos.push(tmp.x,tmp.y,tmp.z);
-  const k=p.kind[i];const c=k===0||k===3?cRapid:k===2?cArc:cCut;col.push(c.r,c.g,c.b,c.r,c.g,c.b);s++;
+  const k=p.kind[i];const c=k===0||k===3?cRapid:finLine>=0&&p.block[i]>=finLine?cFin:k===2?cArc:cCut;col.push(c.r,c.g,c.b,c.r,c.g,c.b);s++;
   P.segOfPoint[i]=s;
  }
  // Executado e futuro usam o mesmo buffer: cada segmento é desenhado uma única vez (faixas complementares).

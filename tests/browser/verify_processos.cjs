@@ -36,7 +36,7 @@ const {desbaste,furacao}=require('../fixtures/processos/sinteticos.cjs');
  await p.click('[data-pe-stops]');await p.waitForFunction(()=>CNCSim.state.geom&&CNCSim.state.program==='O001.TAP',null,{timeout:120000});
  let s=await p.evaluate(()=>CNCSim.state);assert.equal(s.setup,null);assert.equal(s.cavTotal,12);
  assert.match(await p.locator('#sim-osLabel').textContent(),/Peça sintética · O001 · Desbaste/);assert.match(await p.locator('#sim-setupTag').textContent(),/OS 10-713 · O003\.TAP/);
- assert.equal(await p.locator('#sim-stopMachine').inputValue(),'portal-2');assert.equal(await p.locator('#sim-stopMachine').isDisabled(),true);
+ assert.equal(await p.locator('#sim-targetMachine').inputValue(),'portal-2','máquina de destino = máquina do processo');
  await p.click('#sim-stopsPanel [data-stopcav="6"]');
  const plans=await p.evaluate(()=>QualityStore.load().plans);const key=Object.keys(plans).find(k=>k.startsWith('proc:'));
  assert.ok(key&&key.endsWith(':O001.TAP'),'plano do processo local em chave própria');assert.deepEqual(plans[key].stops.map(x=>x.after),[6]);assert.equal(plans['O001.TAP'],undefined,'plano da OS intacto');

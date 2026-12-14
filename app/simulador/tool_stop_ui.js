@@ -8,15 +8,14 @@ function stopStore(){try{const s=JSON.parse(localStorage.getItem(STOP_KEY));if(s
 function saveStopStore(s){try{localStorage.setItem(STOP_KEY,JSON.stringify(s))}catch{}}
 function stopMachines(){return typeof MACHINE_PROFILES!=='undefined'?MACHINE_PROFILES.machines:[]}
 // Programa de processo local: a máquina é a do processo (cadastro da própria máquina, nunca de outra).
-function procMachineId(){const l=cur&&(cur.local||cur.parent&&cur.parent.local);return l&&l.machineId||null}
-function stopMachine(){const s=stopStore();const id=procMachineId()||s.selected;return id?CNCToolStop.resolve(stopMachines(),id,s.local):null}
+// Máquina de destino (seletor do topo, target_machine.js): padrão é a do processo; troca livre, dados sempre da própria máquina.
+function stopMachine(){const s=stopStore();const id=targetId();return id?CNCToolStop.resolve(stopMachines(),id,s.local):null}
 const stopHasValues=m=>!!(m&&m.cfg&&CNCToolStop.FIELDS.every(([k])=>Number.isFinite(m.cfg[k])));
 const g53=v=>fmtN(v,3).replace('-','−');
 let toolStopMsg='';
 
 function machineHtml(mc){
- const st=stopStore();
- let h=`<div class="row-field stop-machine"><label for="sim-stopMachine">Máquina</label><select id="sim-stopMachine"${procMachineId()?' disabled title="Máquina do processo"':''}><option value="">Escolha a máquina…</option>${stopMachines().map(m=>`<option value="${esc(m.id)}"${(procMachineId()||st.selected)===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select></div>`;
+ let h=`<p class="stop-machine">Máquina de destino: <b>${mc?esc(mc.name):'não escolhida'}</b> <small>· troque no seletor do topo</small></p>`;
  if(!mc)return h+'<p class="src">A posição de troca é carregada do cadastro de cada máquina.</p>';
  const c=mc.cfg||{};const ready=mc.status.ready;
  h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}</small></p>`
@@ -33,7 +32,6 @@ function machineHtml(mc){
  return h;
 }
 function bindMachine(mc){
- const sel=$('stopMachine');if(sel)sel.onchange=()=>{const s=stopStore();s.selected=sel.value;saveStopStore(s);toolStopMsg='';generationEpoch++;busy(null);renderStops()};
  const save=$('cfgSave');if(save)save.onclick=()=>{const s=stopStore();const n=id=>$(id).value.trim();
   s.local[mc.id]=CNCToolStop.edit(mc.cfg,{retractZ:n('cfgRetract'),changeY:n('cfgY'),changeZ:n('cfgZ'),changeX:n('cfgX')});
   s.local[mc.id]=CNCToolStop.edit(s.local[mc.id],{confirmedBy:n('cfgBy')});saveStopStore(s);renderStops()};
@@ -115,8 +113,8 @@ async function onToolStopResult(r){
  if(!r.candidate){toolStopMsg='Não foi possível montar: '+(r.hard||[]).join(' ');renderStops();return}
  toolStopMsg='';
  const phys=r.stops.map(a=>{const k=(P.phys||[]).findIndex(c=>c.regions.includes(a));return k>=0?k+1:a});
- await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: parada programada em '+root.name+' ('+r.machine.name+'), programa de teste',
-  {parent:root,kind:'stopprog',ids:null,stopprog:{machine:r.machine,stops:phys,total:(P.phys||[]).length||r.stops.length+1,exportable:r.exportable,blocked:r.blocked,pending:r.pending,inserted:r.inserted,source:root.name,
+ await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: parada programada em '+root.name+' · máquina de destino '+r.machine.name+', programa de teste',
+  {parent:root,kind:'stopprog',ids:null,stopprog:{machine:r.machine,target:r.target,targetIssues:r.targetIssues,stops:phys,total:(P.phys||[]).length||r.stops.length+1,exportable:r.exportable,blocked:r.blocked,pending:r.pending,inserted:r.inserted,source:root.name,
    retractZ:r.config.retractZ,change:[r.config.changeY,r.config.changeZ],origLines:r.originalLines,header:r.headerLines}});
  setTimeout(()=>selectTab('stops',true),0);
 }

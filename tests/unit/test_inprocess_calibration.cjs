@@ -42,7 +42,7 @@ for(const [program,expected] of [['O005.TAP',['ACABAMENTO 0,3_G41','ACABAMENTO 0
   assert.deepEqual(inEach,[true,true,true],program+' C'+id+': trechos das três estratégias');
   const body=ns.filter(n=>n>strategyN[0]);for(let i=1;i<body.length;i++)assert.ok(body[i]>body[i-1],'ordem original preservada');
   // Identificação e segurança no cabeçalho do gerado.
-  for(const tag of ['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE','(FINALIDADE CAVIDADE PILOTO)','(ORIGEM '+program,'SHA256 '+sha.slice(0,16).toUpperCase(),'CAVIDADES '+id+' DE 12','(PASSE 3 DE 3','(SIMULACAO NAO CERTIFICA AUSENCIA DE COLISAO)','(MAQUINA MINI PORTAL)'])assert.ok(g.text.includes(tag),tag);
+  for(const tag of ['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE','(FINALIDADE CAVIDADE PILOTO)','(ORIGEM '+program,'SHA256 '+sha.slice(0,16).toUpperCase(),'CAVIDADES '+id+' DE 12','(PASSE 3 DE 3','(SIMULACAO NAO CERTIFICA AUSENCIA DE COLISAO)','(PROCESSO NA MINI PORTAL)'])assert.ok(g.text.includes(tag),tag);
   assert.ok(/M30/.test(g.text.split(/\r?\n/).slice(-3).join(' ')),'encerramento do original');
   assert.ok(!/G41/.test(g.text.split(/\r?\n/).filter((l,i)=>nOf(l)===null&&i>30).join(' ')),'nenhuma linha criada liga compensação');
  }

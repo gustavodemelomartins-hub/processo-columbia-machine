@@ -59,6 +59,12 @@ Reprodução: um único `requestAnimationFrame` move relógio, ferramenta e dese
 - `app/quality/inspection_ui.js`: aba Inspeção dimensional do Processo (`process_inspections`), seções `receiving` e `measurements` no `QualityStore`.
 - `journey_domain.js` → `warpageCheck`; `journey_ui.js`: recebimento com empenamento, faixa compacta, Como fazer recolhível, sem atalhos e sem UI de insert.
 
+## Rodada 14/12/2026 (2ª)
+
+- `app/simulador/target_machine.js` (UI, depois de `facing_ui.js`): máquina de destino, avaliação (`targetGate`) e aplicação a todo resultado de geração (`applyTarget`, chamado em `onWorker`); o Worker escreve a máquina no cabeçalho (`tagTarget`).
+- `facing_multipass.js`: último passe de acabamento e parada na posição de troca da máquina de destino.
+- `process_bridge.js`: altura do simulador no Processo (`--pc-top`) e tela cheia (`body.sim-fullscreen`).
+
 ## Processos (engenharia → operador, 12/12/2026)
 
 - `app/engenharia/process_domain.js` (puro): `readTap` (cabeçalho do CAM: data, tempo, tabela de ferramentas; texto: PERCURSO, T/M6, S, F em mm/min e mm/rot, Z mín, G05, G41/G42, ciclos, M00/M01), tipo de operação pelos nomes de percurso, `referenceLibrary` (setups da OS 10-713 a partir de `data/process.json` + `data/derived/project_data.json`), `matchSetup` (tipo 40, ferramenta 35, percurso 15, máquina 10), `setupFor` (cópia com conferências), `missingPrograms`, `pending`.

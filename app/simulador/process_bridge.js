@@ -5,14 +5,20 @@ async function openInProcess(name,tab='sim'){
  if(location.hash!=='#processo')location.hash='#processo';
  if(typeof stopAnimation==='function')stopAnimation();pause();embedded=true;
  document.body.classList.remove('sim-mode');document.body.classList.add('process-cnc-open');SIM.classList.add('sim-embedded');
- document.getElementById('processCncMount').append(SIM);document.getElementById('processCncWorkspace').hidden=false;
+ document.getElementById('processCncMount').append(SIM);document.getElementById('processCncWorkspace').hidden=false;measureProcessTop();
  document.getElementById('view3DPanel').hidden=true;document.getElementById('drawingPanel').hidden=true;SIM.hidden=false;requestedProcessTab=tab;
  document.querySelectorAll('[data-site-view]').forEach(n=>{if(n.dataset.siteView==='processo')n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
  if(cur&&cur.name===name&&P.geom){selectTab(tab,true);requestedProcessTab=null;resize()}else await loadExample(name);
  document.getElementById('processCncWorkspace').scrollIntoView({block:'start'});
 }
+// Altura do simulador no Processo: a tela menos a barra fixa da OS; tela cheia ocupa a janela toda.
+function measureProcessTop(){const bar=document.querySelector('.ds-osbar');document.documentElement.style.setProperty('--pc-top',(bar?bar.offsetHeight:0)+'px')}
+function setProcessFull(on){document.body.classList.toggle('sim-fullscreen',on);const b=document.getElementById('processCncFull');b.setAttribute('aria-pressed',String(on));b.textContent=on?'Sair da tela cheia':'Tela cheia';requestAnimationFrame(()=>resize())}
+document.getElementById('processCncFull').onclick=()=>setProcessFull(!document.body.classList.contains('sim-fullscreen'));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('sim-fullscreen')&&$('stopCard').hidden)setProcessFull(false)});
+addEventListener('resize',()=>{if(embedded)measureProcessTop()});
 function closeInProcess(){
- if(!embedded)return;pause();cancelMaintenanceDemo();embedded=false;requestedProcessTab=null;SIM.hidden=true;SIM.classList.remove('sim-embedded');simHome.after(SIM);
+ if(!embedded)return;setProcessFull(false);pause();cancelMaintenanceDemo();embedded=false;requestedProcessTab=null;SIM.hidden=true;SIM.classList.remove('sim-embedded');simHome.after(SIM);
  document.getElementById('processCncWorkspace').hidden=true;document.body.classList.remove('process-cnc-open');document.getElementById('view3D').click();
 }
 document.getElementById('processCncClose').onclick=closeInProcess;
