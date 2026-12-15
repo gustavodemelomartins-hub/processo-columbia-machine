@@ -53,6 +53,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  // Outra máquina de destino: prévia e simulação, exportação bloqueada (G53 da Mini Portal); a OS continua na Mini Portal.
  await p.click('#sim-facingBack');await p.waitForFunction(()=>CNCSim.state.program==='O001.TAP'&&CNCSim.state.geom&&CNCSim.state.tab==='facing'&&!document.getElementById('sim-side').hidden,null,{timeout:90000});
  await p.selectOption('#sim-targetMachine','portal-2');assert.match(await p.locator('#sim-targetNote').textContent(),/Mitsubishi M80A.*exportação bloqueada/);
+ // Cabeçalho coerente (15/12): o simulador mostra a máquina de destino; a barra da OS mantém a máquina da OS e mostra o destino.
+ assert.match(await p.locator('#sim-osLabel').textContent(),/Máquina de destino: PORTAL 2$/);assert.doesNotMatch(await p.locator('#sim-osLabel').textContent(),/· MINI PORTAL ·/);
+ assert.equal(await p.locator('#osBar .osbar-target').textContent(),'Simulador: destino PORTAL 2');
  assert.match(await p.locator('#sim-facingPanel').textContent(),/PORTAL 2:.*exportação bloqueada/s);assert.match(await p.locator('#sim-facingPanel').textContent(),/posição de troca da PORTAL 2/);
  assert.equal(await p.evaluate(()=>document.querySelector('#sim-stage canvas')&&CNCSim.state.target),'portal-2');
 await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='facing'&&CNCSim.state.geom,null,{timeout:120000});
@@ -60,7 +63,7 @@ await p.click('#sim-fcGen');await p.waitForFunction(()=>CNCSim.state.kind==='fac
  assert.equal(await p.locator('#sim-exportTap').isDisabled(),true);assert.match(await p.locator('#osBar').textContent(),/MINI PORTAL/);
  assert.equal(await p.evaluate(()=>OPERATOR_CONFIG.machine_id),'mini-portal','máquina da OS não muda');
  // Volta ao Processo na mesma etapa, com o Como fazer.
- await p.click('#processCncClose');assert.equal(await p.evaluate(()=>columbiaJourney.state().currentStage),stageBefore);assert.equal(await p.locator('#stageHow').isVisible(),true);
+ await p.click('#processCncClose');await p.waitForTimeout(50);assert.equal(await p.locator('#osBar .osbar-target').count(),0,'destino some ao fechar o simulador');assert.equal(await p.evaluate(()=>columbiaJourney.state().currentStage),stageBefore);assert.equal(await p.locator('#stageHow').isVisible(),true);
  await p.screenshot({path:'artifacts/screens/simulador-integrado-1440.png'});
  // M32 (linha 22 do O001): sinalizado e explicado no painel, sem bloquear a geração.
  await p.evaluate(()=>CNCSim.openInProcess('O001.TAP','facing'));await p.waitForFunction(()=>CNCSim.state.program==='O001.TAP'&&document.getElementById('sim-fcGen'),null,{timeout:90000});

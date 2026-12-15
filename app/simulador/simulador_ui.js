@@ -28,6 +28,9 @@ self.onmessage=async e=>{
    const res=CNCInterpreter.interpret(text,m.options||{});
    self._cav=CNCResume.detect(res); // cavidades e referências para "Retomar usinagem"
    self._text=text;
+   // Programa gerado pelo simulador e reaberto: camadas (parada programada, retomada) e numeração original.
+   self._lin=/PARADA PROGRAMADA GERADA NO SIMULADOR|RETOMADA GERADA NO SIMULADOR/.test(text)?CNCLineage.analyze(text,self._cav.cavities.length):null;
+   self._cav.lineage=self._lin?{stop:!!self._lin.stop,stops:self._lin.stop?self._lin.stop.head.stops:[],machine:self._lin.stop?self._lin.stop.head.machine:null,source:self._lin.stop?self._lin.stop.head.name:(self._lin.resume&&self._lin.resume.origin?self._lin.resume.origin.name:null),labels:self._lin.labels,labelTotal:self._lin.labelTotal,notes:self._lin.notes}:null;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
    const p={};for(const k in res.points)p[k]=res.points[k].slice(); // cópia: o original fica no Worker para a geometria
@@ -44,7 +47,7 @@ self.onmessage=async e=>{
   if(m.type==='resume'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
-   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
+   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCLineage.resume(self._text,m.ids,{res:self._last,det:self._cav,analysis:self._lin||{stop:null,resume:null,labels:null,labelTotal:null,notes:[]},name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target),keepStops:m.keepStops,machine:m.machine});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
    // Cavidade piloto (demonstração): o candidato é interpretado de novo e recebe M0 depois da última cavidade.
    if(m.stopAfterLast&&g.candidate&&!m.inprocess){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
     if(k)g.text=CNCPlan.insertStops(r2.lines,d2.cavities,[{after:k,action:'piloto'}],{sep,allowLast:true,header:m.header,label:()=>m.stopLabel||'CAVIDADE PILOTO - MEDIR'}).text;
@@ -76,7 +79,7 @@ self.onmessage=async e=>{
   if(m.type==='toolstop'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo a parada programada…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
-   const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});delete g.map;
+   const lb=self._lin&&self._lin.labels;const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target),labels:lb||undefined,labelTotal:lb?self._lin.labelTotal:undefined});delete g.map;
    g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;self.postMessage({type:'toolstop',result:g});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
@@ -146,7 +149,7 @@ function onWorker(e){
  if(m.type==='progress')busy(m.text);
  else if(m.type==='error'){busy(null);alertBox('Falha ao interpretar: '+m.message)}
  else if(m.type==='interp'){
-  P.res=m.res;P.geom=null;
+  P.res=m.res;P.geom=null;if(cur)cur.lineage=m.res.resume&&m.res.resume.lineage||null;
   P.trip=cur&&cur.stopprog?schematicTrip(m.res,cur.stopprog):null; // ida à troca: posição esquemática só na vista
   for(const t of m.res.camTools)if(!settings.tools[t.t])settings.tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius,source:'cabeçalho do CAM (linha '+t.line+')',name:t.name};
   post({type:'infer',tools:settings.tools});
@@ -484,7 +487,7 @@ $('quickExamples').querySelectorAll('button').forEach(b=>b.onclick=()=>loadExamp
 
 // ---------- vista no site: Processo | Simulador CNC ----------
 // Troca de vista no mesmo documento: a jornada fica intacta (nada é recarregado nem apagado).
-function showSimulator(on){
+function showSimulator(on){setTimeout(()=>{try{syncOsBarTarget()}catch{}},0);
  if(embedded){if(!on)return;closeInProcess()}
  if(on===!SIM.hidden)return;
  if(!on)pause();

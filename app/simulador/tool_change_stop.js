@@ -66,13 +66,18 @@ function fileName(source,after){const base=String(source||'programa').replace(/\
 // Último bloco G05 / G05.1 antes de uma linha (para reativar com o mesmo texto do original).
 function lastBlock(res,line,re){for(let l=line;l>=0;l--){if(re.test(codeOf(res.lines[l])))return stripN(res.lines[l]).trim()}return null}
 
+// Validação física registrada por funcionalidade (data/machines.json → toolChangeStop.physicalValidation).
+// Só a funcionalidade pedida conta: posição segura validada não valida outra função.
+function validation(cfg,feature){const v=cfg&&cfg.physicalValidation&&cfg.physicalValidation[feature];return v&&v.validated===true?(v.date?v.date.split('-').reverse().join('/'):'data não registrada')+(v.by?', '+v.by:''):null}
 // ---------- geração ----------
 // det = CNCResume.detect(res). after = cavidades (1..total-1) depois das quais parar. machine = resolve(...).
 function generate(res,det,after,machine,opt={}){
   const hard=[],issues=[],notes=[];
   const cfg=machine&&machine.cfg;const total=det.cavities.length;
   const stops=[...new Set((after||[]).map(Number))].filter(a=>Number.isInteger(a)&&a>=1&&a<total).sort((a,b)=>a-b);
-  const out={candidate:false,exportable:false,test:true,hard,issues,notes,pending:[],stops:[],text:null,fileName:fileName(opt.name,stops),machine:machine?{id:machine.id,name:machine.name}:null};
+  // opt.labels: número original de cada cavidade (programa retomado); só texto, as paradas são por posição.
+  const lab=id=>Array.isArray(opt.labels)&&Number.isFinite(opt.labels[id-1])?opt.labels[id-1]:id;const labTotal=Number.isFinite(opt.labelTotal)?opt.labelTotal:total;
+  const out={candidate:false,exportable:false,test:true,hard,issues,notes,pending:[],stops:[],labels:stops.map(lab),text:null,fileName:fileName(opt.name,stops.map(lab)),machine:machine?{id:machine.id,name:machine.name}:null};
   const done=()=>{out.blocked=[...hard,...issues.map(i=>i.msg)];out.exportable=out.candidate&&!out.blocked.length;return out};
   if(!machine)hard.push('Escolha a máquina: a posição de troca é de cada máquina.');
   else if(!machine.status.ready&&!(cfg&&FIELDS.every(([k])=>fin(cfg[k]))))hard.push(machine.name+': parada programada não configurada ('+machine.status.missing.join(', ')+').');
@@ -120,7 +125,7 @@ function generate(res,det,after,machine,opt={}){
     '(ORIGEM '+ascii(opt.name||'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')',
     '(MAQUINA '+ascii(machine.name)+' - TROCA G53'+(fin(cfg.changeX)?' X'+f3(cfg.changeX):'')+' Y'+f3(cfg.changeY)+' Z'+f3(cfg.changeZ)+' - RETRACAO Z'+f3(cfg.retractZ)+')',
     '(POSICAO DE TROCA SEM COLISAO NAO VERIFICADA - CONFERIR COM A FERRAMENTA DO PROGRAMA)',
-    '(PARADAS APOS CAVIDADES '+stops.join(' ')+' DE '+total+')'];
+    '(PARADAS APOS CAVIDADES '+stops.map(lab).join(' ')+' DE '+labTotal+')'];
   if(opt.targetLine)header.splice(1,0,opt.targetLine);
   const push=(t,o)=>{lines.push(t);map.push(o)};
   let k=0;
@@ -129,7 +134,7 @@ function generate(res,det,after,machine,opt={}){
     if(l===0&&/^\s*%/.test(line))header.forEach(h=>push(h,-1));
     const x=byEnd.get(l);if(!x)return;k++;
     const s=x.s,n=x.next;const at=lines.length;const st=[];const em=t=>{push(t,-1);st.push(t)};
-    em('(PARADA PROGRAMADA '+k+' DE '+stops.length+' - APOS CAVIDADE '+x.after+' DE '+total+' - T'+s.tool+')');
+    em('(PARADA PROGRAMADA '+k+' DE '+stops.length+' - APOS CAVIDADE '+lab(x.after)+' DE '+labTotal+' - T'+s.tool+')');
     if(x.g05)em('G05P0');
     if(x.g051)em('G05.1Q0');
     em('G0Z'+f3(cfg.retractZ));
@@ -149,18 +154,21 @@ function generate(res,det,after,machine,opt={}){
     if(x.g05)em(lastBlock(res,x.cav.lines.end,/G0*5(?![\d.])P/)||'G05P'+s.g05);
     em('F'+f4(s.F).replace(/\.$/,''));
     inserted.push({after:x.after,lines:[at+1,lines.length],next:n.id,blocks:st,endLine:x.cav.lines.end,context:[res.lines[x.cav.lines.end],res.lines[n.lines.entry]]});
-    if(x.why.length)issues.push({msg:'Parada depois da cavidade '+x.after+': '+x.why.join('; ')+'.',line:at+1});
+    if(x.why.length)issues.push({msg:'Parada depois da cavidade '+lab(x.after)+': '+x.why.join('; ')+'.',line:at+1});
   });
   Object.assign(out,{candidate:true,text:lines.join(sep),map,inserted,stops,tool,originalLines:res.lines.length,headerLines:header.length,config:{retractZ:cfg.retractZ,changeX:fin(cfg.changeX)?cfg.changeX:null,changeY:cfg.changeY,changeZ:cfg.changeZ}});
   const v=verify(res,det,out,cfg,opt);out.verify=v;issues.push(...v.problems);
   // Pendências físicas: nunca resolvidas pelo simulador.
   const pend=out.pending;
   pend.push('Rodar este programa de teste em bloco a bloco e com rápido reduzido antes de liberar para produção.');
+  const pv=validation(cfg,'paradaProgramada');
+  if(pv)pend.push('Parada programada validada fisicamente na '+machine.name+' ('+pv+'). Este programa novo continua sendo programa de teste: primeira execução supervisionada, conferindo fixação e altura da peça.');
+  else{
   pend.push('A posição de troca foi levantada com T1 e G49. Conferir na máquina se ela serve para a T'+tool+' (comprimento e diâmetro diferentes).');
-  pend.push('G53 com G43 ativo: confirmar no comando se o G53 desconsidera o comprimento da ferramenta (H) nas idas a Y e Z.');
+  pend.push('G53 com G43 ativo: confirmar no comando se o G53 desconsidera o comprimento da ferramenta (H) nas idas a Y e Z.');}
   pend.push('Retomada com '+stripN(det.home.text).trim()+' e G43 H'+(plans[0].s?plans[0].s.H:'?')+': conferir a altura da ponta antes de descer à peça.');
   if(plans.some(x=>x.g05||x.g051))pend.push('G05 ativo no original: a parada desliga com G05P0 antes de sair da peça e religa com o bloco do original na volta. Confirmar no manual do comando as restrições de G53 e M00 nesse modo.');
-  pend.push('Caminho até a posição de troca sem colisão não verificado: fixação, cabeçote e cursos da máquina não estão cadastrados.');
+  if(!pv)pend.push('Caminho até a posição de troca sem colisão não verificado: fixação, cabeçote e cursos da máquina não estão cadastrados.');
   return done();
 }
 
@@ -227,6 +235,6 @@ function verify(res,det,gen,cfg,opt={}){
   return {ok:!problems.length,problems,cutPoints:cutPts,cutLength:cutLen,lines:r2.lines.length,sequences:seq,fingerprint:h2.toString(16).padStart(8,'0')};
 }
 
-const api={configStatus,resolve,edit,generate,verify,fileName,rangeLabel,FIELDS};
+const api={configStatus,resolve,edit,generate,verify,fileName,rangeLabel,validation,FIELDS};
 if(node)module.exports=api;else root.CNCToolStop=api;
 })(typeof self!=='undefined'?self:globalThis);

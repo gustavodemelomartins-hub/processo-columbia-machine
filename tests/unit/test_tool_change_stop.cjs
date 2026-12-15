@@ -51,7 +51,17 @@ assert.equal(g.verify.ok,true);
 let cutsO=0;for(let i=1;i<o3.res.points.kind.length;i++)if([1,2,4].includes(o3.res.points.kind[i]))cutsO++;
 assert.equal(g.verify.cutPoints,cutsO,'nenhuma cavidade pulada ou repetida');
 assert.deepEqual(g.verify.sequences[0].sequence,['Z','G53 Y','G53 Z','M00','G53 Z','XY','Z']);
-assert.ok(g.pending.some(p=>/T1 e G49/.test(p))&&g.pending.some(p=>/G53 com G43/.test(p))&&g.pending.some(p=>/colis/.test(p)),'pendências físicas sempre listadas');
+// Portal 2: parada programada validada na fábrica (15/12/2026) → registrada como validada, programa novo continua de teste.
+assert.ok(g.pending.some(p=>/Parada programada validada fisicamente na PORTAL 2 \(15\/12\/2026, Gustavo\).*programa de teste/.test(p)),'validação física registrada');
+assert.match(g.text,/\(PROGRAMA DE TESTE - PARADA PROGRAMADA GERADA NO SIMULADOR\)/);
+// Sem validação registrada (mesma posição, sem o registro): pendências físicas listadas.
+{const nv=Object.assign({},portal2,{cfg:Object.assign({},portal2.cfg,{physicalValidation:null})});const g0=T.generate(o3.res,o3.det,[4,8],nv,{name:'O003.TAP'});
+ assert.ok(g0.pending.some(p=>/T1 e G49/.test(p))&&g0.pending.some(p=>/G53 com G43/.test(p))&&g0.pending.some(p=>/colis/.test(p)),'pendências físicas listadas sem validação');}
+// Validação por funcionalidade: posição segura validada não valida outra função.
+assert.equal(T.validation(portal2.cfg,'paradaProgramada'),'15/12/2026, Gustavo');assert.equal(T.validation(portal2.cfg,'faceamentoMultipasse'),null);
+{const p1=T.resolve(machines,'portal-1',null);assert.equal(T.validation(p1.cfg,'faceamentoMultipasse'),'15/12/2026, Gustavo');assert.equal(T.validation(p1.cfg,'paradaProgramada'),null);
+ assert.deepEqual(p1.cfg.physicalValidation.posicaoSegura.coordinates,{changeX:-74.277,changeY:-1696.939,changeZ:-457.692});}
+assert.deepEqual(portal2.cfg.physicalValidation.posicaoSegura.coordinates,{changeX:null,changeY:-1497.876,changeZ:-406.281});
 // Interpretação do gerado: M00 parado com spindle e refrigeração desligados; XY só na altura de máquina.
 {const r2=C.interpret(g.text);const k=r2.modalKeys;const line=L.indexOf(blk[6]);const s=r2.modalAt[line];
  assert.equal(s[k.indexOf('spindle')],5);assert.equal(s[k.indexOf('coolant')],9);

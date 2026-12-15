@@ -119,3 +119,8 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 
 - Posição informada pelo Gustavo: G53 X−74,277 Y−1696,939 Z−457,692 (cadastrada). Pendente: validação física da ida (X/Y juntos em rápido, depois Z) e da volta com o T1, em bloco a bloco e rápido reduzido.
 - Retração Z em coordenada de peça da Portal 1 não informada: sem ela a Parada programada por cavidade (O003 etc.) não exporta na Portal 1.
+
+## Programas reabertos e validação física (15/12/2026)
+
+- O O003 de 34 cavidades do teste real não está no repositório (público): os testes usam o O003.TAP de 12 cavidades com paradas 4/8 e retomada 5–12, o mesmo mecanismo. Conferir na fábrica o arquivo `O003_PARADA_TESTE_C9_18_27.TAP` retomado da 10 à 34 com paradas 18 e 27.
+- Validações físicas registradas: Portal 1 (posição segura; faceamento multipasse com M0) e Portal 2 (posição segura; parada programada no desbaste). Faceamento na Portal 2 e parada por cavidade na Portal 1 seguem sem validação; a Portal 1 ainda não tem retração Z de peça.

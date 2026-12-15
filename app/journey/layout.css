@@ -155,3 +155,4 @@ body.sim-fullscreen #processCncWorkspace{position:fixed;inset:0;z-index:200;disp
 body.sim-fullscreen #processCncMount{flex:1;min-height:0;display:flex;flex-direction:column}
 body.sim-fullscreen.process-cnc-open .cnc-sim.sim-embedded{flex:1;height:auto;min-height:0}
 @media(max-width:1100px){body.process-cnc-open .cnc-sim.sim-embedded{height:auto;min-height:0}body.process-cnc-open .cnc-sim.sim-embedded .sim-main{grid-template-columns:minmax(0,1fr)}}
+.osbar-target{color:#9a3412!important;font-weight:600!important}

@@ -29,6 +29,13 @@ def validate(root: Path, config: dict):
  # retractZ (zero peça) pode faltar: aí só o faceamento multipasse (saída pelo G53 Z do programa) usa a posição.
  num=lambda v:isinstance(v,(int,float)) and not isinstance(v,bool)
  for mid,st in stops:require(st.get('stopCode')=='M00' and all(num(st.get(k)) for k in ('changeY','changeZ')) and (st.get('retractZ') is None or num(st.get('retractZ'))) and (st.get('changeX') is None or num(st.get('changeX'))) and st.get('confirmedBy'),'Parada programada incompleta: '+mid)
+ # Validação física por funcionalidade (15/12/2026): a posição validada fica registrada e o cadastro não pode divergir dela.
+ for mid,st in stops:
+  pv=st.get('physicalValidation')
+  if isinstance(pv,dict) and (pv.get('posicaoSegura') or {}).get('validated'):
+   c=pv['posicaoSegura'].get('coordinates') or {}
+   require(all(c.get(k)==st.get(k) for k in ('changeX','changeY','changeZ')),'Posição segura validada alterada sem nova validação: '+mid)
+  require(pv is None or isinstance(pv,dict),'Validação física deve ser registrada por funcionalidade: '+mid)
  coords=[(st['changeY'],st['changeZ']) for _,st in stops];require(len(coords)==len(set(coords)),'Posição de troca repetida entre máquinas')
  require(config['fixture']['support_count']==len(config['fixture']['schematic_coordinates_mm']),'Número de calços divergente')
  require(config['simulation']['part_mm']['thickness']==config['fixture']['face_method']['pre_heat_target_mm'],'Espessura 3D divergente do processo')

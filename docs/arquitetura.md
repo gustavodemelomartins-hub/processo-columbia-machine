@@ -80,3 +80,8 @@ Parser → derivados é uma mudança de engenharia, separada da apresentação. 
 Processo → interface exige build. Estado do operador → localStorage não volta para JSON industrial. Não incorporar fixtures, medições ou fotos de testes ao HTML publicado. O runtime de máquina adicional é histórico e permanece isolado; o piloto não expõe seletor de máquinas.
 
 A evolução futura pode extrair o restante do renderer e reduzir o HTML, com testes de comportamento antes/depois. Essa extração ampla ficou fora do prazo do protótipo para preservar a simulação.
+
+## Rodada 15/12/2026 (programas reabertos)
+
+- `app/simulador/program_lineage.js` (núcleo, Worker e Node): camadas de programas gerados pelo simulador (parada programada, retomada). Camada de parada aceita só com regeneração idêntica do corpo; retomada sobre o programa de dentro + paradas mantidas regeneradas com a máquina de destino. `CNCResume.generate` e `CNCToolStop.generate` aceitam `opt.labels`/`opt.labelTotal` (numeração original, só texto).
+- Causa raiz do bloqueio no teste real: a detecção de cavidades do programa com paradas pegava o `G0 X Y` da volta da troca como entrada da cavidade seguinte; a altura de chegada vinha depois de um G53 (Z de peça desconhecido → ZNaN) e o estado modal ali tinha o H0 do bloco de retorno do programa (`G53G0Z0H0`), daí o `G43 H0` da transição e a divergência de posição no G43 copiado. As validações bloquearam corretamente; nada foi afrouxado.

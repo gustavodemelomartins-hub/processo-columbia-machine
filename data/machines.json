@@ -41,8 +41,30 @@
         "stopCode": "M00",
         "confirmedBy": "Gustavo · posição de parada da Portal 1 informada em 14/12/2026 para o teste real de faceamento multipasse",
         "source": "Informado pelo Gustavo em 14/12/2026 (coordenadas de máquina G53). Valores exclusivos da Portal 1.",
-        "physicalValidation": null,
-        "physicalValidationNote": "Pendente: primeira execução em bloco a bloco e rápido reduzido, conferindo a ida e a volta com o T1 do faceamento. Retração Z em coordenada de peça (usada pela Parada programada por cavidade) não informada."
+        "physicalValidation": {
+          "posicaoSegura": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Posição segura validada fisicamente em teste real na fábrica.",
+            "coordinates": {
+              "changeX": -74.277,
+              "changeY": -1696.939,
+              "changeZ": -457.692
+            }
+          },
+          "faceamentoMultipasse": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Faceamento multipasse com ida à posição segura e M0 validado em teste real na fábrica."
+          },
+          "paradaProgramada": {
+            "validated": false,
+            "note": "Não testada na Portal 1 (retração Z de peça não informada)."
+          }
+        },
+        "physicalValidationNote": "Validado na fábrica em 15/12/2026: posição segura e faceamento multipasse com M0. Parada programada por cavidade não testada nesta máquina. Cada programa novo continua sendo programa de teste."
       }
     },
     {
@@ -62,8 +84,30 @@
         "stopCode": "M00",
         "confirmedBy": "Gustavo · levantado no painel da Portal 2 com T1 e G49 ativos (11/12/2026)",
         "source": "Informado pelo Gustavo em 11/12/2026: posição levantada no painel da máquina. Valores exclusivos da Portal 2.",
-        "physicalValidation": null,
-        "physicalValidationNote": "Pendente: validar trajetória, G53 com G43 e a posição com a ferramenta do programa (ex.: T3 do O003) em bloco a bloco e rápido reduzido."
+        "physicalValidation": {
+          "posicaoSegura": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Posição segura validada fisicamente em teste real na fábrica.",
+            "coordinates": {
+              "changeX": null,
+              "changeY": -1497.876,
+              "changeZ": -406.281
+            }
+          },
+          "paradaProgramada": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Parada programada durante o desbaste das cavidades validada em teste real na fábrica."
+          },
+          "faceamentoMultipasse": {
+            "validated": false,
+            "note": "Não testado na Portal 2."
+          }
+        },
+        "physicalValidationNote": "Validado na fábrica em 15/12/2026: posição segura e parada programada durante o desbaste das cavidades. Faceamento multipasse não testado nesta máquina. Cada programa novo continua sendo programa de teste."
       }
     },
     {

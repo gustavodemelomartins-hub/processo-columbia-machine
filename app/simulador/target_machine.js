@@ -23,6 +23,7 @@ function targetId(){
  const r=tmRoot();if(!r)return null;const s=tmStore();
  const k=tmKey(r);if(s[k]&&tmMachine(s[k]))return s[k];
  const o=tmOriginId(r);if(o)return o;
+ const lin=r.lineage;if(lin&&lin.machine){const mm=tmMachines().find(x=>x.name===lin.machine);if(mm)return mm.id} // programa reaberto: máquina das paradas do arquivo
  const legacy=typeof stopStore==='function'?stopStore().selected:'';return legacy&&tmMachine(legacy)?legacy:null;
 }
 function targetMachine(){return tmMachine(targetId())}
@@ -79,6 +80,10 @@ function renderTarget(){
  note.dataset.state=bad.length?'bad':warn.length?'warn':'ok';
  note.textContent=(cur.parent?'Gerado para '+(m?m.name:'máquina não informada')+' · ':'')+parts.join(' · ')+(bad.length?' · exportação bloqueada':warn.length?' · '+warn.length+' aviso(s)':'');
  note.title=g.issues.map(i=>(i.block?'Bloqueia: ':'Aviso: ')+i.msg).join('\n');
+ // Cabeçalho do simulador: com destino diferente do processo, a máquina de destino aparece no lugar da do processo.
+ const ol=$('osLabel');if(ol){const base=ol.textContent.replace(/ · Máquina de destino: [^·]*$/,'');const on=tmMachine(o);
+  ol.textContent=m&&o&&m.id!==o?(on?base.replace(' · '+on.name,' · processo '+on.name):base)+' · Máquina de destino: '+m.name:base}
+ syncOsBarTarget();
  // Etiqueta do 3D: com outra máquina, o setup do Processo (fixação da OS) não vale; mostra a mesa do cadastro dela.
  const tag=$('setupTag');if(!tag)return;
  if(m&&o&&m.id!==o){if(!tag.dataset.target){tag.dataset.orig=tag.innerHTML;tag.dataset.origHidden=tag.hidden?'1':''}tag.dataset.target='1';tag.hidden=false;
@@ -90,3 +95,17 @@ function targetIssuesHtml(r){
  return `<details class="resume-table target-issues"${list.some(i=>i.block)?' open':''}><summary>Máquina de destino: ${esc(targetLabel(r))} (${list.length})</summary><ul>${list.map(i=>`<li class="src"${i.block?' data-block="true"':''}>${i.block?'<b>Bloqueia:</b> ':''}${esc(i.msg)}</li>`).join('')}</ul></details>`;
 }
 $('targetMachine').onchange=e=>{setTarget(e.target.value);generationEpoch++;busy(null);if(typeof toolStopMsg!=='undefined')toolStopMsg='';buildMachine();requestRender();renderTarget();renderPanels()};
+
+// Barra da OS (Processo) com o simulador aberto: a máquina da OS não muda, mas o destino diferente fica à vista.
+function syncOsBarTarget(){
+ const m=targetMachine(),o=tmOriginId(tmRoot());
+ // Topo do site: com o simulador na tela, a máquina mostrada é a de destino quando difere da máquina da OS.
+ const jm=document.getElementById('jobMachineName');
+ if(jm){const job=jm.dataset.job||jm.textContent;const show=!SIM.hidden&&m&&m.name!==job;
+  if(show){jm.dataset.job=job;jm.textContent='Destino: '+m.name;jm.title='Máquina de destino do simulador; a máquina da OS continua '+job}
+  else if(jm.dataset.job){jm.textContent=jm.dataset.job;delete jm.dataset.job;jm.title=''}}
+ const cell=document.querySelector('.osbar-machine');if(!cell)return;let sm=cell.querySelector('.osbar-target');
+ const emb=document.body.classList.contains('process-cnc-open');
+ if(!(emb&&m&&o&&m.id!==o)){if(sm)sm.remove();return}
+ if(!sm){sm=document.createElement('small');sm.className='osbar-target';cell.append(sm)}sm.textContent='Simulador: destino '+m.name;
+}

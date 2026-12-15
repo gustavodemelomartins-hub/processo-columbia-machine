@@ -268,7 +268,9 @@ function generate(text,cfg={},opt={}){
   if(a.flagged.length)out.pending.push('Código não interpretado pelo simulador no original ('+a.flagged.map(l=>stripN(a.lines[l]).trim()).join(', ')+'): repetido em cada passe na mesma posição do original, como ao rodar o programa de novo. Confirmar na máquina o que ele faz.');
   out.pending.push('Rodar este programa de teste em bloco a bloco e com rápido reduzido antes do uso produtivo.');
   out.pending.push('A simulação não certifica ausência de colisão nem a fixação: conferir garras, calços e altura da peça.');
-  if(stops.length&&mc)out.pending.push('A parada usa a posição de troca cadastrada da '+mc.name+' ('+stopLines.join(' · ')+'; '+(mc.cfg.confirmedBy||'conferida')+'). Validar a ida e a volta com a ferramenta deste programa.');
+  const fv=mc&&mc.cfg.physicalValidation&&mc.cfg.physicalValidation.faceamentoMultipasse;
+  if(stops.length&&mc&&fv&&fv.validated===true)out.pending.push('Faceamento multipasse com parada na posição segura validado fisicamente na '+mc.name+' ('+(fv.date?fv.date.split('-').reverse().join('/'):'')+(fv.by?', '+fv.by:'')+'; '+stopLines.join(' · ')+'). Este programa novo continua sendo programa de teste: primeira execução supervisionada.');
+  else if(stops.length&&mc)out.pending.push('A parada usa a posição de troca cadastrada da '+mc.name+' ('+stopLines.join(' · ')+'; '+(mc.cfg.confirmedBy||'conferida')+'). Faceamento multipasse não validado fisicamente nesta máquina: validar a ida e a volta com a ferramenta deste programa.');
   else if(stops.length&&a.park)out.pending.push('A parada usa a posição final do próprio programa ('+a.park.text+'), onde a máquina já para ao fim de cada execução; a máquina não tem posição de troca levantada. Conferir que dá acesso seguro aos insertos.');
   if(fo)out.pending.push('Acabamento: S'+fw(fRpm)+' e F'+fw(sc(a.cutFeed))+' ('+fw(pct)+'% do avanço de corte) e sobremetal '+fz(d.finishStock)+' mm são valores do operador: conferir com a ferramenta, os insertos, o material e a máquina.');
   out.blocked.push(...out.checks.filter(c=>!c.ok).map(c=>c.label+': '+c.detail));

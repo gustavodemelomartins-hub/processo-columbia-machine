@@ -1061,6 +1061,7 @@ body.sim-fullscreen #processCncWorkspace{position:fixed;inset:0;z-index:200;disp
 body.sim-fullscreen #processCncMount{flex:1;min-height:0;display:flex;flex-direction:column}
 body.sim-fullscreen.process-cnc-open .cnc-sim.sim-embedded{flex:1;height:auto;min-height:0}
 @media(max-width:1100px){body.process-cnc-open .cnc-sim.sim-embedded{height:auto;min-height:0}body.process-cnc-open .cnc-sim.sim-embedded .sim-main{grid-template-columns:minmax(0,1fr)}}
+.osbar-target{color:#9a3412!important;font-weight:600!important}
 
 /* Simulador CNC dentro do site do Processo: tudo escopado em .cnc-sim para não tocar na jornada. */
 .cnc-sim[hidden],.cnc-sim [hidden]{display:none!important}
@@ -2826,8 +2827,30 @@ const MACHINE_PROFILES={
         "stopCode": "M00",
         "confirmedBy": "Gustavo · posição de parada da Portal 1 informada em 14/12/2026 para o teste real de faceamento multipasse",
         "source": "Informado pelo Gustavo em 14/12/2026 (coordenadas de máquina G53). Valores exclusivos da Portal 1.",
-        "physicalValidation": null,
-        "physicalValidationNote": "Pendente: primeira execução em bloco a bloco e rápido reduzido, conferindo a ida e a volta com o T1 do faceamento. Retração Z em coordenada de peça (usada pela Parada programada por cavidade) não informada."
+        "physicalValidation": {
+          "posicaoSegura": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Posição segura validada fisicamente em teste real na fábrica.",
+            "coordinates": {
+              "changeX": -74.277,
+              "changeY": -1696.939,
+              "changeZ": -457.692
+            }
+          },
+          "faceamentoMultipasse": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Faceamento multipasse com ida à posição segura e M0 validado em teste real na fábrica."
+          },
+          "paradaProgramada": {
+            "validated": false,
+            "note": "Não testada na Portal 1 (retração Z de peça não informada)."
+          }
+        },
+        "physicalValidationNote": "Validado na fábrica em 15/12/2026: posição segura e faceamento multipasse com M0. Parada programada por cavidade não testada nesta máquina. Cada programa novo continua sendo programa de teste."
       }
     },
     {
@@ -2847,8 +2870,30 @@ const MACHINE_PROFILES={
         "stopCode": "M00",
         "confirmedBy": "Gustavo · levantado no painel da Portal 2 com T1 e G49 ativos (11/12/2026)",
         "source": "Informado pelo Gustavo em 11/12/2026: posição levantada no painel da máquina. Valores exclusivos da Portal 2.",
-        "physicalValidation": null,
-        "physicalValidationNote": "Pendente: validar trajetória, G53 com G43 e a posição com a ferramenta do programa (ex.: T3 do O003) em bloco a bloco e rápido reduzido."
+        "physicalValidation": {
+          "posicaoSegura": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Posição segura validada fisicamente em teste real na fábrica.",
+            "coordinates": {
+              "changeX": null,
+              "changeY": -1497.876,
+              "changeZ": -406.281
+            }
+          },
+          "paradaProgramada": {
+            "validated": true,
+            "date": "2026-12-15",
+            "by": "Gustavo",
+            "note": "Parada programada durante o desbaste das cavidades validada em teste real na fábrica."
+          },
+          "faceamentoMultipasse": {
+            "validated": false,
+            "note": "Não testado na Portal 2."
+          }
+        },
+        "physicalValidationNote": "Validado na fábrica em 15/12/2026: posição segura e parada programada durante o desbaste das cavidades. Faceamento multipasse não testado nesta máquina. Cada programa novo continua sendo programa de teste."
       }
     },
     {
@@ -3233,7 +3278,7 @@ function toolRow(id,file){
  ].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'+(OPERATOR_CONFIG.tool_mounting.tools[id]?.visual_reference?'<p class="tool-visual-reference">3D: corte útil de referência '+exactLength(toolDimensions(id).cut)+' · montagem '+exactLength(toolDimensions(id).mount)+' ('+(physical.mount===null?'referência do operador':'medida')+'). Porta-ferramenta genérico.</p>':'')+toolPhotoMarkup(id,'sidebar')+'</article>';
 }
 function renderWorkTools(){
- $('jobMachineName').textContent=tooling.profile(tooling.jobMachineId).name;$('workToolCount').textContent=DATA.tools.length+' ferramentas';
+ {const jm=$('jobMachineName');const n=tooling.profile(tooling.jobMachineId).name;if(jm.dataset.job)jm.dataset.job=n;else jm.textContent=n}$('workToolCount').textContent=DATA.tools.length+' ferramentas';
  const active=programTools(),priority=toolPriority(),rank=t=>{const i=priority.order.indexOf(t.id);return i<0?Infinity:i};
  const tools=[...DATA.tools].sort((a,b)=>rank(a)-rank(b));
  $('workToolList').dataset.order=priority.order.join(',');
@@ -3690,6 +3735,7 @@ function renderOsBar(){
   '<div class="osbar-cell osbar-remaining"><span class="osbar-label">Usinagem restante</span><strong id="journeyRemaining">'+(timing.remainingSeconds===null?'A definir':'~'+plannedDuration(timing.remainingSeconds))+'</strong><small>estimativa · TAP + '+OPERATOR_CONFIG.process_timing.allowance_percent+'%</small></div>'+
  '</div>';
  $('goCurrentStage').onclick=()=>jGoTo(p.current);
+ if(window.CNCSim&&CNCSim.syncOsBar)CNCSim.syncOsBar();
 }
 function jGoTo(item){
  if(!item){if(PENDING_OPERATION<0){jOpenView('heat');return}state.journey.view=null;persist();selectOperation(PENDING_OPERATION);journeyRender();return}
@@ -4711,7 +4757,9 @@ function generate(res,det,ids,opt={}){
   const uniq=[...new Set(ids.map(Number))].filter(id=>det.cavities[id-1]);
   const sel=(opt.keepOrder?uniq:uniq.sort((a,b)=>a-b)).map(id=>det.cavities[id-1]);
   const stopAfter=Number.isInteger(opt.stopAfter)&&sel.some((c,i)=>c.id===opt.stopAfter&&i<sel.length-1)?opt.stopAfter:null;
-  const result={ok:false,candidate:false,exportable:false,hard,issues,warnings,notes,blocked:[],transitions:[],ids:sel.map(c=>c.id),text:null,map:null,role:null,exit:null,fileName:opt.fileName||fileName(opt.name,sel.map(c=>c.id))};
+  // opt.labels: número de cada cavidade no programa original (programa já retomado e reaberto); só texto, a seleção é por posição.
+  const lab=c=>Array.isArray(opt.labels)&&Number.isFinite(opt.labels[c.id-1])?opt.labels[c.id-1]:c.id;const labTotal=Number.isFinite(opt.labelTotal)?opt.labelTotal:det.cavities.length;
+  const result={ok:false,candidate:false,exportable:false,hard,issues,warnings,notes,blocked:[],transitions:[],ids:sel.map(c=>c.id),labels:sel.map(lab),text:null,map:null,role:null,exit:null,fileName:opt.fileName||fileName(opt.name,sel.map(lab))};
   const done=()=>{result.blocked=[...hard,...issues.map(i=>i.msg)];result.ok=result.exportable=result.candidate&&!result.blocked.length;return result};
   if(!det.cavities.length)hard.push('Nenhuma cavidade reconhecida no programa.');
   if(!sel.length)hard.push('Nenhuma cavidade selecionada.');
@@ -4730,7 +4778,7 @@ function generate(res,det,ids,opt={}){
   if(flaggedRelevant.length)origIssues.push({msg:'Código não interpretado antes ou dentro das cavidades escolhidas, ou no fim do programa (linha '+flaggedRelevant.slice(0,6).join(', ')+' do original): o estado da máquina não está confirmado.',lines:flaggedRelevant.map(l=>l-1)});
   const shiftRel=det.shifts.filter(l=>l-1<=maxEnd||l-1>=det.footer);
   if(shiftRel.length)origIssues.push({msg:'G52, G92, G68, G91 ou G20 no programa (linha '+shiftRel.slice(0,5).join(', ')+' do original): deslocamento, rotação ou modo que a retomada não reconstrói com segurança.',lines:shiftRel.map(l=>l-1)});
-  for(const c of sel)if(c.cycle)origIssues.push({msg:'Cavidade '+c.id+' usa ciclo fixo: retomada de ciclos ainda não suportada.',lines:[c.lines.firstCut]});
+  for(const c of sel)if(c.cycle)origIssues.push({msg:'Cavidade '+lab(c)+' usa ciclo fixo: retomada de ciclos ainda não suportada.',lines:[c.lines.firstCut]});
   const toolAtStart=modalObj(res,det.cavities[0].lines.entry-1);
   const entryWhy=new Map();
   for(const c of jumps){
@@ -4750,10 +4798,10 @@ function generate(res,det,ids,opt={}){
     else if(det.maxCutZ!==null&&c.clearZ<det.maxCutZ-EPS)why.push('altura de chegada Z'+hum(c.clearZ)+' abaixo do corte mais alto do programa');
     if(det.maxCutZ!==null&&det.g43.z<det.maxCutZ-EPS)why.push('altura de aproximação do G43 abaixo do corte mais alto');
     if(c===sel[0]&&!det.preambleEndsAtHome)why.push('o cabeçalho não termina em Z de máquina');
-    if(why.length)entryWhy.set(c.id,'Entrada da cavidade '+c.id+': '+why.join('; ')+'.');
+    if(why.length)entryWhy.set(c.id,'Entrada da cavidade '+lab(c)+': '+why.join('; ')+'.');
     const prevSel=sel[sel.indexOf(c)-1];const from=prevSel?prevSel.lines.end+1:det.cavities[0].lines.entry;
     const skipped=[];for(let l=from;l<c.lines.entry;l++){const k=codeOf(res.lines[l]);if(/M0*[01](?![\d.])|G0*4(?![\d.])|M0*19(?![\d.])|M0*6(?![\d.])/.test(k))skipped.push(l+1)}
-    if(skipped.length)warnings.push('Antes da cavidade '+c.id+' há parada, pausa ou troca no original que não foi copiada (linha '+skipped.slice(0,5).join(', ')+' do original).');
+    if(skipped.length)warnings.push('Antes da cavidade '+lab(c)+' há parada, pausa ou troca no original que não foi copiada (linha '+skipped.slice(0,5).join(', ')+' do original).');
   }
 
   const endsAtLast=lastSel.id===det.cavities.length;
@@ -4768,7 +4816,7 @@ function generate(res,det,ids,opt={}){
     emit('(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)');
     if(demonstration)emit('(DEMONSTRACAO - NAO USAR NA MAQUINA)');
     emit('(ORIGEM '+String(opt.name||'').toUpperCase().replace(/[^A-Z0-9._ -]/g,'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')');
-    emit('(CAVIDADES '+rangeLabel(sel.map(c=>c.id)).join(' ')+' DE '+det.cavities.length+')');
+    emit('(CAVIDADES '+rangeLabel(sel.map(lab)).join(' ')+' DE '+labTotal+')');
     emit('(CONFERIR FIXACAO OFFSETS E FOLGAS - EXECUCAO SUPERVISIONADA)');}
     if(opt.targetLine)emit(opt.targetLine); // máquina de destino (escolhida no simulador)
     copy(h,preEnd,'cabecalho');
@@ -4784,7 +4832,7 @@ function generate(res,det,ids,opt={}){
           emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
           if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
           copy(c.lines.entry,c.lines.entry,'entrada');
-          transitions.push({cavity:c.id,from:prev.id,lines:[at+1,out.length],text:'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+') e entra na 1ª região como o original, a partir do cabeçalho (N'+(c.n.entry??'—')+').'});
+          transitions.push({cavity:c.id,label:lab(c),from:prev.id,lines:[at+1,out.length],text:'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+') e entra na 1ª região como o original, a partir do cabeçalho (N'+(c.n.entry??'—')+').'});
           copy(c.lines.entry+1,c.lines.end,'cavidade');prev=c;continue;
         }
         const before=modalObj(res,prev?prev.lines.end:preEnd);
@@ -4800,7 +4848,7 @@ function generate(res,det,ids,opt={}){
         emit('G43G0Z'+fmtNum(det.g43.z)+'H'+s.H+(s.D?'D'+s.D:''));
         if(Math.abs(c.clearZ-det.g43.z)>EPS)emit('G0Z'+fmtNum(c.clearZ));
         if(s.coolant===7||s.coolant===8)emit('M'+s.coolant);
-        transitions.push({cavity:c.id,from:prev?prev.id:null,lines:[at+1,out.length],
+        transitions.push({cavity:c.id,label:lab(c),from:prev?prev.id:null,lines:[at+1,out.length],
           text:(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
             'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'});
         copy(c.lines.entry+1,c.lines.end,'cavidade');
@@ -4821,7 +4869,7 @@ function generate(res,det,ids,opt={}){
   }
   if(A.exit==='reconstruida'){
     if(!det.home)issues.push({msg:'Encerramento a partir de outra cavidade: o programa não tem retorno em Z de máquina (G53) para reconstruir a saída.',line:A.footerAt+1});
-    else if(!endsAtLast)notes.push('A seleção termina na cavidade '+lastSel.id+' (o original termina na '+det.cavities.length+'): antes do encerramento original, o programa sobe com o seu próprio bloco '+det.home.text.trim()+'.');
+    else if(!endsAtLast)notes.push('A seleção termina na cavidade '+lab(lastSel)+' (o original termina na '+lab(det.cavities[det.cavities.length-1])+'): antes do encerramento original, o programa sobe com o seu próprio bloco '+det.home.text.trim()+'.');
   }
   // Pendências do original apontadas nas linhas do candidato.
   const back=new Map();A.map.forEach((o,g)=>{if(o>=0&&!back.has(o))back.set(o,g+1)});
@@ -4963,13 +5011,18 @@ function fileName(source,after){const base=String(source||'programa').replace(/\
 // Último bloco G05 / G05.1 antes de uma linha (para reativar com o mesmo texto do original).
 function lastBlock(res,line,re){for(let l=line;l>=0;l--){if(re.test(codeOf(res.lines[l])))return stripN(res.lines[l]).trim()}return null}
 
+// Validação física registrada por funcionalidade (data/machines.json → toolChangeStop.physicalValidation).
+// Só a funcionalidade pedida conta: posição segura validada não valida outra função.
+function validation(cfg,feature){const v=cfg&&cfg.physicalValidation&&cfg.physicalValidation[feature];return v&&v.validated===true?(v.date?v.date.split('-').reverse().join('/'):'data não registrada')+(v.by?', '+v.by:''):null}
 // ---------- geração ----------
 // det = CNCResume.detect(res). after = cavidades (1..total-1) depois das quais parar. machine = resolve(...).
 function generate(res,det,after,machine,opt={}){
   const hard=[],issues=[],notes=[];
   const cfg=machine&&machine.cfg;const total=det.cavities.length;
   const stops=[...new Set((after||[]).map(Number))].filter(a=>Number.isInteger(a)&&a>=1&&a<total).sort((a,b)=>a-b);
-  const out={candidate:false,exportable:false,test:true,hard,issues,notes,pending:[],stops:[],text:null,fileName:fileName(opt.name,stops),machine:machine?{id:machine.id,name:machine.name}:null};
+  // opt.labels: número original de cada cavidade (programa retomado); só texto, as paradas são por posição.
+  const lab=id=>Array.isArray(opt.labels)&&Number.isFinite(opt.labels[id-1])?opt.labels[id-1]:id;const labTotal=Number.isFinite(opt.labelTotal)?opt.labelTotal:total;
+  const out={candidate:false,exportable:false,test:true,hard,issues,notes,pending:[],stops:[],labels:stops.map(lab),text:null,fileName:fileName(opt.name,stops.map(lab)),machine:machine?{id:machine.id,name:machine.name}:null};
   const done=()=>{out.blocked=[...hard,...issues.map(i=>i.msg)];out.exportable=out.candidate&&!out.blocked.length;return out};
   if(!machine)hard.push('Escolha a máquina: a posição de troca é de cada máquina.');
   else if(!machine.status.ready&&!(cfg&&FIELDS.every(([k])=>fin(cfg[k]))))hard.push(machine.name+': parada programada não configurada ('+machine.status.missing.join(', ')+').');
@@ -5017,7 +5070,7 @@ function generate(res,det,after,machine,opt={}){
     '(ORIGEM '+ascii(opt.name||'')+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')',
     '(MAQUINA '+ascii(machine.name)+' - TROCA G53'+(fin(cfg.changeX)?' X'+f3(cfg.changeX):'')+' Y'+f3(cfg.changeY)+' Z'+f3(cfg.changeZ)+' - RETRACAO Z'+f3(cfg.retractZ)+')',
     '(POSICAO DE TROCA SEM COLISAO NAO VERIFICADA - CONFERIR COM A FERRAMENTA DO PROGRAMA)',
-    '(PARADAS APOS CAVIDADES '+stops.join(' ')+' DE '+total+')'];
+    '(PARADAS APOS CAVIDADES '+stops.map(lab).join(' ')+' DE '+labTotal+')'];
   if(opt.targetLine)header.splice(1,0,opt.targetLine);
   const push=(t,o)=>{lines.push(t);map.push(o)};
   let k=0;
@@ -5026,7 +5079,7 @@ function generate(res,det,after,machine,opt={}){
     if(l===0&&/^\s*%/.test(line))header.forEach(h=>push(h,-1));
     const x=byEnd.get(l);if(!x)return;k++;
     const s=x.s,n=x.next;const at=lines.length;const st=[];const em=t=>{push(t,-1);st.push(t)};
-    em('(PARADA PROGRAMADA '+k+' DE '+stops.length+' - APOS CAVIDADE '+x.after+' DE '+total+' - T'+s.tool+')');
+    em('(PARADA PROGRAMADA '+k+' DE '+stops.length+' - APOS CAVIDADE '+lab(x.after)+' DE '+labTotal+' - T'+s.tool+')');
     if(x.g05)em('G05P0');
     if(x.g051)em('G05.1Q0');
     em('G0Z'+f3(cfg.retractZ));
@@ -5046,18 +5099,21 @@ function generate(res,det,after,machine,opt={}){
     if(x.g05)em(lastBlock(res,x.cav.lines.end,/G0*5(?![\d.])P/)||'G05P'+s.g05);
     em('F'+f4(s.F).replace(/\.$/,''));
     inserted.push({after:x.after,lines:[at+1,lines.length],next:n.id,blocks:st,endLine:x.cav.lines.end,context:[res.lines[x.cav.lines.end],res.lines[n.lines.entry]]});
-    if(x.why.length)issues.push({msg:'Parada depois da cavidade '+x.after+': '+x.why.join('; ')+'.',line:at+1});
+    if(x.why.length)issues.push({msg:'Parada depois da cavidade '+lab(x.after)+': '+x.why.join('; ')+'.',line:at+1});
   });
   Object.assign(out,{candidate:true,text:lines.join(sep),map,inserted,stops,tool,originalLines:res.lines.length,headerLines:header.length,config:{retractZ:cfg.retractZ,changeX:fin(cfg.changeX)?cfg.changeX:null,changeY:cfg.changeY,changeZ:cfg.changeZ}});
   const v=verify(res,det,out,cfg,opt);out.verify=v;issues.push(...v.problems);
   // Pendências físicas: nunca resolvidas pelo simulador.
   const pend=out.pending;
   pend.push('Rodar este programa de teste em bloco a bloco e com rápido reduzido antes de liberar para produção.');
+  const pv=validation(cfg,'paradaProgramada');
+  if(pv)pend.push('Parada programada validada fisicamente na '+machine.name+' ('+pv+'). Este programa novo continua sendo programa de teste: primeira execução supervisionada, conferindo fixação e altura da peça.');
+  else{
   pend.push('A posição de troca foi levantada com T1 e G49. Conferir na máquina se ela serve para a T'+tool+' (comprimento e diâmetro diferentes).');
-  pend.push('G53 com G43 ativo: confirmar no comando se o G53 desconsidera o comprimento da ferramenta (H) nas idas a Y e Z.');
+  pend.push('G53 com G43 ativo: confirmar no comando se o G53 desconsidera o comprimento da ferramenta (H) nas idas a Y e Z.');}
   pend.push('Retomada com '+stripN(det.home.text).trim()+' e G43 H'+(plans[0].s?plans[0].s.H:'?')+': conferir a altura da ponta antes de descer à peça.');
   if(plans.some(x=>x.g05||x.g051))pend.push('G05 ativo no original: a parada desliga com G05P0 antes de sair da peça e religa com o bloco do original na volta. Confirmar no manual do comando as restrições de G53 e M00 nesse modo.');
-  pend.push('Caminho até a posição de troca sem colisão não verificado: fixação, cabeçote e cursos da máquina não estão cadastrados.');
+  if(!pv)pend.push('Caminho até a posição de troca sem colisão não verificado: fixação, cabeçote e cursos da máquina não estão cadastrados.');
   return done();
 }
 
@@ -5124,8 +5180,142 @@ function verify(res,det,gen,cfg,opt={}){
   return {ok:!problems.length,problems,cutPoints:cutPts,cutLength:cutLen,lines:r2.lines.length,sequences:seq,fingerprint:h2.toString(16).padStart(8,'0')};
 }
 
-const api={configStatus,resolve,edit,generate,verify,fileName,rangeLabel,FIELDS};
+const api={configStatus,resolve,edit,generate,verify,fileName,rangeLabel,validation,FIELDS};
 if(node)module.exports=api;else root.CNCToolStop=api;
+})(typeof self!=='undefined'?self:globalThis);
+
+/* Simulador CNC · Programas gerados pelo próprio simulador e reabertos (exportados e importados de novo).
+ * Puro: sem DOM. Usa o interpretador, a retomada (cavity_resume.js) e a parada programada (tool_change_stop.js).
+ * Regras:
+ *  - Programa com parada programada: os blocos da parada são retirados e o programa de dentro só é aceito se,
+ *    gerando de novo as mesmas paradas com os valores do cabeçalho, o texto sai idêntico ao arquivo aberto. Assim a
+ *    retomada trabalha sobre os blocos do original (alturas, G43/H e entrada da cavidade do próprio original) e não
+ *    sobre a sequência de troca (G53 em coordenada de máquina, H0 do bloco de retorno).
+ *  - Programa retomado: o cabeçalho "(CAVIDADES … DE N)" dá o número original de cada cavidade; só vale se a
+ *    quantidade bater com as cavidades reconhecidas. A numeração original segue em todas as gerações.
+ *  - Retomar sobre programa com paradas: retomada conferida contra o programa de dentro e, por padrão, as paradas
+ *    seguintes mantidas (nunca a que já passou), geradas de novo com a posição cadastrada da máquina de destino e
+ *    conferidas. Nada é liberado sem as duas conferências.
+ */
+(function(root){
+'use strict';
+const node=typeof module!=='undefined'&&module.exports;
+const C=node?require('./fanuc_interpreter.js'):root.CNCInterpreter;
+const R=node?require('./cavity_resume.js'):root.CNCResume;
+const T=node?require('./tool_change_stop.js'):root.CNCToolStop;
+const STOP_HEAD='(PROGRAMA DE TESTE - PARADA PROGRAMADA GERADA NO SIMULADOR)';
+const RESUME_HEAD='(RETOMADA GERADA NO SIMULADOR - NAO E O PROGRAMA ORIGINAL)';
+const num='(-?\\d+(?:\\.\\d*)?)';
+const sepOf=text=>text.includes('\r\n')?'\r\n':text.includes('\n')?'\n':'\r';
+const split=text=>text.split(/\r\n|\r|\n/);
+function expand(ranges){const out=[];for(const r of ranges){const m=/^(\d+)(?:-(\d+))?$/.exec(r);if(!m)return null;const a=+m[1],b=m[2]?+m[2]:a;if(b<a)return null;for(let i=a;i<=b;i++)out.push(i)}return out}
+
+// Camada "retomada": números originais das cavidades (último cabeçalho de retomada do arquivo).
+function resumeLayer(lines){
+  if(!lines.some(l=>l.trim()===RESUME_HEAD))return null;
+  let cav=null,origin=null;
+  for(const l of lines){const t=l.trim();let m=/^\(CAVIDADES ([\d -]+) DE (\d+)\)$/.exec(t);if(m)cav={ids:expand(m[1].trim().split(/\s+/)),total:+m[2]};m=/^\(ORIGEM ([^)]*?)(?: SHA256 ([0-9A-F]{16}))?\)$/.exec(t);if(m&&!origin)origin={name:m[1].trim(),sha:m[2]||null}}
+  if(!cav||!cav.ids)return null;
+  return {kind:'retomada',labels:cav.ids,total:cav.total,origin};
+}
+
+// Camada "parada programada": cabeçalho, paradas e programa de dentro (texto), conferido por regeneração.
+function stopLayer(text){
+  const lines=split(text),sep=sepOf(text);
+  const h=lines.findIndex(l=>l.trim()===STOP_HEAD);if(h<0||h>2)return null;
+  let i=h+1,target=null;const head={};
+  for(;i<lines.length&&i<h+10;i++){
+    const t=lines[i].trim();let m;
+    if(/^\(MAQUINA DE DESTINO .*\)$/.test(t)){target=t;continue}
+    if(/^\(VALIDAR NA MAQUINA/.test(t)||/^\(POSICAO DE TROCA SEM COLISAO/.test(t))continue;
+    if((m=/^\(ORIGEM ([^)]*?)(?: SHA256 ([0-9A-F]{16}))?\)$/.exec(t))){head.name=m[1].trim();head.sha=m[2]||null;continue}
+    if((m=new RegExp('^\\(MAQUINA (.+) - TROCA G53(?: X'+num+')? Y'+num+' Z'+num+' - RETRACAO Z'+num+'\\)$').exec(t))){head.machine=m[1];head.cfg={changeX:m[2]!==undefined?+m[2]:null,changeY:+m[3],changeZ:+m[4],retractZ:+m[5]};continue}
+    if((m=/^\(PARADAS APOS CAVIDADES ([\d ]+) DE (\d+)\)$/.exec(t))){head.stops=m[1].trim().split(/\s+/).map(Number);head.total=+m[2];i++;break}
+    break;
+  }
+  if(!head.cfg||!head.stops)return {kind:'parada',ok:false,why:'cabeçalho da parada programada incompleto ou alterado'};
+  // Blocos de cada parada: do comentário "(PARADA PROGRAMADA k DE n - APOS CAVIDADE c …)" até o F que fecha a volta.
+  const inner=[],segments=[];
+  for(let l=0;l<lines.length;l++){
+    if(l>=h&&l<i)continue; // cabeçalho
+    const m=/^\(PARADA PROGRAMADA (\d+) DE (\d+) - APOS CAVIDADE (\d+) DE (\d+) - T(\d+)\)$/.exec(lines[l].trim());
+    if(m){let e=l+1;while(e<lines.length&&!/^F\d+(\.\d*)?$/.test(lines[e].trim())&&e<l+30)e++;
+      if(e>=lines.length||e>=l+30)return {kind:'parada',ok:false,why:'blocos da parada depois da cavidade '+m[3]+' incompletos ou alterados'};
+      segments.push({after:+m[3],from:l+1,to:e+1});l=e;continue}
+    inner.push(lines[l]);
+  }
+  if(segments.length!==head.stops.length||segments.some((s,k)=>s.after!==head.stops[k]))return {kind:'parada',ok:false,why:'paradas do cabeçalho diferentes dos blocos do programa'};
+  return {kind:'parada',ok:null,head,target,segments,innerText:inner.join(sep),sep};
+}
+
+// Corpo do arquivo sem o cabeçalho da parada (linhas de identificação mudam entre versões; os blocos não).
+function body(text){const l=split(text);const k=l.findIndex(x=>/^\(PARADAS APOS CAVIDADES /.test(x.trim()));return k<0?text:[l[0],...l.slice(k)].join('\n')}
+// Análise completa: camadas reconhecidas e número original de cada cavidade do arquivo aberto.
+function analyze(text,count){
+  const out={stop:null,resume:null,labels:null,labelTotal:null,notes:[]};
+  let base=text;
+  const st=stopLayer(text);
+  if(st){
+    out.stop=st;
+    if(st.ok===false){out.notes.push('Parada programada reconhecida no cabeçalho, mas '+st.why+': o arquivo é tratado como programa comum.');out.stop=null}
+    else{
+      const res=C.interpret(st.innerText),det=R.detect(res);const rl=resumeLayer(split(st.innerText));
+      const labels=rl&&rl.labels.length===det.cavities.length?rl.labels:null;
+      const pos=st.head.stops.map(a=>labels?labels.indexOf(a)+1:a);
+      const machine={id:'arquivo',name:st.head.machine,cfg:Object.assign({stopCode:'M00',confirmedBy:'cabeçalho do arquivo'},st.head.cfg),status:{ready:true,missing:[],stopReady:true}};
+      const g=pos.every(x=>x>0)?T.generate(res,det,pos,machine,{name:st.head.name,sha:st.head.sha||undefined,sep:st.sep,targetLine:st.target,labels:labels||undefined,labelTotal:labels?rl.total:undefined}):null;
+      if(!g||!g.candidate||body(g.text)!==body(text)){out.notes.push('Parada programada reconhecida, mas o arquivo não confere com a geração do simulador (editado depois de exportado?): tratado como programa comum.');out.stop=null}
+      else{st.ok=true;st.res=res;st.det=det;base=st.innerText}
+    }
+  }
+  const rl=resumeLayer(split(base));
+  if(rl){const n=count!==undefined?count:(out.stop?out.stop.det.cavities.length:R.detect(C.interpret(base)).cavities.length);
+    if(rl.labels.length===n){out.resume=rl;out.labels=rl.labels;out.labelTotal=rl.total}
+    else out.notes.push('Cabeçalho de retomada com '+rl.labels.length+' cavidades, programa com '+n+': numeração do próprio arquivo.')}
+  return out;
+}
+
+// Retomar: ids = cavidades do arquivo aberto (posição). opt.keepStops = números originais das paradas a manter
+// (padrão: as do arquivo depois das cavidades escolhidas, menos a última escolhida). opt.machine = máquina de destino.
+function resume(text,ids,opt={}){
+  const L=opt.analysis||analyze(text);const sep=opt.sep||sepOf(text);
+  const lab=id=>L.labels?L.labels[id-1]:id;
+  const orig=L.resume&&L.resume.origin;
+  const base=L.stop?{res:L.stop.res,det:L.stop.det,name:orig?orig.name:L.stop.head.name,sha:orig?orig.sha:L.stop.head.sha}:{res:opt.res||C.interpret(text),det:null,name:orig?orig.name:opt.name,sha:orig?orig.sha:opt.sha};
+  if(!base.det)base.det=opt.det||R.detect(base.res);
+  const sorted=[...new Set(ids.map(Number))].filter(id=>base.det.cavities[id-1]).sort((a,b)=>a-b);
+  const g=R.generate(base.res,base.det,sorted,{name:base.name||opt.name,sha:base.sha||opt.sha,sep,targetLine:opt.targetLine,labels:L.labels||undefined,labelTotal:L.labelTotal||undefined});
+  const fromStops=L.stop?L.stop.head.stops:[];
+  const lastLab=sorted.length?lab(sorted[sorted.length-1]):null;
+  const want=(Array.isArray(opt.keepStops)?opt.keepStops:fromStops).map(Number);
+  const keep=sorted.map(lab).filter(x=>x!==lastLab&&want.includes(x));
+  g.lineage={stop:!!L.stop,resume:!!L.resume,source:L.stop?L.stop.head.name:null,fileStops:fromStops,stopsKept:keep,stopsDropped:fromStops.filter(x=>!keep.includes(x)),labels:sorted.map(lab),notes:L.notes};
+  if(L.stop)g.notes.unshift('Programa aberto com parada programada (paradas depois das cavidades '+fromStops.join(', ')+'): a retomada foi montada sobre os blocos do programa de dentro, conferido por regeneração idêntica; a sequência de troca (G53, H0 do retorno) não é usada como entrada de cavidade.');
+  if(!keep.length||!g.candidate)return g;
+  // Paradas mantidas: geradas de novo sobre a retomada, com a posição cadastrada da máquina de destino.
+  const m=opt.machine;
+  if(!m||!m.status||!m.status.ready){const msg='Paradas mantidas depois das cavidades '+keep.join(', ')+': '+(m?m.name+' sem posição de troca conferida para a parada por cavidade':'máquina de destino não informada')+'. Desmarque as paradas ou escolha a máquina com a posição cadastrada.';
+    g.issues.unshift({msg,line:null});g.blocked.unshift(msg);g.ok=g.exportable=false;return g}
+  const r1=C.interpret(g.text),d1=R.detect(r1);
+  const pos=keep.map(x=>sorted.map(lab).indexOf(x)+1);
+  const resumeName=g.fileName;
+  const t=T.generate(r1,d1,pos,m,{name:resumeName,sha:base.sha||opt.sha||undefined,sep,targetLine:opt.targetLine,labels:sorted.map(lab),labelTotal:L.labelTotal||base.det.cavities.length});
+  if(L.stop&&L.stop.head.machine&&m.cfg&&(L.stop.head.cfg.changeY!==m.cfg.changeY||L.stop.head.cfg.changeZ!==m.cfg.changeZ||(L.stop.head.cfg.changeX??null)!==(m.cfg.changeX??null)))
+    g.notes.push('As paradas mantidas usam a posição cadastrada da '+m.name+' (máquina de destino), não a do arquivo aberto ('+L.stop.head.machine+').');
+  // Linhas da retomada → linhas do programa final (transições e pendências apontam para o arquivo exportado).
+  const back=new Map();(t.map||[]).forEach((o,gl)=>{if(o>=0&&!back.has(o+1))back.set(o+1,gl+1)});
+  const mapLine=l=>l?back.get(l)||l:l;
+  g.transitions=g.transitions.map(x=>Object.assign({},x,{lines:x.lines.map(mapLine)}));
+  g.issues=g.issues.map(x=>Object.assign({},x,{line:mapLine(x.line),end:x.end?mapLine(x.end):x.end}));
+  g.issues.push(...(t.issues||[]));for(const h of t.hard||[])g.issues.push({msg:h,line:null});
+  g.stopprog={stops:t.stops,labels:t.labels,machine:t.machine,verify:t.verify,pending:t.pending,config:t.config,inserted:(t.inserted||[]).map(x=>({after:x.after,lines:x.lines}))};
+  g.text=t.text||g.text;g.fileName=t.fileName;g.candidate=!!t.candidate;
+  g.blocked=[...g.hard,...g.issues.map(i=>i.msg)];g.ok=g.exportable=g.candidate&&!g.blocked.length;
+  return g;
+}
+
+const api={analyze,resume,stopLayer,resumeLayer};
+if(node)module.exports=api;else root.CNCLineage=api;
 })(typeof self!=='undefined'?self:globalThis);
 
 /* Cavidades físicas cadastradas: classifica trechos de acabamento pelo contorno do Processo.
@@ -5826,7 +6016,9 @@ function generate(text,cfg={},opt={}){
   if(a.flagged.length)out.pending.push('Código não interpretado pelo simulador no original ('+a.flagged.map(l=>stripN(a.lines[l]).trim()).join(', ')+'): repetido em cada passe na mesma posição do original, como ao rodar o programa de novo. Confirmar na máquina o que ele faz.');
   out.pending.push('Rodar este programa de teste em bloco a bloco e com rápido reduzido antes do uso produtivo.');
   out.pending.push('A simulação não certifica ausência de colisão nem a fixação: conferir garras, calços e altura da peça.');
-  if(stops.length&&mc)out.pending.push('A parada usa a posição de troca cadastrada da '+mc.name+' ('+stopLines.join(' · ')+'; '+(mc.cfg.confirmedBy||'conferida')+'). Validar a ida e a volta com a ferramenta deste programa.');
+  const fv=mc&&mc.cfg.physicalValidation&&mc.cfg.physicalValidation.faceamentoMultipasse;
+  if(stops.length&&mc&&fv&&fv.validated===true)out.pending.push('Faceamento multipasse com parada na posição segura validado fisicamente na '+mc.name+' ('+(fv.date?fv.date.split('-').reverse().join('/'):'')+(fv.by?', '+fv.by:'')+'; '+stopLines.join(' · ')+'). Este programa novo continua sendo programa de teste: primeira execução supervisionada.');
+  else if(stops.length&&mc)out.pending.push('A parada usa a posição de troca cadastrada da '+mc.name+' ('+stopLines.join(' · ')+'; '+(mc.cfg.confirmedBy||'conferida')+'). Faceamento multipasse não validado fisicamente nesta máquina: validar a ida e a volta com a ferramenta deste programa.');
   else if(stops.length&&a.park)out.pending.push('A parada usa a posição final do próprio programa ('+a.park.text+'), onde a máquina já para ao fim de cada execução; a máquina não tem posição de troca levantada. Conferir que dá acesso seguro aos insertos.');
   if(fo)out.pending.push('Acabamento: S'+fw(fRpm)+' e F'+fw(sc(a.cutFeed))+' ('+fw(pct)+'% do avanço de corte) e sobremetal '+fz(d.finishStock)+' mm são valores do operador: conferir com a ferramenta, os insertos, o material e a máquina.');
   out.blocked.push(...out.checks.filter(c=>!c.ok).map(c=>c.label+': '+c.detail));
@@ -6177,6 +6369,9 @@ self.onmessage=async e=>{
    const res=CNCInterpreter.interpret(text,m.options||{});
    self._cav=CNCResume.detect(res); // cavidades e referências para "Retomar usinagem"
    self._text=text;
+   // Programa gerado pelo simulador e reaberto: camadas (parada programada, retomada) e numeração original.
+   self._lin=/PARADA PROGRAMADA GERADA NO SIMULADOR|RETOMADA GERADA NO SIMULADOR/.test(text)?CNCLineage.analyze(text,self._cav.cavities.length):null;
+   self._cav.lineage=self._lin?{stop:!!self._lin.stop,stops:self._lin.stop?self._lin.stop.head.stops:[],machine:self._lin.stop?self._lin.stop.head.machine:null,source:self._lin.stop?self._lin.stop.head.name:(self._lin.resume&&self._lin.resume.origin?self._lin.resume.origin.name:null),labels:self._lin.labels,labelTotal:self._lin.labelTotal,notes:self._lin.notes}:null;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
    const p={};for(const k in res.points)p[k]=res.points[k].slice(); // cópia: o original fica no Worker para a geometria
@@ -6193,7 +6388,7 @@ self.onmessage=async e=>{
   if(m.type==='resume'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo o programa…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR; // mantém a quebra de linha do original
-   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCResume.generate(self._last,self._cav,m.ids,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
+   const g=m.inprocess?CNCInprocess.generate(self._text,m.contours,m.physIds,{stopAfterLast:m.stopAfterLast,sha:m.sha}):CNCLineage.resume(self._text,m.ids,{res:self._last,det:self._cav,analysis:self._lin||{stop:null,resume:null,labels:null,labelTotal:null,notes:[]},name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target),keepStops:m.keepStops,machine:m.machine});g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;delete g.map;delete g.role;
    // Cavidade piloto (demonstração): o candidato é interpretado de novo e recebe M0 depois da última cavidade.
    if(m.stopAfterLast&&g.candidate&&!m.inprocess){const r2=CNCInterpreter.interpret(g.text,{});const d2=CNCResume.detect(r2);const k=d2.cavities.length;
     if(k)g.text=CNCPlan.insertStops(r2.lines,d2.cavities,[{after:k,action:'piloto'}],{sep,allowLast:true,header:m.header,label:()=>m.stopLabel||'CAVIDADE PILOTO - MEDIR'}).text;
@@ -6225,7 +6420,7 @@ self.onmessage=async e=>{
   if(m.type==='toolstop'){
    self.postMessage({type:'progress',sourceEpoch:m.sourceEpoch,requestEpoch:m.requestEpoch,text:'Gerando e conferindo a parada programada…'});
    const CR=String.fromCharCode(13),LF=String.fromCharCode(10);const sep=self._text.includes(CR+LF)?CR+LF:self._text.includes(LF)?LF:CR;
-   const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target)});delete g.map;
+   const lb=self._lin&&self._lin.labels;const g=CNCToolStop.generate(self._last,self._cav,m.after,m.machine,{name:m.name,sha:m.sha,sep,targetLine:targetLine(m.target),labels:lb||undefined,labelTotal:lb?self._lin.labelTotal:undefined});delete g.map;
    g.sourceEpoch=m.sourceEpoch;g.requestEpoch=m.requestEpoch;self.postMessage({type:'toolstop',result:g});
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
@@ -6295,7 +6490,7 @@ function onWorker(e){
  if(m.type==='progress')busy(m.text);
  else if(m.type==='error'){busy(null);alertBox('Falha ao interpretar: '+m.message)}
  else if(m.type==='interp'){
-  P.res=m.res;P.geom=null;
+  P.res=m.res;P.geom=null;if(cur)cur.lineage=m.res.resume&&m.res.resume.lineage||null;
   P.trip=cur&&cur.stopprog?schematicTrip(m.res,cur.stopprog):null; // ida à troca: posição esquemática só na vista
   for(const t of m.res.camTools)if(!settings.tools[t.t])settings.tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius,source:'cabeçalho do CAM (linha '+t.line+')',name:t.name};
   post({type:'infer',tools:settings.tools});
@@ -6633,7 +6828,7 @@ $('quickExamples').querySelectorAll('button').forEach(b=>b.onclick=()=>loadExamp
 
 // ---------- vista no site: Processo | Simulador CNC ----------
 // Troca de vista no mesmo documento: a jornada fica intacta (nada é recarregado nem apagado).
-function showSimulator(on){
+function showSimulator(on){setTimeout(()=>{try{syncOsBarTarget()}catch{}},0);
  if(embedded){if(!on)return;closeInProcess()}
  if(on===!SIM.hidden)return;
  if(!on)pause();
@@ -6973,7 +7168,14 @@ function buildAxes(){
 const RS={sel:new Set(),anchor:null,result:null,done:new Set(),confirmDone:false};
 let cavityGroup=null;
 function cavities(){return P.res&&P.phys?P.phys:[]} // cavidades físicas (sim_panels.js: prepareCavities)
-function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null;RS.done=new Set();RS.confirmDone=false}
+function resetResume(){RS.sel=new Set();RS.anchor=null;RS.result=null;RS.done=new Set();RS.confirmDone=false;RS.keep=null}
+// Numeração do programa original: programa retomado e reaberto guarda no cabeçalho o número de cada cavidade.
+function rootLineage(){const r=cur&&(cur.parent||cur);return r&&r.lineage||null}
+function cavLab(id){const l=rootLineage();return l&&l.labels&&Number.isFinite(l.labels[id-1])?l.labels[id-1]:id}
+const labText=ids=>rangeText(ids.map(cavLab));
+// Paradas do programa aberto (parada programada já gerada): mantidas por padrão depois das escolhidas, menos a última.
+function keepCandidates(ids){return ids.slice(0,-1).map(cavLab)}
+function keptStops(ids){const l=rootLineage();const cand=keepCandidates(ids);const want=RS.keep||(l&&l.stops)||[];return cand.filter(x=>want.includes(x))}
 function resumeState(){const r=RS.result;return P.res?{cavities:cavities().length,selected:[...RS.sel].sort((a,b)=>a-b),ok:r?r.ok:null,candidate:r?r.candidate:null,exportable:r?r.exportable:null,blocked:r?r.blocked.length:null,exit:r?r.exit:null,fileName:r?r.fileName:null,generated:!!(cur&&cur.resume),generatedExportable:cur&&cur.resume?cur.resume.exportable:null}:null}
 const rangeText=ids=>CNCResume.rangeLabel(ids).map(s=>s.replace('-','–')).join(', ');
 
@@ -7020,7 +7222,7 @@ function buildCavityMarks(force){
   const style=styles.get(c.id);
   if(['sel','pilot','stop'].includes(style))addCavityTint(c,style);
   if(!$('layerNumbers').checked)continue;
-  const l=labelSprite(String(c.id),style);W(c.center[0],c.center[1],Math.max(Number.isFinite(c.zMax)?c.zMax:top,top)+size*.9,l.position);l.scale.set(size,size,1);l.userData={cavity:c.id};cavityGroup.add(l);
+  const l=labelSprite(String(cavLab(c.id)),style);W(c.center[0],c.center[1],Math.max(Number.isFinite(c.zMax)?c.zMax:top,top)+size*.9,l.position);l.scale.set(size,size,1);l.userData={cavity:c.id};cavityGroup.add(l);
   if(outlines&&style!=='base'||outlines&&activeTab!=='sim'){const [x0,y0,x1,y1]=c.bbox;const pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>W(x,y,top+1.2,new THREE.Vector3()));
    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:OUTLINE[style]||OUTLINE.base,transparent:style==='base'||style==='off'||style==='wait',opacity:style==='base'?.55:style==='off'||style==='wait'?.7:1}));ln.renderOrder=5;cavityGroup.add(ln)}
  }
@@ -7057,8 +7259,8 @@ function renderResume(){
  let h='';
  if(cur&&cur.resume){
   const r=cur.resume;
-  h+=r.exportable?`<div class="resume-card ok" role="status"><b>Programa gerado e conferido</b> a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}<br>Equivalência conferida.</div>`
-   :`<div class="resume-card bad" role="alert"><b>Candidato para análise: exportação bloqueada.</b> Gerado a partir de ${esc(r.source)} · cavidades ${esc(rangeText(r.ids))} de ${r.total}. As linhas com problema estão marcadas no código.${resumeIssuesHtml(r.issues)}</div>`;
+  h+=r.exportable?`<div class="resume-card ok" role="status"><b>Programa conferido — pronto para exportar.</b><br><small>${esc(r.source)} · cavidades ${esc(labText(r.ids))} de ${r.labelTotal||r.total}${r.stopsKept&&r.stopsKept.length?' · paradas depois das cavidades '+esc(r.stopsKept.join(', ')):''}</small></div>`
+   :`<div class="resume-card bad" role="alert"><b>Exportação bloqueada.</b> ${esc((r.issues&&r.issues[0]&&r.issues[0].msg)||'')}<details class="resume-table"><summary>Detalhes técnicos (${(r.issues||[]).length})</summary>${resumeIssuesHtml(r.issues)}</details></div>`;
   h+=`<p class="resume-actions">${r.exportable?'<button class="btn btn-primary" id="sim-resumeExport">Exportar TAP</button>':''}<button class="btn" id="sim-resumeCode">Ver código</button><button class="btn" id="sim-resumeBack">Voltar ao original</button></p>`;
   h+=`<p class="src">Arquivo: <b>${esc(cur.name)}</b>. É este programa, gerado e interpretado de novo, que está na tela.</p>`;
   h+='<details class="resume-table"><summary>Conferência técnica</summary><p class="src">'+resumeVerifyText(r)+'</p>'+resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings)+'</details>';
@@ -7067,21 +7269,24 @@ function renderResume(){
  }else{
   const ids=[...RS.sel].sort((a,b)=>a-b);
   h+='<p class="lead">Clique nas cavidades que faltam, no 3D ou abaixo.</p>';
-  h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip${RS.done.has(c.id)?' done':''}" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${c.id}: N${c.n.entry??'—'} a N${c.n.end??'—'}${RS.done.has(c.id)?' · já usinada (confirmada)':''}"><b>${c.id}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
-  h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Limpar seleção</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${RS.anchor} até a ${list.length}</button>`:''}${RS.done.size?`<button class="btn" id="sim-cavMissing">Só as faltantes (${list.length-RS.done.size})</button>`:''}</p>`;
-  if(RS.confirmDone)h+=`<div class="resume-card warn" role="alertdialog"><b>Confirmar na peça real:</b> as cavidades ${esc(rangeText(ids))} já foram usinadas? Isto só marca a seleção para a retomada; não registra produção.<p class="resume-actions"><button class="btn btn-primary" id="sim-cavDoneYes">Confirmo, já usinadas</button><button class="btn" id="sim-cavDoneNo">Cancelar</button></p></div>`;
+  h+=`<div class="cav-grid" role="group" aria-label="Cavidades na ordem de execução">${list.map(c=>`<button class="cav-chip${RS.done.has(c.id)?' done':''}" data-cav="${c.id}" aria-pressed="${RS.sel.has(c.id)}" title="Cavidade ${cavLab(c.id)}: N${c.n.entry??'—'} a N${c.n.end??'—'}${RS.done.has(c.id)?' · já usinada (confirmada)':''}"><b>${cavLab(c.id)}</b><small>N${c.n.entry??'—'}</small></button>`).join('')}</div>`;
+  h+=`<p class="resume-quick"><button class="btn" id="sim-cavAll">Todas</button><button class="btn" id="sim-cavNone">Limpar seleção</button>${RS.anchor!==null&&RS.anchor<list.length?`<button class="btn" id="sim-cavFrom">Da ${cavLab(RS.anchor)} até a ${cavLab(list.length)}</button>`:''}${RS.done.size?`<button class="btn" id="sim-cavMissing">Só as faltantes (${list.length-RS.done.size})</button>`:''}</p>`;
+  if(RS.confirmDone)h+=`<div class="resume-card warn" role="alertdialog"><b>Confirmar na peça real:</b> as cavidades ${esc(labText(ids))} já foram usinadas? Isto só marca a seleção para a retomada; não registra produção.<p class="resume-actions"><button class="btn btn-primary" id="sim-cavDoneYes">Confirmo, já usinadas</button><button class="btn" id="sim-cavDoneNo">Cancelar</button></p></div>`;
   else h+=`<p class="resume-quick"><button class="btn btn-ghost" id="sim-cavDoneAsk" ${ids.length?'':'disabled'}>Marcar selecionadas como já usinadas…</button>${RS.done.size?`<button class="btn btn-ghost" id="sim-cavDoneClear">Desmarcar usinadas (${RS.done.size})</button>`:''}</p>`;
-  if(ids.length){const f=list[ids[0]-1];const tm=selectionCutMin(ids);h+=`<p class="v resume-sum"><b>Cavidades ${esc(rangeText(ids))}</b> · ${ids.length} de ${list.length} <span class="resume-tech">· início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</span></p><p class="src">Corte estimado da seleção: <b>${tm>0?clock(tm):'—'}</b> (rápidos e trocas não incluídos).</p>`}
+  if(ids.length){const f=list[ids[0]-1];const tm=selectionCutMin(ids);h+=`<p class="v resume-sum"><b>Cavidades ${esc(labText(ids))}</b> · ${ids.length} de ${list.length} <span class="resume-tech">· início no bloco N${f.n.entry??'—'} (linha ${f.lines.entry+1})</span></p><p class="src">Corte estimado da seleção: <b>${tm>0?clock(tm):'—'}</b> (rápidos e trocas não incluídos).</p>`}
+  const lin=rootLineage();
+  if(lin&&lin.stop&&ids.length){const cand=keepCandidates(ids),kept=keptStops(ids);const mc=typeof stopMachine==='function'?stopMachine():null;
+   h+=`<section class="card resume-stops"><h3>Paradas programadas</h3><p class="src">Programa aberto com paradas depois das cavidades ${esc(lin.stops.join(', '))}${lin.machine?' ('+esc(lin.machine)+')':''}. ${cand.length?'Marcadas = mantidas na retomada; a que já passou não se repete.':'A seleção não tem parada seguinte.'}</p>${cand.length?`<div class="cav-grid" role="group" aria-label="Paradas depois das cavidades">${cand.map(x=>`<button class="cav-chip${kept.includes(x)?' stop':''}" data-keep="${x}" aria-pressed="${kept.includes(x)}" title="Parada depois da cavidade ${x}"><b>${x}</b></button>`).join('')}</div>`:''}${kept.length?`<p class="src">Posição de troca: ${mc?esc(mc.name)+(mc.status&&mc.status.ready?' (cadastro da máquina)':' · sem posição conferida: exportação bloqueada'):'escolha a máquina de destino'}.</p>`:''}</section>`}
   h+=`<p><button class="btn btn-primary btn-wide" id="sim-resumeGen" ${ids.length?'':'disabled'}>${cur.os?.name==='O007.TAP'?'Simular repasse · raio 0,0':'Gerar retomada'}</button></p>`;
   const r=RS.result;
   if(r&&r.exportable){
-   h+=`<div class="resume-card ok" role="status"><b>Pronto para simular e exportar.</b> Equivalência conferida.</div>`;
+   h+=`<div class="resume-card ok" role="status"><b>Programa conferido — pronto para exportar.</b>${r.lineage&&r.lineage.stopsKept.length?' Paradas depois das cavidades '+esc(r.lineage.stopsKept.join(', '))+'.':''}</div>`;
    h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular retomada</button><button class="btn" id="sim-resumeExport">Exportar TAP</button></p>`;
    h+='<details class="resume-table"><summary>Conferência técnica</summary><p class="src">'+resumeVerifyText(r)+'</p>'+resumeNotesHtml(r)+resumeTransitionsHtml(r.transitions)+resumeWarningsHtml(r.warnings)+'</details>';
   }else if(r&&r.candidate&&r.demo&&!r.issues?.length){
    h+=`<div class="resume-card ok" role="status"><b>Repasse in-process · raio 0,0 · T6.</b> Cortes da seleção conferidos com o original. Demonstração sem TAP de produção.</div><p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular repasse</button></p>`;
   }else if(r&&r.candidate){
-   h+=`<div class="resume-card bad" role="alert"><b>Candidato gerado, exportação bloqueada.</b> Dá para simular e ver o código; o problema fica marcado.${resumeIssuesHtml(r.issues)}</div>`;
+   h+=`<div class="resume-card bad" role="alert"><b>Exportação bloqueada.</b> ${esc((r.issues&&r.issues[0]&&r.issues[0].msg)||r.blocked[0]||'')}<details class="resume-table"><summary>Detalhes técnicos (${(r.issues||[]).length})</summary>${resumeIssuesHtml(r.issues)}</details></div>`;
    h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-resumeSim">Simular retomada</button></p>`+resumeNotesHtml(r)+resumeWarningsHtml(r.warnings);
   }else if(r){
    h+=`<div class="resume-card bad" role="alert"><b>Não foi possível montar o programa.</b><ul>${r.hard.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></div>`;
@@ -7091,27 +7296,28 @@ function renderResume(){
  }
  h+=`<p class="src">A validação virtual não substitui a conferência de fixação, offsets, folgas e a execução supervisionada na máquina.</p>`;
  el.innerHTML=h;updateExportAction();
- el.querySelectorAll('.cav-chip').forEach(b=>b.onclick=e=>toggleCavity(+b.dataset.cav,e.shiftKey));
+ el.querySelectorAll('.cav-chip[data-cav]').forEach(b=>b.onclick=e=>toggleCavity(+b.dataset.cav,e.shiftKey));
+ el.querySelectorAll('[data-keep]').forEach(b=>b.onclick=()=>{const ids=[...RS.sel].sort((a,b)=>a-b);const k=new Set(keptStops(ids));const x=+b.dataset.keep;k.has(x)?k.delete(x):k.add(x);RS.keep=[...k];generationEpoch++;busy(null);RS.result=null;renderResume()});
  const on=(id,f)=>{const n=$(id);if(n)n.onclick=f};
  on('cavAll',()=>setSelection(list.map(c=>c.id)));on('cavNone',()=>{RS.confirmDone=false;setSelection([])});
  on('cavMissing',()=>setSelection(list.filter(c=>!RS.done.has(c.id)).map(c=>c.id)));on('cavDoneAsk',()=>{RS.confirmDone=true;renderResume()});on('cavDoneNo',()=>{RS.confirmDone=false;renderResume()});
  on('cavDoneYes',()=>{RS.sel.forEach(id=>RS.done.add(id));RS.confirmDone=false;setSelection(list.filter(c=>!RS.done.has(c.id)).map(c=>c.id))});on('cavDoneClear',()=>{RS.done=new Set();buildCavityMarks(true);renderResume()});on('cavFrom',()=>setSelection(list.filter(c=>c.id>=RS.anchor).map(c=>c.id)));
- on('resumeGen',()=>{busy('Gerando e conferindo o programa…');const phys=[...RS.sel].sort((a,b)=>a-b);post({type:'resume',ids:regionIdsFor(phys),physIds:phys,name:cur.name,sha:cur.sha})});
+ on('resumeGen',()=>{busy('Gerando e conferindo o programa…');const phys=[...RS.sel].sort((a,b)=>a-b);const mc=typeof stopMachine==='function'?stopMachine():null;post({type:'resume',ids:regionIdsFor(phys),physIds:phys,name:cur.name,sha:cur.sha,keepStops:rootLineage()&&rootLineage().stop?keptStops(phys):[],machine:mc?JSON.parse(JSON.stringify(mc)):null})});
  on('resumeSim',simulateResume);on('resumeExport',exportResume);on('resumeCode',()=>SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click());
  el.querySelectorAll('[data-issue-line]').forEach(n=>n.onclick=()=>{const l=+n.dataset.issueLine;gotoLine(l-1);SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click()});
  on('resumeBack',()=>{const src=programs.find(p=>p.sha===cur.resume.sourceSha);if(src){refreshProgramSelect(src);openProgram(src)}});
 }
 function resumeVerifyText(r){const v=r.verify;return `Equivalência conferida: o programa gerado foi interpretado de novo e os ${v.cutPoints.toLocaleString('pt-BR')} movimentos de corte (${fmtN(v.cutLength/1000,1)} m) são idênticos aos das cavidades escolhidas no original, com o mesmo estado modal (ferramenta, S, F, G43/H, origem, refrigeração). ${v.lines.toLocaleString('pt-BR')} linhas.`}
-function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="sec">Transições montadas</h3>${t.map(x=>`<p class="src"><b>Antes da cavidade ${x.cavity}</b> (linhas ${x.lines[0]}–${x.lines[1]} do gerado): ${esc(x.text)}</p>`).join('')}`}
+function resumeTransitionsHtml(t){if(!t||!t.length)return '';return `<h3 class="sec">Transições montadas</h3>${t.map(x=>`<p class="src"><b>Antes da cavidade ${x.label??x.cavity}</b> (linhas ${x.lines[0]}–${x.lines[1]} do gerado): ${esc(x.text)}</p>`).join('')}`}
 function resumeIssuesHtml(list){return `<ul>${(list||[]).map(i=>`<li>${esc(i.msg)}${i.line&&cur&&cur.resume?` <button class="btn btn-link" data-issue-line="${i.line}">ver linha ${i.line}</button>`:i.line?` <small>(linha ${i.line} do candidato)</small>`:''}</li>`).join('')}</ul>`}
 function resumeNotesHtml(r){const n=[...(r.notes||[])];n.unshift(r.exit==='original'?'Encerramento: o do programa original, copiado como está (estado e posição antes dele conferidos).':'Encerramento: reconstruído; sobe com o retorno em Z de máquina do próprio programa e segue o encerramento original (conferido: sem movimento lateral fora da altura de máquina).');return `<h3 class="sec">Saída do programa</h3>${n.map(x=>`<p class="src">${esc(x)}</p>`).join('')}`}
 function resumeWarningsHtml(w){return w&&w.length?`<div class="resume-card warn">${w.map(x=>esc(x)).join('<br>')}</div>`:''}
-function onResume(r){if(exportBlockedDemo()){r.ok=r.exportable=false;const msg='Origem demonstrativa: posição de manutenção, parada e retomada não validadas por máquina.';r.issues.push({msg,line:null});r.blocked.push(msg)}if(r.physIds){r.regionIds=r.ids;r.ids=r.physIds;r.fileName=targetFileName(CNCResume.fileName(cur.name,r.physIds),r)}RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-pressed')!=='true')t.click()}
+function onResume(r){if(exportBlockedDemo()){r.ok=r.exportable=false;const msg='Origem demonstrativa: posição de manutenção, parada e retomada não validadas por máquina.';r.issues.push({msg,line:null});r.blocked.push(msg)}if(r.physIds){r.regionIds=r.ids;r.ids=r.physIds;if(!r.lineage)r.fileName=targetFileName(CNCResume.fileName(cur.name,r.physIds),r)}RS.result=r;renderResume();const t=SIM.querySelector('.sim-tabs button[data-sim-tab=resume]');if(t&&t.getAttribute('aria-pressed')!=='true')t.click()}
 function textBytes(text){return bytesFromLines([text],'')}
 async function simulateResume(){
  const r=RS.result;if(!r||!r.candidate)return;const source=cur;
- await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+rangeText(r.ids)+') · máquina de destino '+targetLabel(r)+', '+(r.exportable?'equivalência conferida':'candidato para análise, exportação bloqueada'),
-  {resume:{target:r.target,targetIssues:r.targetIssues,source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},demo:r.demo?'repasse in-process raio 0,0; somente simulação':source.demo||(source.parent&&source.parent.demo)||null,parent:source.parent||source,kind:'resume',ids:r.ids});
+ await addProgram(r.fileName,textBytes(r.text),'gerado no simulador: retomada de '+source.name+' (cavidades '+labText(r.ids)+(r.lineage&&r.lineage.stopsKept.length?'; paradas depois das '+r.lineage.stopsKept.join(', '):'')+') · máquina de destino '+targetLabel(r)+', '+(r.exportable?'equivalência conferida':'candidato para análise, exportação bloqueada'),
+  {resume:{target:r.target,targetIssues:r.targetIssues,source:source.name,sourceSha:source.sha,ids:r.ids,total:cavities().length,labelTotal:rootLineage()&&rootLineage().labelTotal||null,stopsKept:r.lineage?r.lineage.stopsKept:[],stopprog:r.stopprog||null,verify:r.verify,transitions:r.transitions,warnings:r.warnings,notes:r.notes,exit:r.exit,exportable:r.exportable,issues:r.issues,issueLines:new Set(r.issues.flatMap(i=>i.line?Array.from({length:(i.end||i.line)-i.line+1},(_,k)=>i.line+k):[]))},demo:r.demo?'repasse in-process raio 0,0; somente simulação':source.demo||(source.parent&&source.parent.demo)||null,parent:source.parent||source,kind:'resume',ids:r.ids});
  selectTab(r.exportable?'sim':'resume',!r.exportable); // 3D livre quando conferido; com pendência, mostrar os motivos
 }
 function exportBlockedDemo(){return !!(cur&&!cur.stopprog&&(cur.demo||cur.parent&&cur.parent.demo))}
@@ -7122,7 +7328,7 @@ function updateExportAction(){
  const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
  const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
  $('exportTap').title=ok?'Baixar o TAP derivado com equivalência conferida':'Exportação depende da validação do programa derivado';
- $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Retomada conferida · arquivo pronto':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
+ $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Programa conferido — pronto para exportar':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
 }
 function exportResume(){
  if(exportBlockedDemo()&&!(cur&&(cur.calib||cur.facing)))return;
@@ -7426,7 +7632,7 @@ function machineHtml(mc){
  let h=`<p class="stop-machine">Máquina de destino: <b>${mc?esc(mc.name):'não escolhida'}</b> <small>· troque no seletor do topo</small></p>`;
  if(!mc)return h+'<p class="src">A posição de troca é carregada do cadastro de cada máquina.</p>';
  const c=mc.cfg||{};const ready=mc.status.ready;
- h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}</small></p>`
+ h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}${CNCToolStop.validation(c,'paradaProgramada')?' · parada programada validada na fábrica ('+esc(CNCToolStop.validation(c,'paradaProgramada'))+')':' · parada programada sem validação física nesta máquina'}</small></p>`
   :`<p class="stop-pos warn"><b>${esc(mc.name)}: posição de troca ${stopHasValues(mc)?'sem conferência':mc.status.configured?'incompleta (falta '+esc(mc.status.missing.join(', '))+')':'não cadastrada'}.</b> Exportação bloqueada até preencher e conferir.${mc.status.stopReady?' A posição de parada já vale para o Faceamento multipasse.':''}</p>`;
  const v=k=>Number.isFinite(c[k])?c[k]:'';
  h+=`<details class="stop-cfg"${ready?'':' open'}><summary>Posição de troca da ${esc(mc.name)}</summary><div class="field-grid">
@@ -7645,7 +7851,7 @@ function renderFacingPanel(){
   h+=`<section class="card"><h3>${d.list.length} passe(s)${d.finishIndex>=0?' · '+nR+' de desbaste + acabamento':''}${tot!==null?' · ~'+Math.round(tot)+' min':''}</h3><ol class="fc-list">${d.list.map((z,k)=>{const isF=k===d.finishIndex,lastR=k===nR-1;
    return `<li class="${isF?'fc-fin':'fc-rough'}"><b>Z${fmtN(z,2)}</b> <small>${fmtN(prev(k)-z,2)} mm${isF?' · acabamento S'+fmtN(fcf.rpm,0)+(info&&Number.isFinite(info.cutFeed)?' · F'+fmtN(info.cutFeed*pct/100,0):'')+' ('+fmtN(pct,0)+'%)':d.finishIndex>=0?' · desbaste':''}${lastR&&nR>1&&Math.abs(d.last-c.step)>1e-6?' · último desbaste ajustado':''}</small>${stops.includes(k+1)?`<span class="fc-stop">M0 · ${fcf&&fcf.stop&&k+1===d.list.length-1?'virar insertos para o acabamento':'virar ou trocar insertos'}</span>`:''}</li>`}).join('')}</ol>
    <p class="src">Tempo: corte do original (~${per!==null?fmtN(per,1):'—'} min por passe) × passes${d.finishIndex>=0?', acabamento com o avanço reduzido':''} + ${allow}% de margem. Estimativa, não tempo real.</p>
-   ${stops.length?`<p class="src">Parada ${esc(stopWhere)}${mcReady?'':mc?' (a '+esc(mc.name)+' não tem posição de troca conferida)':''}.</p>`:''}</section>`;
+   ${stops.length?`<p class="src">Parada ${esc(stopWhere)}${mcReady?(CNCToolStop.validation(mc.cfg,'faceamentoMultipasse')?' · validada na fábrica ('+esc(CNCToolStop.validation(mc.cfg,'faceamentoMultipasse'))+')':' · faceamento sem validação física nesta máquina'):mc?' (a '+esc(mc.name)+' não tem posição de troca conferida)':''}.</p>`:''}</section>`;
  }
  h+=`<p class="resume-actions"><button class="btn btn-primary" id="sim-fcGen" ${d.ok?'':'disabled'}>Gerar programa multipasse</button></p>`;
  if(gate.issues.some(i=>i.block))h+=`<div class="resume-card warn" role="status"><b>${esc(gate.machine.name)}:</b> prévia e simulação liberadas, exportação bloqueada. ${esc(gate.issues.find(i=>i.block).msg)}</div>`;
@@ -7714,6 +7920,7 @@ function targetId(){
  const r=tmRoot();if(!r)return null;const s=tmStore();
  const k=tmKey(r);if(s[k]&&tmMachine(s[k]))return s[k];
  const o=tmOriginId(r);if(o)return o;
+ const lin=r.lineage;if(lin&&lin.machine){const mm=tmMachines().find(x=>x.name===lin.machine);if(mm)return mm.id} // programa reaberto: máquina das paradas do arquivo
  const legacy=typeof stopStore==='function'?stopStore().selected:'';return legacy&&tmMachine(legacy)?legacy:null;
 }
 function targetMachine(){return tmMachine(targetId())}
@@ -7770,6 +7977,10 @@ function renderTarget(){
  note.dataset.state=bad.length?'bad':warn.length?'warn':'ok';
  note.textContent=(cur.parent?'Gerado para '+(m?m.name:'máquina não informada')+' · ':'')+parts.join(' · ')+(bad.length?' · exportação bloqueada':warn.length?' · '+warn.length+' aviso(s)':'');
  note.title=g.issues.map(i=>(i.block?'Bloqueia: ':'Aviso: ')+i.msg).join('\n');
+ // Cabeçalho do simulador: com destino diferente do processo, a máquina de destino aparece no lugar da do processo.
+ const ol=$('osLabel');if(ol){const base=ol.textContent.replace(/ · Máquina de destino: [^·]*$/,'');const on=tmMachine(o);
+  ol.textContent=m&&o&&m.id!==o?(on?base.replace(' · '+on.name,' · processo '+on.name):base)+' · Máquina de destino: '+m.name:base}
+ syncOsBarTarget();
  // Etiqueta do 3D: com outra máquina, o setup do Processo (fixação da OS) não vale; mostra a mesa do cadastro dela.
  const tag=$('setupTag');if(!tag)return;
  if(m&&o&&m.id!==o){if(!tag.dataset.target){tag.dataset.orig=tag.innerHTML;tag.dataset.origHidden=tag.hidden?'1':''}tag.dataset.target='1';tag.hidden=false;
@@ -7781,6 +7992,20 @@ function targetIssuesHtml(r){
  return `<details class="resume-table target-issues"${list.some(i=>i.block)?' open':''}><summary>Máquina de destino: ${esc(targetLabel(r))} (${list.length})</summary><ul>${list.map(i=>`<li class="src"${i.block?' data-block="true"':''}>${i.block?'<b>Bloqueia:</b> ':''}${esc(i.msg)}</li>`).join('')}</ul></details>`;
 }
 $('targetMachine').onchange=e=>{setTarget(e.target.value);generationEpoch++;busy(null);if(typeof toolStopMsg!=='undefined')toolStopMsg='';buildMachine();requestRender();renderTarget();renderPanels()};
+
+// Barra da OS (Processo) com o simulador aberto: a máquina da OS não muda, mas o destino diferente fica à vista.
+function syncOsBarTarget(){
+ const m=targetMachine(),o=tmOriginId(tmRoot());
+ // Topo do site: com o simulador na tela, a máquina mostrada é a de destino quando difere da máquina da OS.
+ const jm=document.getElementById('jobMachineName');
+ if(jm){const job=jm.dataset.job||jm.textContent;const show=!SIM.hidden&&m&&m.name!==job;
+  if(show){jm.dataset.job=job;jm.textContent='Destino: '+m.name;jm.title='Máquina de destino do simulador; a máquina da OS continua '+job}
+  else if(jm.dataset.job){jm.textContent=jm.dataset.job;delete jm.dataset.job;jm.title=''}}
+ const cell=document.querySelector('.osbar-machine');if(!cell)return;let sm=cell.querySelector('.osbar-target');
+ const emb=document.body.classList.contains('process-cnc-open');
+ if(!(emb&&m&&o&&m.id!==o)){if(sm)sm.remove();return}
+ if(!sm){sm=document.createElement('small');sm.className='osbar-target';cell.append(sm)}sm.textContent='Simulador: destino '+m.name;
+}
 
 /* Reusa a mesma instância do simulador dentro do Processo; sem cópia de renderer ou registros. */
 let embedded=false,requestedProcessTab=null;
@@ -7801,7 +8026,7 @@ function setProcessFull(on){document.body.classList.toggle('sim-fullscreen',on);
 document.getElementById('processCncFull').onclick=()=>setProcessFull(!document.body.classList.contains('sim-fullscreen'));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('sim-fullscreen')&&$('stopCard').hidden)setProcessFull(false)});
 addEventListener('resize',()=>{if(embedded)measureProcessTop()});
-function closeInProcess(){
+function closeInProcess(){setTimeout(syncOsBarTarget,0);
  if(!embedded)return;setProcessFull(false);pause();cancelMaintenanceDemo();embedded=false;requestedProcessTab=null;SIM.hidden=true;SIM.classList.remove('sim-embedded');simHome.after(SIM);
  document.getElementById('processCncWorkspace').hidden=true;document.body.classList.remove('process-cnc-open');document.getElementById('view3D').click();
 }
@@ -7830,7 +8055,7 @@ function animateMaintenance(ts){
 }
 $('maintenanceDemo').onclick=()=>maintenanceDemo?returnMaintenanceDemo():startMaintenanceDemo();
 const continueProgram=$('continue').onclick;$('continue').onclick=()=>maintenanceDemo?returnMaintenanceDemo(continueProgram):continueProgram();
-Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase,openLocal});
+Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase,openLocal,syncOsBar:syncOsBarTarget});
 const stateDescriptor=Object.getOwnPropertyDescriptor(window.CNCSim,'state');Object.defineProperty(window.CNCSim,'state',{get(){return {...stateDescriptor.get(),embedded,geometrySource:P.processReference?'processo':'percursos',selectionColor:cavityGroup&&cavityGroup.children.some(n=>n.isMesh)?'#'+cavityGroup.children.find(n=>n.isMesh).material.color.getHexString():null,numberMarks:cavityGroup?cavityGroup.children.filter(n=>n.isSprite).length:0,visualTool:toolShapeFor,maintenanceDemo:maintenanceDemo?maintenanceDemo.phase:null,visualToolOffset:maintenanceDemo?maintenanceDemo.offset:[0,0,0]}}});
 
 })();</script>
@@ -8041,7 +8266,7 @@ function peMachine(id){return (typeof MACHINE_PROFILES!=='undefined'?MACHINE_PRO
 const pePlanKey=(proc,name)=>'proc:'+proc.id+':'+name;
 function peFingerprint(p){const s=JSON.stringify([p.machineId,p.drawing&&p.drawing.sha,p.programs.map(x=>[x.sha,x.setup,x.resolved||null]),p.inspections.map(i=>[i.id,i.program,i.nominal,i.tol,i.type,i.confirmed&&i.confirmed.at])]);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
 function peStopsCtx(p){const m=peMachine(p.machineId);const any=p.programs.some(x=>{const pl=QualityStore.get('plans',pePlanKey(p,x.name));return pl&&pl.stops&&pl.stops.length});
- return any&&m&&m.toolChangeStop&&!m.toolChangeStop.physicalValidation?{stopsNeedValidation:'Validar fisicamente na '+m.name+' a ida e a volta da troca (trajetória, G53 com G43 e posição com a ferramenta do programa)'}:{}}
+ const pv=m&&m.toolChangeStop&&m.toolChangeStop.physicalValidation;return any&&m&&m.toolChangeStop&&!(pv&&pv.paradaProgramada&&pv.paradaProgramada.validated===true)?{stopsNeedValidation:'Validar fisicamente na '+m.name+' a ida e a volta da troca (trajetória, G53 com G43 e posição com a ferramenta do programa)'}:{}}
 function pePending(p){return ProcessDomain.pending(p,peStopsCtx(p))}
 function peReleased(p){return !!(p.release&&p.release.fp===peFingerprint(p)&&pePending(p).length===0)}
 async function peSave(){if(pe.proc)await ProcessStore.put(pe.proc)}
@@ -8181,7 +8406,7 @@ function peStepStops(p){
  const m=peMachine(p.machineId);const c=m&&m.toolChangeStop;
  let h=`<h3>Paradas programadas</h3>`;
  if(!m)return h+'<p class="pe-drop">Selecione a máquina no passo 1.</p>';
- h+=c?`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b> · retração G54 Z${peFmt(c.retractZ)} · X mantém · G53 Y${peFmt(c.changeY)} · G53 Z${peFmt(c.changeZ)} · ${peEsc(c.stopCode)}<br><small>${peEsc(c.confirmedBy||'')}</small><br><small class="pe-warn">${peEsc(c.physicalValidationNote||'Validação física pendente.')}</small></div>`
+ h+=c?`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b> · retração G54 Z${peFmt(c.retractZ)} · X mantém · G53 Y${peFmt(c.changeY)} · G53 Z${peFmt(c.changeZ)} · ${peEsc(c.stopCode)}<br><small>${peEsc(c.confirmedBy||'')}</small><br><small class="${c.physicalValidation&&c.physicalValidation.paradaProgramada&&c.physicalValidation.paradaProgramada.validated===true?'pe-ok':'pe-warn'}">${peEsc(c.physicalValidationNote||'Validação física pendente.')}</small></div>`
   :`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b>: posição de troca não cadastrada. A simulação para em M0; a exportação fica bloqueada.</div>`;
  const list=p.programs.filter(x=>x.info.type.primary==='Desbaste'||(QualityStore.get('plans',pePlanKey(p,x.name))||{stops:[]}).stops.length);
  h+=`<p class="pe-note">Escolha no simulador, tocando nas cavidades, depois de quais a máquina para para trocar ou girar os insertos. Os movimentos de corte do original são preservados; o programa gerado é sempre de teste.</p>`;

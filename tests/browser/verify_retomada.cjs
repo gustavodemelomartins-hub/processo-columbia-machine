@@ -27,7 +27,7 @@ const {sinteticoRetomada}=require('../fixtures/simulador/sintetico_retomada.cjs'
  // 3. Gerar: equivalência conferida.
  await p.click('#sim-resumeGen');await p.waitForFunction(()=>CNCSim.state.resume.ok!==null,null,{timeout:60000});
  s=await state();assert.equal(s.resume.ok,true);assert.equal(s.resume.fileName,'O003_SINTETICO_RETOMADA_C6-12.TAP');
- assert.match(await p.locator('#sim-resumePanel .resume-card.ok').textContent(),/Equivalência conferida/);
+ assert.match(await p.locator('#sim-resumePanel .resume-card.ok').textContent(),/^Programa conferido — pronto para exportar\./);assert.match(await p.locator('#sim-resumePanel').textContent(),/Equivalência conferida/);
  // 4. Exportar: arquivo novo, com N11335 e sem as cavidades 1–5.
  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#sim-resumeExport')]);
  assert.equal(dl.suggestedFilename(),'O003_SINTETICO_RETOMADA_C6-12.TAP');
@@ -37,7 +37,7 @@ const {sinteticoRetomada}=require('../fixtures/simulador/sintetico_retomada.cjs'
  assert.equal(await p.locator('#sim-side').isVisible(),false,'simulação do gerado com 3D livre');
  s=await state();assert.equal(s.resume.generated,true);assert.equal(s.resume.cavities,7);assert.deepEqual(s.resume.selected,[1,2,3,4,5,6,7],'todas em destaque');assert.equal(s.firstUncertainLine,null);
  assert.match(await p.locator('#sim-programTitle').textContent(),/gerado no simulador: retomada de O003_SINTETICO\.TAP/);
- await p.click('#cncSim .sim-tabs button[data-sim-tab=resume]');assert.match(await p.locator('#sim-resumePanel').textContent(),/Programa gerado e conferido a partir de O003_SINTETICO\.TAP · cavidades 6–12 de 12/);
+ await p.click('#cncSim .sim-tabs button[data-sim-tab=resume]');assert.match(await p.locator('#sim-resumePanel').textContent(),/Programa conferido — pronto para exportar\.O003_SINTETICO\.TAP · cavidades 6–12 de 12/);
  assert.match(await p.locator('#sim-resumePanel').textContent(),/Encerramento: o do programa original/);
  await p.evaluate(()=>CNCSim.setTime(CNCSim.state.total*.5));await p.evaluate(()=>CNCSim.materialIdle());
  await p.screenshot({path:'artifacts/screens/retomada-gerado-1440.png'});
@@ -81,11 +81,11 @@ const {sinteticoRetomada}=require('../fixtures/simulador/sintetico_retomada.cjs'
  await p.click('#cncSim .sim-tabs button[data-sim-tab=resume]');await p.click('#sim-resumePanel .cav-chip[data-cav="8"]');await p.click('#sim-resumeGen');
  await p.waitForFunction(()=>CNCSim.state.resume.ok!==null,null,{timeout:60000});s=await state();
  assert.equal(s.resume.candidate,true);assert.equal(s.resume.exportable,false);
- assert.match(await p.locator('#sim-resumePanel .resume-card.bad').textContent(),/Candidato gerado, exportação bloqueada.*Encerramento: movimento lateral sem retração verificável na linha \d+ do candidato: N27014G0X0\.Y0\.Z50\./s);
+ assert.match(await p.locator('#sim-resumePanel .resume-card.bad').textContent(),/Exportação bloqueada\..*Encerramento: movimento lateral sem retração verificável na linha \d+ do candidato: N27014G0X0\.Y0\.Z50\./s);
  assert.equal(await p.locator('#sim-resumeExport').count(),0,'sem exportar');
  await p.click('#sim-resumeSim');await p.waitForFunction(()=>CNCSim.state.program==='LATERAL_RETOMADA_C8.TAP'&&CNCSim.state.geom,null,{timeout:60000});
  s=await state();assert.equal(s.resume.generatedExportable,false);assert.equal(await p.locator('#sim-resumeExport').count(),0);
- await p.click('#sim-resumePanel [data-issue-line]');
+ await p.click('#sim-resumePanel .resume-card.bad details > summary');await p.click('#sim-resumePanel [data-issue-line]');
  assert.equal(await p.locator('#cncSim .code-row.bad').filter({hasText:'N27014G0X0.Y0.Z50.'}).count(),1,'linha problemática marcada no código');
  await p.screenshot({path:'artifacts/screens/retomada-pendencia-1440.png'});
  // 10. Celular (retrato): aba e cavidades utilizáveis.

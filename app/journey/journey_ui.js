@@ -77,6 +77,7 @@ function renderOsBar(){
   '<div class="osbar-cell osbar-remaining"><span class="osbar-label">Usinagem restante</span><strong id="journeyRemaining">'+(timing.remainingSeconds===null?'A definir':'~'+plannedDuration(timing.remainingSeconds))+'</strong><small>estimativa · TAP + '+OPERATOR_CONFIG.process_timing.allowance_percent+'%</small></div>'+
  '</div>';
  $('goCurrentStage').onclick=()=>jGoTo(p.current);
+ if(window.CNCSim&&CNCSim.syncOsBar)CNCSim.syncOsBar();
 }
 function jGoTo(item){
  if(!item){if(PENDING_OPERATION<0){jOpenView('heat');return}state.journey.view=null;persist();selectOperation(PENDING_OPERATION);journeyRender();return}

@@ -59,7 +59,7 @@ function toolRow(id,file){
  ].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'+(OPERATOR_CONFIG.tool_mounting.tools[id]?.visual_reference?'<p class="tool-visual-reference">3D: corte útil de referência '+exactLength(toolDimensions(id).cut)+' · montagem '+exactLength(toolDimensions(id).mount)+' ('+(physical.mount===null?'referência do operador':'medida')+'). Porta-ferramenta genérico.</p>':'')+toolPhotoMarkup(id,'sidebar')+'</article>';
 }
 function renderWorkTools(){
- $('jobMachineName').textContent=tooling.profile(tooling.jobMachineId).name;$('workToolCount').textContent=DATA.tools.length+' ferramentas';
+ {const jm=$('jobMachineName');const n=tooling.profile(tooling.jobMachineId).name;if(jm.dataset.job)jm.dataset.job=n;else jm.textContent=n}$('workToolCount').textContent=DATA.tools.length+' ferramentas';
  const active=programTools(),priority=toolPriority(),rank=t=>{const i=priority.order.indexOf(t.id);return i<0?Infinity:i};
  const tools=[...DATA.tools].sort((a,b)=>rank(a)-rank(b));
  $('workToolList').dataset.order=priority.order.join(',');

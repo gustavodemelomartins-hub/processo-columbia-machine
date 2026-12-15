@@ -17,7 +17,7 @@ function setProcessFull(on){document.body.classList.toggle('sim-fullscreen',on);
 document.getElementById('processCncFull').onclick=()=>setProcessFull(!document.body.classList.contains('sim-fullscreen'));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('sim-fullscreen')&&$('stopCard').hidden)setProcessFull(false)});
 addEventListener('resize',()=>{if(embedded)measureProcessTop()});
-function closeInProcess(){
+function closeInProcess(){setTimeout(syncOsBarTarget,0);
  if(!embedded)return;setProcessFull(false);pause();cancelMaintenanceDemo();embedded=false;requestedProcessTab=null;SIM.hidden=true;SIM.classList.remove('sim-embedded');simHome.after(SIM);
  document.getElementById('processCncWorkspace').hidden=true;document.body.classList.remove('process-cnc-open');document.getElementById('view3D').click();
 }
@@ -46,5 +46,5 @@ function animateMaintenance(ts){
 }
 $('maintenanceDemo').onclick=()=>maintenanceDemo?returnMaintenanceDemo():startMaintenanceDemo();
 const continueProgram=$('continue').onclick;$('continue').onclick=()=>maintenanceDemo?returnMaintenanceDemo(continueProgram):continueProgram();
-Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase,openLocal});
+Object.assign(window.CNCSim,{openInProcess,closeInProcess,syncProcessPhase,openLocal,syncOsBar:syncOsBarTarget});
 const stateDescriptor=Object.getOwnPropertyDescriptor(window.CNCSim,'state');Object.defineProperty(window.CNCSim,'state',{get(){return {...stateDescriptor.get(),embedded,geometrySource:P.processReference?'processo':'percursos',selectionColor:cavityGroup&&cavityGroup.children.some(n=>n.isMesh)?'#'+cavityGroup.children.find(n=>n.isMesh).material.color.getHexString():null,numberMarks:cavityGroup?cavityGroup.children.filter(n=>n.isSprite).length:0,visualTool:toolShapeFor,maintenanceDemo:maintenanceDemo?maintenanceDemo.phase:null,visualToolOffset:maintenanceDemo?maintenanceDemo.offset:[0,0,0]}}});

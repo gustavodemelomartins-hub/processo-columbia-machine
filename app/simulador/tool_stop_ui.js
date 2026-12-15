@@ -18,7 +18,7 @@ function machineHtml(mc){
  let h=`<p class="stop-machine">Máquina de destino: <b>${mc?esc(mc.name):'não escolhida'}</b> <small>· troque no seletor do topo</small></p>`;
  if(!mc)return h+'<p class="src">A posição de troca é carregada do cadastro de cada máquina.</p>';
  const c=mc.cfg||{};const ready=mc.status.ready;
- h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}</small></p>`
+ h+=ready?`<p class="stop-pos ok">Troca em G53 Y${g53(c.changeY)} · Z${g53(c.changeZ)}${Number.isFinite(c.changeX)?' · X'+g53(c.changeX):' · X mantém'}<br><small>Sobe antes a Z${fmtN(c.retractZ,3)} (zero peça) · ${mc.source==='local'?'cadastrado neste navegador':'cadastro da máquina'}${CNCToolStop.validation(c,'paradaProgramada')?' · parada programada validada na fábrica ('+esc(CNCToolStop.validation(c,'paradaProgramada'))+')':' · parada programada sem validação física nesta máquina'}</small></p>`
   :`<p class="stop-pos warn"><b>${esc(mc.name)}: posição de troca ${stopHasValues(mc)?'sem conferência':mc.status.configured?'incompleta (falta '+esc(mc.status.missing.join(', '))+')':'não cadastrada'}.</b> Exportação bloqueada até preencher e conferir.${mc.status.stopReady?' A posição de parada já vale para o Faceamento multipasse.':''}</p>`;
  const v=k=>Number.isFinite(c[k])?c[k]:'';
  h+=`<details class="stop-cfg"${ready?'':' open'}><summary>Posição de troca da ${esc(mc.name)}</summary><div class="field-grid">

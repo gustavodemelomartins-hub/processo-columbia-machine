@@ -51,7 +51,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  s=await state();assert.equal(s.program,'O003_PARADA_TESTE_C4_8.TAP');assert.equal(s.toolStop.exportable,true);assert.deepEqual(s.toolStop.stops,[4,8]);
  assert.equal(s.toolStop.trip,2,'ida e volta das duas paradas no 3D');assert.equal(s.stops.length,2,'dois M00');assert.equal(s.cavTotal,12);
  assert.equal(await p.locator('#sim-exportTap').isDisabled(),false);
- const panel=await p.locator('#sim-stopsPanel').textContent();assert.match(panel,/Programa de TESTE/);assert.match(panel,/T1 e G49/);assert.match(panel,/G53 com G43/);assert.match(panel,/bloco a bloco/);
+ const panel=await p.locator('#sim-stopsPanel').textContent();assert.match(panel,/Programa de TESTE/);assert.match(panel,/Parada programada validada fisicamente na PORTAL 2 \(15\/12\/2026, Gustavo\).*programa de teste/);assert.match(panel,/bloco a bloco/);
  assert.match(await p.locator('#sim-alerts').textContent(),/Programa de teste/);
  // Simulação completa: para em cada M00 já na posição de troca (fora da peça em −Y), volta e termina.
  await p.evaluate(()=>{document.getElementById('sim-speed').value='1000';CNCSim.play()});

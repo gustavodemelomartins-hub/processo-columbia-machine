@@ -41,7 +41,7 @@ function peStepStops(p){
  const m=peMachine(p.machineId);const c=m&&m.toolChangeStop;
  let h=`<h3>Paradas programadas</h3>`;
  if(!m)return h+'<p class="pe-drop">Selecione a máquina no passo 1.</p>';
- h+=c?`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b> · retração G54 Z${peFmt(c.retractZ)} · X mantém · G53 Y${peFmt(c.changeY)} · G53 Z${peFmt(c.changeZ)} · ${peEsc(c.stopCode)}<br><small>${peEsc(c.confirmedBy||'')}</small><br><small class="pe-warn">${peEsc(c.physicalValidationNote||'Validação física pendente.')}</small></div>`
+ h+=c?`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b> · retração G54 Z${peFmt(c.retractZ)} · X mantém · G53 Y${peFmt(c.changeY)} · G53 Z${peFmt(c.changeZ)} · ${peEsc(c.stopCode)}<br><small>${peEsc(c.confirmedBy||'')}</small><br><small class="${c.physicalValidation&&c.physicalValidation.paradaProgramada&&c.physicalValidation.paradaProgramada.validated===true?'pe-ok':'pe-warn'}">${peEsc(c.physicalValidationNote||'Validação física pendente.')}</small></div>`
   :`<div class="pe-card pe-machine"><b>${peEsc(m.name)}</b>: posição de troca não cadastrada. A simulação para em M0; a exportação fica bloqueada.</div>`;
  const list=p.programs.filter(x=>x.info.type.primary==='Desbaste'||(QualityStore.get('plans',pePlanKey(p,x.name))||{stops:[]}).stops.length);
  h+=`<p class="pe-note">Escolha no simulador, tocando nas cavidades, depois de quais a máquina para para trocar ou girar os insertos. Os movimentos de corte do original são preservados; o programa gerado é sempre de teste.</p>`;

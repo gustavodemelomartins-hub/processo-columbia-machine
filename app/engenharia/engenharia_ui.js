@@ -13,7 +13,7 @@ function peMachine(id){return (typeof MACHINE_PROFILES!=='undefined'?MACHINE_PRO
 const pePlanKey=(proc,name)=>'proc:'+proc.id+':'+name;
 function peFingerprint(p){const s=JSON.stringify([p.machineId,p.drawing&&p.drawing.sha,p.programs.map(x=>[x.sha,x.setup,x.resolved||null]),p.inspections.map(i=>[i.id,i.program,i.nominal,i.tol,i.type,i.confirmed&&i.confirmed.at])]);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
 function peStopsCtx(p){const m=peMachine(p.machineId);const any=p.programs.some(x=>{const pl=QualityStore.get('plans',pePlanKey(p,x.name));return pl&&pl.stops&&pl.stops.length});
- return any&&m&&m.toolChangeStop&&!m.toolChangeStop.physicalValidation?{stopsNeedValidation:'Validar fisicamente na '+m.name+' a ida e a volta da troca (trajetória, G53 com G43 e posição com a ferramenta do programa)'}:{}}
+ const pv=m&&m.toolChangeStop&&m.toolChangeStop.physicalValidation;return any&&m&&m.toolChangeStop&&!(pv&&pv.paradaProgramada&&pv.paradaProgramada.validated===true)?{stopsNeedValidation:'Validar fisicamente na '+m.name+' a ida e a volta da troca (trajetória, G53 com G43 e posição com a ferramenta do programa)'}:{}}
 function pePending(p){return ProcessDomain.pending(p,peStopsCtx(p))}
 function peReleased(p){return !!(p.release&&p.release.fp===peFingerprint(p)&&pePending(p).length===0)}
 async function peSave(){if(pe.proc)await ProcessStore.put(pe.proc)}
