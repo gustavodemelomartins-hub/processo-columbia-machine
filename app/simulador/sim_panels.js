@@ -24,7 +24,10 @@ function prepareCavities(){
  const canonical=!!(plan&&typeof DATA!=='undefined'&&DATA.contours);
  const grouped=canonical?CNCPhysical.group(P.res,regions,DATA.contours,plan.tool_id):null;
  P.processCavities=canonical;P.physicalStats=grouped?grouped.stats:null;
- const reg=grouped?[]:regions.map(c=>{
+ // TAP de acabamento fora da OS: lugares provados pelo In-Process (todos os passes no mesmo lugar); o resto pela regra geral.
+ const ip=!canonical&&P.res.resume&&P.res.resume.inprocess&&P.res.resume.inprocess.ok?P.res.resume.inprocess:null;
+ const used=new Set(ip?ip.cavities.flatMap(c=>c.regions):[]);
+ const reg=grouped?[]:regions.filter(c=>!used.has(c.id)).map(c=>{
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,cut=0;
   for(let i=Math.max(1,c.points[0]);i<=c.points[1];i++){const k=p.kind[i];if(!(k===1||k===2||k===4))continue;const x=p.x[i],y=p.y[i];
    if(Number.isFinite(x)&&Number.isFinite(y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
@@ -32,7 +35,7 @@ function prepareCavities(){
   const g=CNCGeometry.toolGeom(settings.tools,c.tool);const r=g.known?g.R:0;
   return {region:c,bbox:[x0-r,y0-r,x1+r,y1+r],center:[(x0+x1)/2,(y0+y1)/2],cutMin:cut}});
  const inside=(pt,b)=>pt[0]>=b[0]&&pt[0]<=b[2]&&pt[1]>=b[1]&&pt[1]<=b[3];
- const phys=grouped?grouped.cavities:[];
+ const phys=grouped?grouped.cavities:ip?ip.cavities.map(c=>Object.assign({},c,{regions:c.regions.slice(),bbox:c.bbox.slice(),center:c.center.slice(),n:Object.assign({},c.n),lines:Object.assign({},c.lines),points:c.points.slice()})):[];
  for(const r of reg){
   let g=phys.find(f=>inside(r.center,f.bbox)&&inside(f.center,r.bbox));
   if(!g){g={id:phys.length+1,regions:[],bbox:r.bbox.slice(),center:r.center.slice(),zMax:-Infinity,zMin:Infinity,cutMin:0,endPt:0,tool:r.region.tool,n:{},lines:{}};phys.push(g)}
@@ -129,7 +132,7 @@ function cavityScreen(id){const c=(P.cavGeo||[]).find(g=>g.id===id);if(!c||!came
 function onCavityPick(id,shift,ctrl){
  if(activeTab==='resume'&&!(cur&&cur.resume)&&!P.execIds){toggleCavity(id,shift);return}
  if(activeTab==='stops'&&!cur.parent){const pl=planOf(planKey(cur));pl.stops=CNCPlan.toggle(pl.stops,P.ownCav.length,id,pl.action);savePlan(planKey(cur),pl);renderStops();buildCavityMarks();return}
- if(activeTab==='calib'&&calibActive()&&!cur.parent){calibSetPilot(id);return}
+ if(activeTab==='calib'&&calibActive()&&!cur.parent){if(calibPlan().auto)ipToggle(id);else calibSetPilot(id);return}
 }
 
 // ---------- painéis ----------
@@ -195,8 +198,11 @@ async function onTaggedResult(r){
 // Gera programas de TESTE a partir do original (CNCCalibration: todos os passes da cavidade, reinterpretado e conferido).
 // Registro dimensional: tentativas acumuladas (nunca sobrescritas). Corretor: só registro e sugestão; nada é aplicado na máquina.
 function calibProgram(){return cur?(cur.parent?cur.parent:cur):null}
-function calibPlan(){const c=calibProgram();const os=c&&c.os;const plans=typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.calibration_plans;return os&&plans&&plans[os.name]?Object.assign({program:os.name},plans[os.name]):null}
-function calibKey(){const p=calibPlan();return p?p.program+'|T'+p.tool_id:null}
+function calibPlan(){const c=calibProgram();const os=c&&c.os;const plans=typeof PROCESS_CONFIG!=='undefined'&&PROCESS_CONFIG.calibration_plans;if(os&&plans&&plans[os.name])return Object.assign({program:os.name},plans[os.name]);
+ // TAP de acabamento aberto (fora do plano da OS): ferramenta e lugares vêm do próprio programa (CNCCalibration.compat).
+ const ip=c&&c.inprocess;if(ip&&ip.ok&&c.sha)return {auto:true,program:c.name,sha:c.sha,tool_id:ip.toolId,title:'In-Process · acabamento',tool_text:'T'+ip.toolId+(ip.diameter?' · Ø'+fmtN(ip.diameter):''),strategies:ip.strategies,cavities:ip.cavities};
+ return null}
+function calibKey(){const p=calibPlan();return p?(p.auto?'arq:'+p.sha.slice(0,16)+'|T'+p.tool_id:p.program+'|T'+p.tool_id):null}
 function calibActive(){return !!calibPlan()}
 function calibRec(){const k=calibKey();return k?(QualityStore.get('calibrations',k)||{}):{}}
 function calibPilot(){const r=calibRec();return Number.isInteger(r.pilot)?r.pilot:null}
@@ -204,14 +210,17 @@ function calibMark(patch){const k=calibKey();if(!k)return;QualityStore.update('c
 function calibSetPilot(id){if(cur.parent)return;generationEpoch++;busy(null);calibMark({pilot:id})}
 let calibMsg='';function calibMessage(t){calibMsg=t;renderCalib()}
 let calibLast=null; // último resultado de geração (para mostrar a conferência mesmo quando bloqueado)
-const CAL_PURPOSE={completo:'Piloto, parada M0 e demais cavidades',piloto:'Cavidade piloto',repasse:'Repasse da piloto',demais:'Demais cavidades'};
+const CAL_PURPOSE={selecao:'Cavidades selecionadas · todos os passes',restantes:'Cavidades restantes · todos os passes',completo:'Piloto, parada M0 e demais cavidades',piloto:'Cavidade piloto',repasse:'Repasse da piloto',demais:'Demais cavidades'};
 function calibMachineName(){try{if(typeof tooling!=='undefined')return tooling.profile(tooling.jobMachineId).name}catch{}return PROCESS_CONFIG.machine_id||''}
 function calibContext(){return {os:PROCESS_CONFIG.part.order_display,part:PROCESS_CONFIG.part.name,machine:calibMachineName()}}
 function calibAttempts(rec,id){return (rec.programs||[]).filter(p=>p.purpose==='completo'?p.ids[0]===id:p.purpose!=='demais'&&p.ids.length===1&&p.ids[0]===id).length} // o completo usina a piloto primeiro
 function calibRequest(purpose,ids){
  const plan=calibPlan(),src=calibProgram();if(!plan||!src||!ids.length)return;
  if(cur.parent){refreshProgramSelect(src);openProgram(src);setTimeout(()=>calibRequest(purpose,ids),0);return} // gera sempre a partir do original
- const rec=calibRec();const attempt=purpose==='demais'||purpose==='completo'?1:calibAttempts(rec,ids[0])+1;
+ const rec=calibRec();
+ if(plan.auto){busy('Gerando e conferindo o programa In-Process…');calibLast=null;
+  post({type:'calib',opt:{auto:true,purpose,ids,attempt:purpose==='selecao'?ipAttempt(rec,ids):1,program:src.name,sha:src.sha,toolId:plan.tool_id}});return}
+ const attempt=purpose==='demais'||purpose==='completo'?1:calibAttempts(rec,ids[0])+1;
  busy('Gerando e conferindo o programa de calibração…');calibLast=null;
  post({type:'calib',opt:{purpose,ids,attempt,program:src.name,sha:src.sha,toolId:plan.tool_id,contours:DATA.contours,context:calibContext()}});
 }
@@ -226,7 +235,7 @@ async function onCalibResult(r){
 function calibChecksHtml(c){
  if(!c)return '';
  const ok=c.exportable;
- let h=`<section class="card calib-check ${ok?'ok':'bad'}"><h3>${ok?'Programa de teste conferido':'Exportação bloqueada'}</h3><p class="v"><b>${esc(CAL_PURPOSE[c.purpose])}</b> · cavidade(s) ${esc(rangeText(c.ids))} de ${c.total}${c.purpose==='repasse'?' · tentativa '+c.attempt:''} · ${esc(targetLabel(c))}</p>`;
+ let h=`<section class="card calib-check ${ok?'ok':'bad'}"><h3>${ok?'Programa de teste conferido':'Exportação bloqueada'}</h3><p class="v"><b>${esc(CAL_PURPOSE[c.purpose])}</b> · cavidade(s) ${esc(rangeText(c.ids))} de ${c.total}${c.purpose==='repasse'||c.purpose==='selecao'&&c.attempt>1?' · tentativa '+c.attempt:''} · ${esc(targetLabel(c))}</p>`;
  h+=`<ul class="calib-checks">${(c.checks||[]).map(x=>`<li data-ok="${x.ok}"><b>${x.ok?'✓':'✕'} ${esc(x.label)}</b><small>${esc(x.detail||'')}</small></li>`).join('')}</ul>`;
  if(!ok&&c.blocked&&c.blocked.length)h+=`<p class="src" role="alert">${esc(c.blocked[0])}</p>`;
  h+=targetIssuesHtml(c);
@@ -236,6 +245,7 @@ function calibChecksHtml(c){
 }
 function renderCalib(){
  const el=$('calibPanel');if(!el)return;const plan=calibPlan();if(!plan||!P.res){setHtml(el,'');return}
+ if(plan.auto){renderInProcess(el,plan);return}
  const rec=calibRec(),src=calibProgram();const geo=(cur.parent?cur.parent.cavGeo:P.cavGeo)||[];const total=geo.length;
  const pilot=Number.isInteger(rec.pilot)?rec.pilot:null;
  const gens=(rec.programs||[]).filter(p=>p.purpose!=='demais'&&pilot!==null&&p.ids[0]===pilot);

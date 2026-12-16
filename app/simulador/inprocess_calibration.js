@@ -21,7 +21,7 @@ const R=node?require('./cavity_resume.js'):root.CNCResume;
 const F=node?require('./physical_cavities.js'):root.CNCPhysical;
 const CUT=k=>k===1||k===2||k===4;
 const same=(a,b)=>a===b||(Number.isNaN(a)&&Number.isNaN(b))||(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-9);
-const PURPOSE={completo:'PILOTO COM PARADA M00 PARA INSPECAO E DEMAIS CAVIDADES',piloto:'CAVIDADE PILOTO',repasse:'REPASSE DA CAVIDADE PILOTO',demais:'DEMAIS CAVIDADES'};
+const PURPOSE={selecao:'CAVIDADES SELECIONADAS - TODOS OS PASSES DE ACABAMENTO',restantes:'CAVIDADES RESTANTES - TODOS OS PASSES DE ACABAMENTO',completo:'PILOTO COM PARADA M00 PARA INSPECAO E DEMAIS CAVIDADES',piloto:'CAVIDADE PILOTO',repasse:'REPASSE DA CAVIDADE PILOTO',demais:'DEMAIS CAVIDADES'};
 const ascii=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 .,_/+-]/g,' ').replace(/\s+/g,' ').trim();
 const hasM6=code=>/M0*6(?![\d.])/.test(code);
 
@@ -48,18 +48,49 @@ function buildBase(orig,lines,toolId){
  return {text:map.map(l=>lines[l]).join('\n'),map,same:first===start,start};
 }
 
+// TAP aberto fora da OS: o programa é de acabamento quando uma única ferramenta corta com compensação de raio
+// (G41/G42) fora de ciclo, nos percursos identificados (PERCURSO), e cada cavidade recebe todos os passes.
+// Sem contornos cadastrados, cada lugar (cavidade ou canto) vem do 1º percurso e recebe os passes dos outros (CNCPhysical.groupByPasses).
+function toolRadius(res,toolId){const t=(res.camTools||[]).find(x=>x.t===toolId);return t&&Number.isFinite(t.diameter)?t.diameter/2:0}
+function compat(res,det){
+ const no=why=>({ok:false,why});
+ if(res.firstUncertainLine!==null)return no('código não interpretado na linha '+res.firstUncertainLine);
+ if(!det.linear||det.flow.length)return no('desvio de fluxo ou subprograma');
+ if(det.shifts.length)return no('G52, G92, G68, G91 ou G20 no programa');
+ const strat=strategiesOf(res);if(!strat.length)return no('o programa não identifica os percursos (comentário PERCURSO)');
+ const p=res.points,byTool=new Map();
+ for(const c of det.cavities){if(c.cycle)continue;let comp=false;for(let i=Math.max(1,c.points[0]);i<=c.points[1]&&!comp;i++)if(CUT(p.kind[i])&&(p.comp[i]===41||p.comp[i]===42))comp=true;
+  const t=byTool.get(c.tool)||{tool:c.tool,comp:false,regions:[]};t.comp=t.comp||comp;t.regions.push(c);byTool.set(c.tool,t)}
+ const fin=[...byTool.values()].filter(t=>t.comp);
+ if(!fin.length)return no('nenhum corte com compensação de raio (G41/G42): não é programa de acabamento');
+ if(fin.length>1)return no('mais de uma ferramenta de acabamento (T'+fin.map(t=>t.tool).join(', T')+')');
+ const toolId=fin[0].tool,radius=toolRadius(res,toolId);
+ const g=F.groupByPasses(res,det.cavities,toolId,radius,c=>strategyAt(strat,c.lines.firstCut));
+ if(g.stats.ambiguous)return no(g.stats.ambiguous+' trecho(s) da T'+toolId+' sem cavidade única');
+ const finishing=strat.map((s,k)=>({name:s.name,k,regs:fin[0].regions.filter(c=>strategyAt(strat,c.lines.firstCut)===k)})).filter(s=>s.regs.length);
+ if(fin[0].regions.some(c=>strategyAt(strat,c.lines.firstCut)!==strategyAt(strat,c.lines.lastCut)))return no('trecho de corte atravessa duas estratégias');
+ const missing=g.cavities.filter(cv=>finishing.some(s=>!s.regs.some(r=>cv.regions.includes(r.id))));
+ if(missing.length)return no('cavidade '+missing.slice(0,4).map(c=>c.id).join(', ')+' sem passe em alguma estratégia');
+ return {ok:true,toolId,radius,strategies:finishing.map(s=>s.name),cavities:g.cavities};
+}
+
 function cutList(res,from,to,tool){const out=[];for(let i=Math.max(1,from);i<=to;i++)if(CUT(res.points.kind[i])&&(tool===undefined||res.points.tool[i]===tool))out.push(i);return out}
 
 function analyze(text,opt={}){
  const issues=[];const fail=msg=>({ok:false,issues:[msg],cavities:[],strategies:[]});
- const toolId=Number(opt.toolId);
- if(!Number.isInteger(toolId))return fail('Plano de calibração sem ferramenta cadastrada.');
- if(!opt.sha||!/^[0-9a-f]{64}$/i.test(opt.sha))return fail('Programa sem SHA-256 conferido: a calibração só vale para o original da OS.');
+ // opt.auto: TAP aberto (sem plano da OS): ferramenta e cavidades vêm do próprio programa (compat).
+ const auto=!!opt.auto;
+ if(!opt.sha||!/^[0-9a-f]{64}$/i.test(opt.sha))return fail(auto?'Programa sem SHA-256 conferido.':'Programa sem SHA-256 conferido: a calibração só vale para o original da OS.');
  if(opt.expectedSha&&opt.expectedSha!==opt.sha)return fail('O SHA-256 do programa não é o do original cadastrado.');
- const contours=opt.contours;
- if(!Array.isArray(contours)||contours.length<1||contours.some(poly=>!Array.isArray(poly)||poly.length<3))return fail('Contornos das cavidades do Processo indisponíveis.');
+ const contours=auto?null:opt.contours;
+ if(!auto&&(!Array.isArray(contours)||contours.length<1||contours.some(poly=>!Array.isArray(poly)||poly.length<3)))return fail('Contornos das cavidades do Processo indisponíveis.');
  const source=String(text).replace(/\r\n?/g,'\n').replace(/\n+$/,''),lines=source.split('\n');
  const orig=C.interpret(source);
+ let toolId=Number(opt.toolId);
+ if(auto){const k=compat(orig,R.detect(orig));if(!k.ok)return fail('In-Process indisponível: '+k.why+'.');if(Number.isInteger(toolId)&&toolId!==k.toolId)return fail('Ferramenta de acabamento do programa (T'+k.toolId+') diferente da pedida.');toolId=k.toolId}
+ if(!Number.isInteger(toolId))return fail('Plano de calibração sem ferramenta cadastrada.');
+ const radius=toolRadius(orig,toolId);
+ const groupOf=(res,regs)=>{if(!auto)return F.group(res,regs,contours,toolId);const st=strategiesOf(res);return F.groupByPasses(res,regs,toolId,radius,c=>strategyAt(st,c.lines.firstCut))};
  if(orig.firstUncertainLine!==null)return fail('O programa tem código não interpretado (linha '+orig.firstUncertainLine+'): estado CNC não confirmado.');
  const det=R.detect(orig);
  if(!det.linear||det.flow.length)return fail('O programa tem desvio de fluxo ou subprograma: a ordem de execução não é linear.');
@@ -78,10 +109,10 @@ function analyze(text,opt={}){
  });
  const finishing=strategies.filter(s=>s.finishing);
  // Cavidades físicas no original (mesma numeração do simulador: ordem da primeira passagem)
- const physical=F.group(orig,finishingRegions,contours,toolId);
+ const physical=groupOf(orig,finishingRegions);
  if(physical.stats.ambiguous)return fail(physical.stats.ambiguous+' trecho(s) de acabamento da T'+toolId+' não caem claramente dentro de um contorno de cavidade: a cavidade não pode ser reconstruída com segurança.');
  if(physical.stats.regionsMapped!==finishingRegions.length)return fail('Nem todos os trechos de acabamento foram atribuídos a uma cavidade.');
- if(physical.cavities.length!==contours.length)return fail('O programa passa por '+physical.cavities.length+' das '+contours.length+' cavidades do Processo.');
+ if(!auto&&physical.cavities.length!==contours.length)return fail('O programa passa por '+physical.cavities.length+' das '+contours.length+' cavidades do Processo.');
  // Base (só a ferramenta do plano) e equivalência com o original
  const B=buildBase(orig,lines,toolId);if(B.error)return fail(B.error);
  const base=C.interpret(B.text);
@@ -98,8 +129,8 @@ function analyze(text,opt={}){
  }
  const baseStrat=strategiesOf(base);
  const baseFinishing=baseDet.cavities.filter(c=>c.tool===toolId&&!c.cycle);
- const grouped=F.group(base,baseFinishing,contours,toolId);
- if(grouped.stats.ambiguous||grouped.stats.regionsMapped!==baseFinishing.length||grouped.cavities.length!==contours.length)return fail('O recorte da T'+toolId+' não corresponde às cavidades do original.');
+ const grouped=groupOf(base,baseFinishing);
+ if(grouped.stats.ambiguous||grouped.stats.regionsMapped!==baseFinishing.length||grouped.cavities.length!==physical.cavities.length)return fail('O recorte da T'+toolId+' não corresponde às cavidades do original.');
  const byContour=new Map(grouped.cavities.map(c=>[c.contourId,c]));
  const cavities=physical.cavities.map(pc=>{
   const g=byContour.get(pc.contourId);
@@ -120,6 +151,8 @@ function analyze(text,opt={}){
 
 function fileName(program,purpose,ids,attempt){
  const base=String(program||'PROGRAMA').replace(/\.[^.]+$/,'');
+ if(purpose==='selecao')return base+'_INPROCESS_C'+R.rangeLabel(ids).join('_')+(attempt>1?'_T'+attempt:'')+'.TAP';
+ if(purpose==='restantes')return base+'_INPROCESS_RESTANTES_C'+R.rangeLabel(ids).join('_')+'.TAP';
  if(purpose==='completo')return base+'_INPROCESS_PILOTO_C'+ids[0]+'_M00.TAP';
  return base+'_CALIB_'+(purpose==='demais'?'DEMAIS':purpose==='repasse'?'REPASSE':'PILOTO')+'_C'+R.rangeLabel(ids).join('_')+(purpose==='repasse'&&attempt>1?'_T'+attempt:'')+'.TAP';
 }
@@ -131,7 +164,7 @@ function generate(text,opt={}){
  const a=analyze(text,opt);if(!a.ok)return fail(a.issues[0]);
  const ids=[...new Set((opt.ids||[]).map(Number))].filter(id=>a.cavities.some(c=>c.id===id)).sort((x,y)=>x-y);
  if(!ids.length)return fail('Selecione ao menos uma cavidade.');
- if(purpose!=='demais'&&ids.length!==1)return fail('O programa da cavidade piloto usa uma única cavidade.');
+ if(!['demais','selecao','restantes'].includes(purpose)&&ids.length!==1)return fail('O programa da cavidade piloto usa uma única cavidade.');
  const {base,baseDet,baseStrat}=a._;
  const complete=purpose==='completo';
  // Completo: todos os trechos da piloto (ordem original) → parada M00 → trechos das demais cavidades (ordem original).
@@ -141,7 +174,7 @@ function generate(text,opt={}){
  const regionIds=complete?[...pilotRegions,...a.cavities.filter(c=>c.id!==pilot.id).flatMap(c=>c.regions).sort((x,y)=>x-y)]:sel.flatMap(c=>c.regions).sort((x,y)=>x-y);
  const total=a.cavities.length,attempt=Number.isInteger(opt.attempt)&&opt.attempt>0?opt.attempt:1;
  const ctx=opt.context||{};
- const banner=['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE - NAO E O PROGRAMA ORIGINAL)','(FINALIDADE '+PURPOSE[purpose]+(purpose==='repasse'?' - TENTATIVA '+attempt:'')+')',
+ const banner=['(CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE - NAO E O PROGRAMA ORIGINAL)','(FINALIDADE '+PURPOSE[purpose]+(purpose==='repasse'||purpose==='selecao'&&attempt>1?' - TENTATIVA '+attempt:'')+')',
   '(ORIGEM '+ascii(opt.program)+(opt.sha?' SHA256 '+opt.sha.slice(0,16).toUpperCase():'')+')'];
  if(ctx.os||ctx.part)banner.push('(OS '+ascii(ctx.os)+' PECA '+ascii(ctx.part)+')');
  if(ctx.machine)banner.push('(PROCESSO NA '+ascii(ctx.machine)+')');
@@ -180,6 +213,10 @@ function generate(text,opt={}){
  check('length','G43 e corretor H',!c3,c3||'G43 com o mesmo H do original em todos os cortes');
  const c4=diff(['feed','rpm'])||diff(['F','S','spindle','coolant','feedMode'],true);
  check('cutting','Rotação, avanço e refrigeração',!c4,c4||'S, F e refrigeração iguais ao original em todos os cortes');
+ // G05 P / G05.1 Q: estado efetivo em cada corte igual ao do original (ligado, parâmetro e desligado).
+ const c5=diff(['g05','g051'],true);const hsUsed=exp.some(i=>{const s=mk(base,i);return (s.g05||0)!==0||(s.g051||0)!==0});
+ const hsTr=(g.transitions||[]).flatMap(t=>t.hs?[...t.hs.off,...t.hs.on]:[]);
+ check('hs','G05 (alta velocidade/alta precisão)',!c5,c5||(hsUsed?'mesmo G05 do original em todos os cortes'+(hsTr.length?'; restabelecido nas transições com o bloco do próprio programa':''):'sem G05 ativo nos cortes do original'));
  const v=g.verify||{ok:false,problems:[]};
  const trans=v.problems.filter(p=>/Transição|Encerramento/.test(p.msg));
  check('moves','Aproximações e retrações',!trans.length&&!(g.issues||[]).some(i=>/Entrada da cavidade/.test(i.msg)),trans.length?trans[0].msg:(g.transitions||[]).length+' transição(ões) só com blocos e alturas do próprio programa');
@@ -230,6 +267,6 @@ function wearSuggestion(items,values,opt={}){
  return {value:Object.is(value,-0)?0:value,per,spread,why:spread>0.02?'As cotas pedem correções diferentes ('+spread.toFixed(3)+' mm): avaliar antes de corrigir (forma, deflexão ou medição).':'Média das cotas internas · (medida − nominal)/2 · somar ao desgaste do D atual, se o responsável decidir.'};
 }
 
-const api={analyze,generate,fileName,wearSuggestion,strategiesOf};
+const api={analyze,generate,fileName,wearSuggestion,strategiesOf,compat};
 if(node)module.exports=api;else root.CNCCalibration=api;
 })(typeof self!=='undefined'?self:globalThis);

@@ -15,7 +15,8 @@
  </dl>
  <div class="sim-toolbar-actions">
   <label class="btn btn-primary" for="sim-fileInput">Abrir TAP</label>
-  <input id="sim-fileInput" type="file" multiple hidden><!-- sem "accept": no celular, extensões como .TAP ficariam bloqueadas no seletor -->
+  <input id="sim-fileInput" type="file" multiple hidden>
+  <input id="sim-priorInput" type="file" multiple hidden aria-label="Programas que a peça já recebeu antes deste"><!-- sem "accept": no celular, extensões como .TAP ficariam bloqueadas no seletor -->
   <select id="sim-programSelect" aria-label="Programa aberto" hidden></select>
   <select id="sim-exampleSelect" aria-label="Programas da OS 10-713"><option value="">Programas da OS</option></select>
  </div>
@@ -24,10 +25,10 @@
  <div class="sim-target" id="sim-targetBox" hidden><label for="sim-targetMachine">Máquina de destino</label><select id="sim-targetMachine"></select><span class="sim-target-note" id="sim-targetNote" role="status"></span></div>
  <button class="btn" data-sim-tab="resume" id="sim-resumeTab" aria-pressed="false" aria-controls="sim-side">Retomar</button>
  <button class="btn" data-sim-tab="stops" id="sim-stopsTab" aria-pressed="false" aria-controls="sim-side">Parada programada</button>
+ <button class="btn" data-sim-tab="calib" id="sim-calibTab" aria-pressed="false" aria-controls="sim-side" hidden>In-Process</button>
  <button class="btn" data-sim-tab="facing" id="sim-facingTab" aria-pressed="false" aria-controls="sim-side" hidden>Faceamento multipasse</button>
  <button class="btn" id="sim-maintenanceDemo" hidden title="Animação ilustrativa; não gera movimentos nem posição de manutenção no TAP">Animar manutenção</button>
  <button class="btn" id="sim-exportTap" disabled aria-describedby="sim-exportStatus">Exportar TAP</button>
- <button class="btn" data-sim-tab="calib" id="sim-calibTab" aria-pressed="false" aria-controls="sim-side" hidden>In-Process</button>
  <span id="sim-exportStatus" class="sim-export-status" role="status"></span>
  <details class="sim-details-nav" id="sim-detailsNav"><summary>Detalhes</summary><div>
   <button data-sim-tab="sim" aria-controls="sim-side">Visão geral</button>

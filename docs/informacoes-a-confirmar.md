@@ -124,3 +124,9 @@ Confirmado pelo Gustavo: FANUC Series 0i-MF Plus, iHMI, eixos X/Y/Z, DNC modo RE
 
 - O O003 de 34 cavidades do teste real não está no repositório (público): os testes usam o O003.TAP de 12 cavidades com paradas 4/8 e retomada 5–12, o mesmo mecanismo. Conferir na fábrica o arquivo `O003_PARADA_TESTE_C9_18_27.TAP` retomado da 10 à 34 com paradas 18 e 27.
 - Validações físicas registradas: Portal 1 (posição segura; faceamento multipasse com M0) e Portal 2 (posição segura; parada programada no desbaste). Faceamento na Portal 2 e parada por cavidade na Portal 1 seguem sem validação; a Portal 1 ainda não tem retração Z de peça.
+
+## G05 e In-Process de acabamento (16/12/2026)
+
+- O O005 de 34 cavidades do teste real não está no repositório (público): os testes usam o O005.TAP de 12 cavidades com G05 P10000 sintético (`tests/fixtures/simulador/o005_g05.cjs`), nas duas posições (depois do G54 e depois do G43). Conferir no arquivo real onde o CAM liga e desliga o G05.
+- Mitsubishi M80A: confirmar no manual se G53 e M00 são aceitos com G05 P10000 ligado. O simulador segue o próprio original (desliga antes do G53 só quando o original desliga).
+- Validação física pendente do primeiro programa In-Process de acabamento na Portal 1 (programa de teste).

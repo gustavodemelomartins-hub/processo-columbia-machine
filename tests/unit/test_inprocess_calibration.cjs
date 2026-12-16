@@ -29,7 +29,7 @@ for(const [program,expected] of [['O005.TAP',['ACABAMENTO 0,3_G41','ACABAMENTO 0
   const g=K.generate(text,Object.assign({purpose:'piloto',ids:[id]},base));
   assert.ok(g.exportable,program+' C'+id+': '+g.blocked.join(' | '));
   assert.ok(g.test);assert.equal(g.fileName,program.replace('.TAP','')+'_CALIB_PILOTO_C'+id+'.TAP');
-  assert.deepEqual(g.checks.map(c=>c.id),['passes','coords','comp','length','cutting','moves','modal','end']);
+  assert.deepEqual(g.checks.map(c=>c.id),['passes','coords','comp','length','cutting','hs','moves','modal','end']);
   assert.ok(g.checks.every(c=>c.ok));
   const cav=a.cavities.find(c=>c.id===id);
   const total=cav.perStrategy.reduce((s,p)=>s+p.cutPoints,0);
@@ -51,7 +51,7 @@ for(const [program,expected] of [['O005.TAP',['ACABAMENTO 0,3_G41','ACABAMENTO 0
   const g=K.generate(text,Object.assign({purpose:'completo',ids:[id]},base));
   assert.ok(g.exportable,program+' completo C'+id+': '+g.blocked.join(' | '));
   assert.equal(g.fileName,program.replace('.TAP','')+'_INPROCESS_PILOTO_C'+id+'_M00.TAP');
-  assert.deepEqual(g.checks.map(c=>c.id),['passes','coords','comp','length','cutting','moves','modal','stop','end']);assert.ok(g.checks.every(c=>c.ok));
+  assert.deepEqual(g.checks.map(c=>c.id),['passes','coords','comp','length','cutting','hs','moves','modal','stop','end']);assert.ok(g.checks.every(c=>c.ok));
   assert.deepEqual(g.physIds,[id,...a.cavities.map(c=>c.id).filter(x=>x!==id)],'piloto primeiro, demais em ordem');assert.equal(g.remaining,11);
   const res=C.interpret(g.text);const k=res.modalKeys;let cuts=0;for(let i=1;i<res.points.x.length;i++)if([1,2,4].includes(res.points.kind[i]))cuts++;
   const all=a.cavities.reduce((t,c)=>t+c.perStrategy.reduce((u,p)=>u+p.cutPoints,0),0);assert.equal(cuts,all,'todas as cavidades, cada uma uma vez');

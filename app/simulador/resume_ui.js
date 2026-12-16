@@ -38,7 +38,8 @@ function cavityStyles(){
   else if(tab==='resume'&&!(cur&&cur.resume)){s=RS.sel.has(c.id)?'sel':RS.done.has(c.id)?'done':'base'}
   else if(tab==='stops'&&!(cur&&cur.stopprog)){s=planStopAfter(c.id)?'stop':'base'}
   else if(cur&&cur.stopprog&&cur.stopprog.stops.includes(c.id))s='stop';
-  else if(tab==='calib'&&calibActive()){s=calibPilot()===c.id?'pilot':'sim'}
+  else if(tab==='calib'&&calibActive()&&calibPlan().auto&&!cur.parent){s=ipStyle(c.id)}
+  else if(tab==='calib'&&calibActive()&&!calibPlan().auto){s=calibPilot()===c.id?'pilot':'sim'}
   else if(exec){s=simDoneIds().has(c.id)?'sim':'sel'}
   else s=simDoneIds().has(c.id)?'sim':'base';
   st.set(c.id,s);
@@ -72,7 +73,8 @@ function renderLegend(styles){
  if(tab==='resume'&&!(cur&&cur.resume))h=item('done','Já usinada (confirmada)')+item('sel','Selecionada')+item('base','Não selecionada')+'<span class="lg-hint">Clique nas cavidades do modelo: Shift = intervalo</span>';
  else if(cur&&cur.stopprog)h=item('stop','Parada programada depois desta')+item('sim','Concluída na simulação')+'<span class="lg-hint">Tracejado amarelo: ida à troca (fora de escala)</span>';
  else if(tab==='stops')h=item('stop','Parada depois desta')+'<span class="lg-hint">Toque numa cavidade para pôr ou tirar uma parada depois dela</span>';
- else if(tab==='calib'&&calibActive())h=item('pilot','Cavidade piloto')+item('wait','Aguardam liberação')+item('sim','Liberadas')+'<span class="lg-hint">Clique para escolher a piloto</span>';
+ else if(tab==='calib'&&calibActive()&&calibPlan().auto&&!cur.parent)h=item('sel','Selecionada')+item('pilot','Usinada · aguarda aprovação')+item('done','Aprovada')+item('base','Sem usinagem registrada')+'<span class="lg-hint">Clique nas cavidades para escolher</span>';
+ else if(tab==='calib'&&calibActive()&&!calibPlan().auto)h=item('pilot','Cavidade piloto')+item('wait','Aguardam liberação')+item('sim','Liberadas')+'<span class="lg-hint">Clique para escolher a piloto</span>';
  else if(P.execIds)h=item('sel','Executada nesta simulação')+item('sim','Concluída na simulação')+item('off','Não executada (geometria preservada)');
  el.hidden=!h;setHtml(el,h);
 }
@@ -163,7 +165,7 @@ function updateExportAction(){
  if(cur&&cur.facing){const f=cur.facing;$('exportTap').disabled=!f.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=f.exportable?'Baixar o TAP de teste do faceamento multipasse':'Exportação bloqueada: veja Faceamento multipasse';$('exportStatus').textContent=f.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja Faceamento multipasse';return}
  if(cur&&cur.calib){const c=cur.calib;$('exportTap').disabled=!c.exportable;$('maintenanceDemo').hidden=true;$('toggleNumbers').hidden=!P.res;$('exportTap').title=c.exportable?'Baixar o TAP de teste da calibração in-process':'Exportação bloqueada: veja In-Process';$('exportStatus').textContent=c.exportable?'Programa de teste · validar na máquina':'Exportação bloqueada: veja In-Process';return}
  const r=cur&&cur.resume?cur.resume:RS.result;const demo=exportBlockedDemo();
- const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive());$('toggleNumbers').hidden=!P.res;
+ const ok=!!(r&&r.exportable&&!demo);$('exportTap').disabled=!ok;$('maintenanceDemo').hidden=!(demo||r&&r.candidate&&!r.exportable||calibActive()&&!calibPlan().auto);$('toggleNumbers').hidden=!P.res;
  $('exportTap').title=ok?'Baixar o TAP derivado com equivalência conferida':'Exportação depende da validação do programa derivado';
  $('exportStatus').textContent=demo?'Demonstração: TAP bloqueado. Posição de manutenção não validada.':ok?'Programa conferido — pronto para exportar':r?'Exportação bloqueada: confira o motivo em Retomar.':RS.sel.size?'Gere e confira a retomada para exportar.':'Selecione cavidades em Retomar.';
 }
@@ -171,4 +173,5 @@ function exportResume(){
  if(exportBlockedDemo()&&!(cur&&(cur.calib||cur.facing)))return;
  let bytes,name;if(cur&&cur.facing){if(!cur.facing.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.calib){if(!cur.calib.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.stopprog){if(!cur.stopprog.exportable)return;bytes=cur.bytes;name=cur.name}else if(cur&&cur.resume){if(!cur.resume.exportable)return;bytes=cur.bytes;name=cur.name}else{const r=RS.result;if(!r||!r.exportable)return;bytes=textBytes(r.text);name=r.fileName}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ if(cur&&cur.calib)calibExported(name);
 }

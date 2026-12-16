@@ -147,7 +147,8 @@ function buildMaterial(){
  stockEdges.position.set(s.cx,settings.zero.topZ-s.t/2,-s.cy);stockEdges.visible=$('layerMaterial').checked;root3d.add(stockEdges);
  flushTiles();
  buildProcessPart();
- post({type:'mat-init',gen:M.gen,grid:{x0,y0,cell,nx,ny},top:M.top.slice(),bottom:M.bottom.slice(),tools:settings.tools});
+ M.prior=null;const prior=priorOf();
+ post({type:'mat-init',gen:M.gen,grid:{x0,y0,cell,nx,ny},top:M.top.slice(),bottom:M.bottom.slice(),tools:settings.tools,prior:prior.map(x=>({key:x.sha||x.name+':'+x.bytes.length,name:x.name,bytes:x.bytes.slice().buffer}))});
 }
 // O007 representa os cantos de uma peça já aberta. Reutiliza os mesmos contornos do Processo;
 // o dexel e a interpretação continuam disponíveis, separados da referência visual cadastrada.
@@ -176,8 +177,10 @@ function requestMaterial(target,budget){
 function sendMaterial(){M.inflight=true;post({type:'mat-to',gen:M.gen,target:M.want,budget:M.budget})}
 function onMaterial(m){
  if(m.gen!==M.gen)return;
+ if(m.type==='mat-prior'){M.top.set(m.top);M.touch.set(m.touch);M.prior=m.info;for(let k=0;k<M.tiles.length;k++)M.dirtyTiles.add(k);if(M.walls)M.walls.userData.dirty=true;flushTiles();requestRender();updateModes();return}
  if(m.type==='mat-ready'){M.ready=true;if(M.want!==M.done)sendMaterial();else resolveIdle();return}
- M.inflight=false;M.done=m.done;M.removed=m.removed;M.hits=m.hits;M.swept=m.swept;
+ const hitsChanged=(M.hits||[]).length!==m.hits.length||M.hits[0]!==m.hits[0];
+ M.inflight=false;M.done=m.done;M.removed=m.removed;M.hits=m.hits;M.swept=m.swept;if(hitsChanged&&P.res)updateModes(); // aviso de rápido no material acompanha o material
  if(m.region)applyRegion(m.region);
  if(M.done!==M.want)sendMaterial();else resolveIdle();
  requestRender();

@@ -93,6 +93,12 @@ Como o programa é montado (`cavity_resume.js`):
 
 Programas reais: o repositório é público, então o O003 de 07/12/2026 não entra nele. Os testes usam um **programa sintético** com a mesma forma (12 cavidades, cavidade 6 em N11335 e 8 em N16003, encerramento com ou sem X/Y, `tests/fixtures/simulador/sintetico_retomada.cjs`) e o O003 que já está no repositório (cavidade 6 em N53517; nele N11335 fica dentro da cavidade 2). O caso real roda em `npm run check` quando o arquivo está em `data/cnc/privados/` (ignorada pelo Git) ou em `COLUMBIA_O003_REAL`.
 
+## G05, In-Process de acabamento e peça anterior (16/12/2026)
+
+- Retomar e In-Process preservam o G05 (P) e o G05.1 (Q) do original: a transição usa só blocos do próprio programa (desliga antes do G53 se o original também desliga; religa no ponto equivalente ao do original). Sem o bloco no programa, a exportação fica bloqueada; nenhum parâmetro é inventado. A conferência continua comparando o estado modal (inclusive G05) de cada linha copiada.
+- In-Process para TAP de acabamento aberto (cavidades e raios dos cantos): aparece quando uma única ferramenta corta com G41/G42 nos percursos identificados e cada lugar recebe todos os passes. Fluxo: escolher cavidades → gerar (todos os passes, conferido) → simular → exportar → usinada na máquina → medir e registrar correções → aprovar → gerar as restantes; repasse = mesma cavidade, tentativa seguinte. Nada é marcado como usinado ou aprovado pela simulação.
+- Rápido dentro do material: com o bruto estimado, a descida do próprio original numa cavidade já aberta (laser, desbaste) aparece como rápido no material. O aviso continua; para conferir, carregue a peça anterior (TAP do desbaste) ou marque o vazio interno como aberto no laser.
+
 ## Apresentação ISO 9001 (11/12/2026)
 
 - Tela principal: 3D em largura total, OS e programa, ferramenta ativa, decorrido/restante e cavidades. Avanço e rotação permanecem nos detalhes técnicos/HUD opcional. Código, geometria, ferramentas e avisos do interpretador abrem pelo menu "Detalhes"; nenhum painel fica aberto inicialmente. Retomar e Planejar paradas abrem só o painel da ação; Fechar devolve o foco ao 3D. Percursos ficam opcionais em Camadas; bruto, zero, identificação completa do arquivo e M1 ficam em "Avançado".

@@ -10,7 +10,7 @@
 const G=typeof module!=='undefined'&&module.exports?require('./geometry_inference.js'):root.CNCGeometry;
 
 function create(o){
-  const d=new G.Dexel(o.x0,o.y0,o.cell,o.nx,o.ny,0,0);d.top.set(o.top);d.bottom.set(o.bottom);
+  const d=new G.Dexel(o.x0,o.y0,o.cell,o.nx,o.ny,0,0);d.top.set(o.top);d.bottom.set(o.bottom);if(o.touch)d.touch.set(o.touch); // peça anterior: já usinado
   const p=o.points,n=p.x.length,tools=o.tools||{};
   // Retomada para a linha do tempo: um estado a cada ~1/24 do programa (cópia exata).
   const every=Math.max(2000,Math.ceil(n/24));

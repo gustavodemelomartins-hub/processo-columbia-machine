@@ -76,7 +76,7 @@ const TAP_M1=['%','O9999','(PARADAS DEMO)','G90G54G17G40G80','T1M6','S1000M3','G
  await p.click('#sim-calibGenFull');await p.waitForFunction(()=>CNCSim.state.kind==='calib'&&CNCSim.state.program==='O005_INPROCESS_PILOTO_C3_M00.TAP'&&CNCSim.state.geom,null,{timeout:120000});
  s=await state();assert.equal(s.execIds.length,12,'piloto + 11 demais, sem duplicar');assert.equal(s.cavTotal,12);
  assert.match(await calibPanel(),/Programa de teste conferido[\s\S]*Todos os passes e estratégias[\s\S]*G41\/G42\/G40[\s\S]*G43 e corretor H[\s\S]*Parada M00 para inspeção[\s\S]*Encerramento/);
- assert.equal(await p.locator('#sim-calibPanel .calib-checks li[data-ok="true"]').count(),9);assert.equal(await p.locator('#sim-exportTap').isDisabled(),false,'programa de teste conferido pode ser exportado');
+ assert.equal(await p.locator('#sim-calibPanel .calib-checks li[data-ok="true"]').count(),10);assert.equal(await p.locator('#sim-exportTap').isDisabled(),false,'programa de teste conferido pode ser exportado');
  assert.equal(s.stops.length,1);assert.match(s.stops[0].reason,/CAVIDADE PILOTO 3/);
  const dl=p.waitForEvent('download');await p.click('#sim-exportTap');const file=await dl;assert.equal(file.suggestedFilename(),'O005_INPROCESS_PILOTO_C3_M00.TAP');
  const exported=fs.readFileSync(await file.path(),'latin1');assert.match(exported,/CALIBRACAO IN-PROCESS - PROGRAMA DE TESTE[\s\S]*PASSE 3 DE 3 ACABAMENTO 0,0_G41[\s\S]*PARADA PARA INSPECAO DA CAVIDADE PILOTO 3[\s\S]*M9\r?\nM5\r?\nM00[\s\S]*M30/);

@@ -498,3 +498,17 @@ body.process-cnc-open .main>.side-col{display:none}
  .cnc-sim.sim-embedded .sim-toolbar-actions .btn{flex:none}
  .cnc-sim .sim-target label{white-space:nowrap}}
 @media(min-width:1101px){.cnc-sim.sim-embedded .sim-stage{min-height:240px}}
+/* In-Process de acabamento (TAP aberto): passos, estado de cada cavidade e registro da medição */
+.cnc-sim .ip-step h3{margin-bottom:6px}
+.cnc-sim .cav-chip.ip-aprovada{background:#e6f2ea;border-color:#1f7a3d;color:#14532b}
+.cnc-sim .cav-chip.ip-usinada{border-color:#c77700;box-shadow:inset 0 0 0 2px #c77700;background:#fff7ea;color:#8a5200}
+.cnc-sim .cav-chip.ip-exportada,.cnc-sim .cav-chip.ip-gerada{border-style:dashed}
+.cnc-sim .ip-row{border-top:1px solid var(--line-subtle,#dfe5ea);padding:8px 0}
+.cnc-sim .ip-row:first-of-type{border-top:0}
+.cnc-sim .ip-badge{font-weight:600}.cnc-sim .ip-badge.ip-aprovada{color:#1f7a3d}.cnc-sim .ip-badge.ip-usinada{color:#8a5200}
+.cnc-sim .ip-form{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:6px}
+.cnc-sim .ip-form label{display:flex;flex-direction:column;font-size:12px;color:var(--ink-muted);gap:2px}
+.cnc-sim .ip-form input{min-height:36px;font:inherit;font-size:14px;color:var(--ink,#132d40);padding:4px 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px)}
+.cnc-sim .ip-form .ip-wide,.cnc-sim .ip-form .resume-actions,.cnc-sim .ip-form .src{grid-column:1/-1}
+.cnc-sim .ip-rounds{margin:4px 0;padding-left:18px;font-size:12px;color:var(--ink-muted)}
+.cnc-sim .cav-chip[class*=ip-][aria-pressed=true]{background:#d89126;border-color:#a86712;border-style:solid;box-shadow:none;color:#132d40}

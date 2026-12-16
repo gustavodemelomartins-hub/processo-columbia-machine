@@ -30,6 +30,8 @@ self.onmessage=async e=>{
    self._text=text;
    // Programa gerado pelo simulador e reaberto: camadas (parada programada, retomada) e numeração original.
    self._lin=/PARADA PROGRAMADA GERADA NO SIMULADOR|RETOMADA GERADA NO SIMULADOR/.test(text)?CNCLineage.analyze(text,self._cav.cavities.length):null;
+   // In-Process para TAP de acabamento aberto fora da OS: uma ferramenta com G41/G42, percursos e lugares provados.
+   try{self._cav.inprocess=CNCCalibration.compat(res,self._cav)}catch(err){self._cav.inprocess={ok:false,why:String(err&&err.message||err)}}
    self._cav.lineage=self._lin?{stop:!!self._lin.stop,stops:self._lin.stop?self._lin.stop.head.stops:[],machine:self._lin.stop?self._lin.stop.head.machine:null,source:self._lin.stop?self._lin.stop.head.name:(self._lin.resume&&self._lin.resume.origin?self._lin.resume.origin.name:null),labels:self._lin.labels,labelTotal:self._lin.labelTotal,notes:self._lin.notes}:null;
    const K=res.modalKeys.length;const modal=new Float64Array(res.lines.length*K).fill(NaN);
    res.modalAt.forEach((s,i)=>{if(s)for(let k=0;k<K;k++)modal[i*K+k]=s[k]===null?NaN:s[k]});
@@ -84,7 +86,19 @@ self.onmessage=async e=>{
   }
   // Material: o Worker guarda o dexel e os pontos; a página recebe só a região alterada.
   if(m.type==='mat-init'){
-   self._matGen=m.gen;self._mat=CNCMaterial.create(Object.assign({},m.grid,{top:m.top,bottom:m.bottom,points:self._last.points,tools:m.tools}));
+   // Peça anterior (opcional): programas que a peça já recebeu antes deste (ex.: desbaste) usinam o bruto primeiro,
+   // com as ferramentas do cabeçalho de cada um e o mesmo zero peça. Sem eles, o material é o bruto estimado.
+   let top=m.top,touch=null;const info=[];
+   if(m.prior&&m.prior.length){self._priorCache=self._priorCache||new Map();touch=new Uint8Array(m.top.length);
+    for(const pr of m.prior){let r=self._priorCache.get(pr.key);
+     if(!r){const res=CNCInterpreter.interpret(CNCInterpreter.decodeBytes(new Uint8Array(pr.bytes)));const tools={};for(const t of res.camTools)tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius};
+      const used=new Set();for(let i=1;i<res.points.x.length;i++)if(res.points.kind[i]!==0)used.add(res.points.tool[i]);
+      r={points:res.points,tools,uncertain:res.firstUncertainLine,unknown:[...used].filter(t=>t>=0&&!(tools[t]&&tools[t].diameter>0))};self._priorCache.set(pr.key,r)}
+     const e=CNCMaterial.create(Object.assign({},m.grid,{top,bottom:m.bottom,touch,points:r.points,tools:r.tools}));e.advanceTo(r.points.x.length-1,0);
+     top=e.dexel.top.slice();touch=e.dexel.touch.slice();info.push({name:pr.name,uncertain:r.uncertain,unknown:r.unknown,removed:e.removed})}
+    self.postMessage({type:'mat-prior',gen:m.gen,top:top.slice(),touch:touch.slice(),info});
+   }
+   self._matGen=m.gen;self._mat=CNCMaterial.create(Object.assign({},m.grid,{top,bottom:m.bottom,touch,points:self._last.points,tools:m.tools}));
    self.postMessage({type:'mat-ready',gen:m.gen});
   }
   if(m.type==='mat-to'&&m.gen===self._matGen){
@@ -150,12 +164,13 @@ function onWorker(e){
  else if(m.type==='error'){busy(null);alertBox('Falha ao interpretar: '+m.message)}
  else if(m.type==='interp'){
   P.res=m.res;P.geom=null;if(cur)cur.lineage=m.res.resume&&m.res.resume.lineage||null;
+ if(cur&&!cur.parent){const ip=m.res.resume&&m.res.resume.inprocess;const t=ip&&ip.ok?(m.res.camTools||[]).find(x=>x.t===ip.toolId):null;cur.inprocess=ip?Object.assign({},ip,{diameter:t?t.diameter:null}):null}
   P.trip=cur&&cur.stopprog?schematicTrip(m.res,cur.stopprog):null; // ida à troca: posição esquemática só na vista
   for(const t of m.res.camTools)if(!settings.tools[t.t])settings.tools[t.t]={diameter:t.diameter,tipRadius:t.tipRadius,source:'cabeçalho do CAM (linha '+t.line+')',name:t.name};
   post({type:'infer',tools:settings.tools});
  }
  else if(m.type==='geom'){busy(null);P.geom=cur.parent&&cur.parent.geom?cur.parent.geom:m.geom;ready()}
- else if(m.type==='mat'||m.type==='mat-ready')onMaterial(m);
+ else if(m.type==='mat'||m.type==='mat-ready'||m.type==='mat-prior')onMaterial(m);
  else if(m.type==='resume'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);if(m.result.tag)onTaggedResult(m.result);else onResume(m.result)}
  else if(m.type==='plan'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);onTaggedResult(m.result)}
  else if(m.type==='calib'){if(m.result.sourceEpoch!==programEpoch||m.result.requestEpoch!==generationEpoch)return;busy(null);applyTarget(m.result);onCalibResult(m.result)}
@@ -294,14 +309,15 @@ function updateModes(){
  if(unc===null)modes.push(`<div class="mode ok"><b>Interpretação CNC</b>: todos os códigos reconhecidos</div>`);
  else modes.push(`<div class="mode warn"><b>Interpretação CNC</b>: código não interpretado na linha ${unc}${line>=unc?'; daqui em diante só visualização nominal':''}</div>`);
  if(comp)modes.push(`<div class="mode limit"><b>Compensação de raio</b>: corretor D não cadastrado; percurso programado</div>`);
- modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':cur&&cur.setup?' sobre a peça do Processo':' sobre bruto estimado'}${M.hits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+M.hits[0]+'</span>':''}</div>`);
+ const pri=priorOf();
+ modes.push(`<div class="mode limit"><b>Remoção de material</b>: estimada${settings.userStock?'':cur&&cur.setup?' sobre a peça do Processo':' sobre bruto estimado'}${pri.length?' depois de '+esc(pri.map(x=>x.name).join(' + ')):''}${M.hits.length?' · <span style="color:var(--status-confirm)">rápido em material na linha '+M.hits[0]+'</span>':''}</div>`);
  modes.push(`<div class="mode limit"><b>Colisão</b>: não verificada (fixação ilustrativa do Processo; cursos e dimensões da máquina não cadastrados)</div>`);
  setHtml($('modes'),modes.join(''));
  // Avisos críticos ficam sobre o 3D, sempre visíveis.
  const alerts=[];
  if(unc!==null)alerts.push(`<b>Código não interpretado na linha ${unc}</b> · ${line>=unc?'daqui em diante só visualização nominal':'a partir dela só visualização nominal'}`);
  const inSeq=cur&&(cur.setup||cur.parent&&cur.parent.setup);
- if(M.hits.length)alerts.push(inSeq?`<span class="info"><b>Rápido no material estimado</b> na linha ${M.hits[0]}: o material simulado não inclui os programas anteriores da sequência; conferir antes de concluir algo</span>`:`<b>Rápido dentro do material</b> na linha ${M.hits[0]}${M.hits.length>1?' (+'+(M.hits.length-1)+')':''}`);
+ if(M.hits.length)alerts.push(inSeq&&!pri.length?`<span class="info"><b>Rápido no material estimado</b> na linha ${M.hits[0]}: o material simulado não inclui os programas anteriores da sequência; conferir antes de concluir algo</span>`:rapidAlert());
  if(cur&&cur.demo)alerts.push(`<b>Demonstração</b> · ${esc(cur.demo)}`);
  if(cur&&cur.stopprog)alerts.push(`<span class="info"><b>Programa de teste</b> · ${esc(cur.stopprog.machine.name)}: validar em bloco a bloco e com rápido reduzido. Ida à troca fora de escala no 3D.</span>`);
  const al=$('alerts');al.hidden=!alerts.length;setHtml(al,alerts.map(x=>x.startsWith('<span class="info">')?`<div class="alert info">${x}</div>`:`<div class="alert">${x}</div>`).join(''));
@@ -361,7 +377,7 @@ let activeTab='sim';
 function selectTab(name,open=name!=='sim'){
  const b=SIM.querySelector('.sim-tabs button[data-sim-tab='+name+']');if(!b||b.hidden)name='sim';activeTab=name;
  $('side').hidden=!open;$('main').classList.toggle('no-panel',!open);
- $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:'In-Process · cavidade piloto',facing:'Faceamento multipasse',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
+ $('panelTitle').textContent=({sim:'Detalhes da simulação',resume:'Retomar usinagem',stops:'Parada programada',calib:calibPlan()&&calibPlan().auto?'In-Process · acabamento':'In-Process · cavidade piloto',facing:'Faceamento multipasse',code:'Código do programa',geom:'Geometria estimada',tools:'Ferramentas',diag:'Avisos'})[name]||'Detalhes';
  SIM.querySelectorAll('.sim-tabs button[data-sim-tab]').forEach(x=>{x.setAttribute('aria-pressed',x.dataset.simTab===name&&open)});SIM.querySelectorAll('.sim-tab-panel').forEach(p=>p.hidden=p.dataset.simPanel!==name);
  if(name==='code'){curLine=-2;setCurrentLine(P.res?P.res.points.block[P.idx]:-1)}
  if(P.res&&cavityGroup)buildCavityMarks(); // contornos das cavidades só nas abas de seleção
@@ -409,6 +425,29 @@ function renderDiag(){
  $('diagPanel').innerHTML=h;$('diagPanel').querySelectorAll('.diag').forEach(n=>n.onclick=()=>{gotoLine(+n.dataset.line-1);SIM.querySelector('.sim-tabs button[data-sim-tab=code]').click()});keyActivate($('diagPanel'));
 }
 
+// ---------- peça anterior (material antes deste programa) ----------
+// Programas que a peça já recebeu (ex.: desbaste) são usinados no bruto antes deste, só para o material e o aviso de rápido.
+// Guardados no programa de origem (vale para os derivados). Nada é inventado: sem eles, o material é o bruto estimado.
+function priorOf(){const r=cur&&(cur.parent||cur);return r&&r.prior||[]}
+function rapidAlert(){
+ const line=M.hits[0],txt=P.res&&P.res.lines[line-1]?P.res.lines[line-1].trim():'';const more=M.hits.length>1?' (+'+(M.hits.length-1)+')':'';
+ const n=/^\s*N(\d+)/i.exec(txt);const derived=!!(cur&&cur.parent);const pri=priorOf();
+ const what=derived?(n?`bloco N${n[1]} copiado do original ${esc(cur.parent.name)}: o original faz o mesmo movimento`:'bloco montado na transição'):'movimento do próprio programa';
+ const unk=(M.prior||[]).flatMap(x=>x.unknown.map(t=>'T'+t+' de '+x.name));
+ let h=`<b>Rápido dentro do material</b> na linha ${line}${more} · <code>${esc(txt.slice(0,40))}</code> · ${what}.`;
+ if(pri.length)h+=` Material: peça depois de ${esc(pri.map(x=>x.name).join(' + '))}${unk.length?' (sem diâmetro no cabeçalho: '+esc(unk.join(', '))+'; estimado com 1 mm)':''}. Conferir antes de executar.`;
+ else h+=` O material simulado é o bruto estimado, sem laser nem desbaste anteriores: o espaço livre não está confirmado. <button class="btn btn-link" type="button" data-prior-open>Carregar a peça anterior</button>`;
+ return h;
+}
+async function addPrior(files){
+ const root=cur&&(cur.parent||cur);if(!root||!files.length)return;root.prior=root.prior||[];
+ for(const f of files){const bytes=new Uint8Array(await f.arrayBuffer());let sha=null;try{sha=await CNCInterpreter.sha256Hex(bytes)}catch{}if(!root.prior.some(x=>x.sha&&x.sha===sha))root.prior.push({name:f.name,sha,bytes})}
+ const t=P.time;buildMaterial();setTime(t);renderSettings();updateModes();
+}
+function clearPrior(){const root=cur&&(cur.parent||cur);if(!root)return;root.prior=[];const t=P.time;buildMaterial();setTime(t);renderSettings();updateModes()}
+$('priorInput').onchange=e=>{const fs=[...e.target.files];e.target.value='';addPrior(fs)};
+SIM.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-prior-open]'))$('priorInput').click()});
+
 // ---------- ajustes ----------
 function renderSettings(){
  const s=settings.stock;const z=settings.zero;
@@ -416,6 +455,8 @@ function renderSettings(){
   <label>Comprimento X (mm)<input type="number" id="sim-sW" value="${s.w}" min="1" step="0.1"></label>
   <label>Largura Y (mm)<input type="number" id="sim-sH" value="${s.h}" min="1" step="0.1"></label>
   <label>Espessura (mm)<input type="number" id="sim-sT" value="${s.t}" min="0.1" step="0.01"></label></div>
+  <h3 class="sec">Peça anterior</h3><p class="src">${priorOf().length?'Antes deste programa: '+esc(priorOf().map(x=>x.name).join(' + '))+'. Mesmo zero peça; ferramentas do cabeçalho de cada programa.':'Nenhum programa anterior: material = bruto estimado.'}</p>
+  <p class="resume-actions"><button class="btn" type="button" data-prior-open>Abrir TAP anterior…</button>${priorOf().length?'<button class="btn" type="button" id="sim-priorClear">Limpar</button>':''}</p>
   <h3 class="sec">Zero peça</h3><p class="src">Sugerido: X/Y no centro do bruto, Z no topo. Ajuste se o programa usar outra referência.</p><div class="field-grid">
   <label>Centro do bruto X (mm)<input type="number" id="sim-sCx" value="${s.cx}" step="0.1"></label>
   <label>Centro do bruto Y (mm)<input type="number" id="sim-sCy" value="${s.cy}" step="0.1"></label>
@@ -428,7 +469,7 @@ function renderSettings(){
   <p style="margin-top:12px"><button class="btn btn-primary" id="sim-applySettings">Aplicar e recalcular</button></p>
   <p class="src">Máquina: FANUC Series 0i-MF Plus (3 eixos). Cursos, mesa, cone, velocidade de rápido e corretores reais não estão cadastrados; por isso limites e colisão não são verificados.</p>`;
  $('settingsBody').innerHTML=h;
- $('applySettings').onclick=applySettings;
+ $('applySettings').onclick=applySettings;const pc=$('priorClear');if(pc)pc.onclick=clearPrior;
 }
 function applySettings(){
  const num=id=>parseFloat($(id).value);

@@ -15,6 +15,8 @@
 const C=typeof module!=='undefined'&&module.exports?require('./fanuc_interpreter.js'):root.CNCInterpreter;
 const CUT=k=>k===1||k===2||k===4;
 const EPS=1e-6;
+// Modos G05 (P) e G05.1 (Q): estado modal do interpretador (g05, g051). Só blocos sem movimento são reaproveitados.
+const HS=[{key:'g05',re:/G0*5(?![\d.])P/,name:'G05'},{key:'g051',re:/G0*5\.1Q/,name:'G05.1'}];
 
 // Código do bloco sem N, comentários e salto "/" (só para reconhecer palavras; a interpretação é do interpretador).
 function codeOf(line){
@@ -97,7 +99,12 @@ function detect(res){
   const footer=cavities.length?cavities[cavities.length-1].lines.end+1:L;
   const footerXY=[];for(let l=footer;l<L;l++){if(/[XY]/.test(wordLetters(codes[l]).join('')))footerXY.push(l+1)}
   const flagged=[];for(let l=0;l<L;l++)if(res.flagged[l])flagged.push(l+1);
-  return {cavities,linear,maxCutZ:Number.isFinite(maxCutZ)?maxCutZ:null,
+  // G05 P (alta velocidade/alta precisão) e G05.1 Q: blocos do próprio programa que ligam e desligam o modo.
+  // g53Inside: o original executa G53 com o modo ligado (senão, ele sempre desliga antes de ir ao Z de máquina).
+  const hs={blocks:[],g53Inside:false};
+  for(let l=0;l<L;l++){const c=codes[l];const m=HS.find(h=>h.re.test(c));if(m&&first[l]<0){const s=modalObj(res,l);hs.blocks.push({line:l,key:m.key,value:s?s[m.key]:null,text:res.lines[l].replace(/^\s*\/?\s*N\d+\s*/i,'').trim()})}
+    if(hasCode(c,'G',53)){const s=modalObj(res,l-1);if(s&&HS.some(h=>Number.isFinite(s[h.key])&&s[h.key]!==0))hs.g53Inside=true}}
+  return {cavities,linear,maxCutZ:Number.isFinite(maxCutZ)?maxCutZ:null,hs,
     home:home!==null?{line:home,text:res.lines[home]}:null,preambleEndsAtHome:home!==null&&lastZMove===home,
     g43,flow,shifts,footer,footerXY,flagged,lines:L};
 }
@@ -172,9 +179,20 @@ function generate(res,det,ids,opt={}){
   }
 
   const endsAtLast=lastSel.id===det.cavities.length;
+  const same=(a,b)=>a===b||(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-9);
+  const hsMissing=new Set();
   const assemble=exit=>{
     const out=[],map=[],role=[],transitions=[];
-    const copy=(a,b,r)=>{for(let l=a;l<=b;l++){out.push(res.lines[l]);map.push(l);role.push(r)}};const emit=(s,r='transicao')=>{out.push(s);map.push(-1);role.push(r)};
+    // hsNow: estado G05/G05.1 do candidato. Depois de uma cópia, é o do original na última linha copiada.
+    const hsNow={};HS.forEach(h=>hsNow[h.key]=0);
+    const copy=(a,b,r)=>{for(let l=a;l<=b;l++){out.push(res.lines[l]);map.push(l);role.push(r)}if(b>=a&&r!=='entrada'){const s=modalObj(res,b);if(s)HS.forEach(h=>hsNow[h.key]=Number.isFinite(s[h.key])?s[h.key]:0)}};const emit=(s,r='transicao')=>{out.push(s);map.push(-1);role.push(r)};
+    // Desliga antes do G53 da transição só se o original também nunca vai ao Z de máquina com o modo ligado,
+    // e sempre com o próprio bloco de desligamento do original (nenhum parâmetro novo).
+    const hsOff=()=>{const done=[];if(det.hs.g53Inside)return done;for(const h of HS){if(!hsNow[h.key])continue;const b=det.hs.blocks.find(x=>x.key===h.key&&x.value===0);if(!b){hsMissing.add(h.name+' desligado');continue}emit(b.text);hsNow[h.key]=0;done.push(b.text)}return done};
+    // Liga (ou desliga) com o último bloco do original antes da entrada da cavidade: o mesmo estado em que o original chega.
+    const hsTo=(s,line)=>{const done=[];for(const h of HS){const want=Number.isFinite(s[h.key])?s[h.key]:0;if(same(want,hsNow[h.key]))continue;
+      const b=det.hs.blocks.filter(x=>x.key===h.key&&x.line<line&&same(x.value,want)).pop()||(want===0?det.hs.blocks.find(x=>x.key===h.key&&x.value===0):null);
+      if(!b){hsMissing.add(h.name+(want?' P'+want:' desligado'));continue}emit(b.text);hsNow[h.key]=want;done.push(b.text+' (linha '+(b.line+1)+' do original)')}return done};
     const preEnd=det.cavities[0].lines.entry-1;
     let h=0;while(h<=preEnd&&codeOf(res.lines[h]).replace('%','')==='')h++;
     copy(0,h-1,'cabecalho');
@@ -193,37 +211,45 @@ function generate(res,det,ids,opt={}){
       else{
         const s=modalObj(res,c.lines.entry-1);const at=out.length;
         if(c.id===1&&prev&&det.preambleEndsAtHome&&det.home){
+          const off=hsOff();
           emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
           if(prev.id===stopAfter)(opt.stopBlocks||['M9','M5','M00']).forEach(b=>emit(b,'parada'));
           if(s.coolant===9)emit('M9');
           emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
           if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
           copy(c.lines.entry,c.lines.entry,'entrada');
-          transitions.push({cavity:c.id,label:lab(c),from:prev.id,lines:[at+1,out.length],text:'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+') e entra na 1ª região como o original, a partir do cabeçalho (N'+(c.n.entry??'—')+').'});
+          const on=hsTo(modalObj(res,c.lines.entry),c.lines.entry+1);
+          transitions.push({cavity:c.id,label:lab(c),from:prev.id,lines:[at+1,out.length],hs:{off,on},text:'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+')'+(off.length?', depois de desligar com '+off.join(', '):'')+', e entra na 1ª região como o original, a partir do cabeçalho (N'+(c.n.entry??'—')+').'+(on.length?' '+on.join(', ')+' restabelecido como no original.':'')});
           copy(c.lines.entry+1,c.lines.end,'cavidade');prev=c;continue;
         }
         const before=modalObj(res,prev?prev.lines.end:preEnd);
         if(s.coolant===9&&before&&before.coolant!==9)emit('M9'); // o original chega a esta cavidade com a refrigeração desligada
+        const off=prev?hsOff():[];
         if(prev)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''));
         if(prev&&prev.id===stopAfter)(opt.stopBlocks||['M9','M5','M00']).forEach(b=>emit(b,'parada'));
         emit('G'+s.plane+'G'+s.units+'G40G80G'+s.dist+'G'+s.feedMode+'G'+s.wcs);
         if(Number.isFinite(s.F))emit('F'+fmtNum(s.F).replace(/\.$/,''));
         if((s.spindle===3||s.spindle===4)&&Number.isFinite(s.S))emit('S'+Math.round(s.S)+'M'+s.spindle);
+        // G05/G05.1: o estado em que o original chega à cavidade, com o bloco do próprio original. Se o original liga o
+        // modo antes do G43 de aproximação, a transição liga antes do XY de entrada; senão, logo depois do G43 (ainda na altura de aproximação).
+        const early=det.hs.blocks.some(b=>b.line<c.lines.entry&&b.value&&(!det.g43||b.line<det.g43.line));
+        const on=early?hsTo(s,c.lines.entry):[];
         const ec=codeOf(res.lines[c.lines.entry]);
         if(/^G0*0(?![\d.])/.test(ec)&&wordLetters(ec).every(w=>'GXY'.includes(w))&&(ec.match(/G/g)||[]).length===1)copy(c.lines.entry,c.lines.entry,'entrada');
         else emit('G0X'+fmtNum(c.entryXY[0])+'Y'+fmtNum(c.entryXY[1]));
         emit('G43G0Z'+fmtNum(det.g43.z)+'H'+s.H+(s.D?'D'+s.D:''));
+        if(!early)on.push(...hsTo(s,c.lines.entry));
         if(Math.abs(c.clearZ-det.g43.z)>EPS)emit('G0Z'+fmtNum(c.clearZ));
         if(s.coolant===7||s.coolant===8)emit('M'+s.coolant);
-        transitions.push({cavity:c.id,label:lab(c),from:prev?prev.id:null,lines:[at+1,out.length],
-          text:(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
-            'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'});
+        transitions.push({cavity:c.id,label:lab(c),from:prev?prev.id:null,lines:[at+1,out.length],hs:{off,on},
+          text:(off.length?'Desliga com '+off.join(', ')+' (bloco do próprio programa). ':'')+(prev?'Sobe em Z de máquina com o bloco do próprio programa ('+det.home.text.trim()+'), ':'Do cabeçalho (Z de máquina), ')+
+            'vai a X'+hum(c.entryXY[0])+' Y'+hum(c.entryXY[1])+' (reposicionamento do original, N'+(c.n.entry??'—')+'), desce com G43 H'+s.H+' a Z'+hum(det.g43.z)+' (aproximação do próprio programa)'+(Math.abs(c.clearZ-det.g43.z)>EPS?' e vai a Z'+hum(c.clearZ):'')+'. Z'+hum(c.clearZ)+' é a altura em que o original chega a essa cavidade.'+(on.length?' Modo restabelecido como no original: '+on.join(', ')+'.':'')});
         copy(c.lines.entry+1,c.lines.end,'cavidade');
       }
       prev=c;
     }
     const footerAt=out.length;
-    if(exit==='reconstruida'&&det.home)emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''),'saida');
+    if(exit==='reconstruida'&&det.home){hsOff().length;emit(det.home.text.replace(/^\s*\/?\s*N\d+\s*/i,''),'saida')}
     copy(det.footer,L-1,'fim');
     return {out,map,role,transitions,footerAt,exit};
   };
@@ -242,6 +268,7 @@ function generate(res,det,ids,opt={}){
   const back=new Map();A.map.forEach((o,g)=>{if(o>=0&&!back.has(o))back.set(o,g+1)});
   for(const it of origIssues){const g=it.lines.map(l=>back.get(l)).find(Boolean);issues.push({msg:it.msg,line:g||null})}
   for(const t of A.transitions)if(entryWhy.has(t.cavity))issues.push({msg:entryWhy.get(t.cavity),line:t.lines[0],end:t.lines[1]});
+  if(hsMissing.size)issues.push({msg:'O estado '+[...hsMissing].join(', ')+' do original não tem um bloco no próprio programa para ser restabelecido: a transição não inventa parâmetros e a exportação fica bloqueada.',line:null});
   issues.push(...v.problems);
   Object.assign(result,{text:A.out.join(sep),map:A.map,role:A.role,transitions:A.transitions,exit:A.exit,verify:v,candidate:true,footerLine:A.footerAt+1});
   return done();
